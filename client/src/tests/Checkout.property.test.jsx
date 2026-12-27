@@ -6,13 +6,9 @@
  * Each assertion mirrors the conditional rendering in the receipt container.
  */
 import { describe, it, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import * as fc from 'fast-check';
-import * as SettingsContext from '../context/SettingsContext';
-import * as AuthContext from '../context/AuthContext';
-import * as CartContext from '../context/CartContext';
-
 // ---------------------------------------------------------------------------
 // FONT_SIZE_MAP (mirrors Checkout.jsx)
 // ---------------------------------------------------------------------------
@@ -131,23 +127,6 @@ describe('Property 5 (pure logic): Receipt renderer applies all customisation se
 // Integration-style tests using data-testids rendered into the DOM
 // ---------------------------------------------------------------------------
 
-/** Minimal stub for useCart */
-const cartStub = {
-  items: [],
-  addItem: vi.fn(),
-  removeItem: vi.fn(),
-  updateQty: vi.fn(),
-  clearCart: vi.fn(),
-  subtotal: 100,
-  vatAmount: 16,
-  discount: 0,
-  setDiscount: vi.fn(),
-  heldSales: [],
-  holdCurrentSale: vi.fn(),
-  resumeSale: vi.fn(),
-  deleteHeldSale: vi.fn(),
-};
-
 /** Build a minimal completedSaleData object */
 function makeSaleData() {
   return {
@@ -167,33 +146,6 @@ function makeSaleData() {
     mpesaRef: null,
     splitPayments: [],
   };
-}
-
-function renderReceiptSection(receiptSettings) {
-  // Minimal ReceiptSection component that mirrors Checkout.jsx receipt logic
-  const { default: Checkout } = vi.importActual
-    ? { default: null }
-    : { default: null }; // We mock all deps below
-
-  vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
-    isAuthenticated: true,
-    user: { _id: 'u1', name: 'Jane Admin', role: 'admin', branch: 'Main' },
-  });
-  vi.spyOn(SettingsContext, 'useSettings').mockReturnValue({
-    settings: {
-      gatewayMpesa: true,
-      gatewayCash: true,
-      gatewayCard: true,
-      gatewaySplit: true,
-      subscriptionStatus: 'active',
-      ...receiptSettings,
-    },
-    enabledMethods: [{ id: 'cash', label: 'Cash', icon: 'payments' }],
-    loaded: true,
-    refreshSettings: vi.fn(),
-    setSettings: vi.fn(),
-  });
-  vi.spyOn(CartContext, 'useCart').mockReturnValue(cartStub);
 }
 
 describe('Property 5 (render integration): receipt data-testids follow settings', () => {

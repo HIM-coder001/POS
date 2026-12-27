@@ -2,7 +2,7 @@
  * Property 12: Role-based sidebar nav visibility is consistent
  * Validates: Requirements 2.1, 4.6
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'vitest';
 import * as fc from 'fast-check';
 
 // Nav items matching what Sidebar.jsx has

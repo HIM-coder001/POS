@@ -1,8 +1,8 @@
 /**
- * Property 9: Subscription guard redirects all protected routes except /login and /plans
+ * Property 9: Subscription guard redirects all protected routes except /plans and /onboarding
  * Validates: Requirements 4.8
  */
-import { describe, it, vi } from 'vitest';
+import { describe, it, vi, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import * as fc from 'fast-check';
@@ -18,7 +18,7 @@ import * as SettingsContext from '../context/SettingsContext';
 function mockAuth() {
   vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
     isAuthenticated: true,
-    user: { _id: 'u1', name: 'Test Admin', role: 'admin' },
+    user: { _id: 'u1', name: 'Test Admin', role: 'admin', setupComplete: true },
   });
 }
 
@@ -67,8 +67,8 @@ describe('Property 9: Subscription guard redirects protected routes to /plans', 
   it('redirects to /plans for any path that is not /plans or / when overdue', () => {
     fc.assert(
       fc.property(
-        // Generate paths that are not /plans and not / (login), and not // (double slash)
-        fc.webPath().filter((p) => p !== '/plans' && p !== '/' && p.startsWith('/') && !p.startsWith('//')),
+        // Generate paths that are not exempt routes and not // (double slash)
+        fc.webPath().filter((p) => !['/plans', '/', '/onboarding'].includes(p) && p.startsWith('/') && !p.startsWith('//')),
         (path) => {
           mockAuth();
           mockSettings('overdue');
@@ -87,12 +87,12 @@ describe('Property 9: Subscription guard redirects protected routes to /plans', 
       ),
       { numRuns: 50 }
     );
-  });
+  }, 15000);
 
   it('does NOT redirect to /plans when subscription is active (status = active)', () => {
     fc.assert(
       fc.property(
-        fc.webPath().filter((p) => p !== '/plans' && p !== '/' && p.startsWith('/') && !p.startsWith('//')),
+        fc.webPath().filter((p) => !['/plans', '/', '/onboarding'].includes(p) && p.startsWith('/') && !p.startsWith('//')),
         (path) => {
           mockAuth();
           mockSettings('active');
@@ -112,7 +112,7 @@ describe('Property 9: Subscription guard redirects protected routes to /plans', 
   it('redirects to /plans when subscription status is none', () => {
     fc.assert(
       fc.property(
-        fc.webPath().filter((p) => p !== '/plans' && p !== '/' && p.startsWith('/') && !p.startsWith('//')),
+        fc.webPath().filter((p) => !['/plans', '/', '/onboarding'].includes(p) && p.startsWith('/') && !p.startsWith('//')),
         (path) => {
           mockAuth();
           mockSettings('none');

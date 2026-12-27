@@ -5,8 +5,8 @@
  * For any non-admin role, all plan selection buttons and the billing-cycle
  * toggle must have the `disabled` attribute.
  */
-import { describe, it, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, vi, afterEach, expect } from 'vitest';
+import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import * as fc from 'fast-check';
 import * as AuthContext from '../context/AuthContext';
