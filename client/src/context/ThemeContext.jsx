@@ -1,3 +1,5 @@
+/* eslint-disable react-refresh/only-export-components */
+
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 
@@ -38,41 +40,76 @@ function adjustLightness(hex, ratio) {
   }
 }
 
-/**
- * Given a primary brand colour, derive the full token palette and inject it
- * as CSS custom properties on :root so every `var(--color-primary)` ref updates.
- */
-function applyTheme(brandColor) {
-  const root = document.documentElement;
-  const set = (name, value) => root.style.setProperty(name, value);
+function safeReadJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
 
+function normalizeHex(hex, fallback = '#006B4F') {
+  if (typeof hex !== 'string') return fallback;
+  const value = hex.trim();
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback;
+}
+
+/** Derive brand tokens for all authenticated application screens. */
+export function getBrandThemeStyle(brandColor) {
   const [r, g, b] = hexToRgb(brandColor);
+  const linear = [r, g, b].map(channel => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 
-  // Core primary tokens
-  set('--color-primary',           brandColor);
-  set('--color-primary-rgb',       `${r}, ${g}, ${b}`);
-  set('--color-on-primary',        '#ffffff');
-  set('--color-primary-container', adjustLightness(brandColor, -0.15));
-  set('--color-on-primary-container', adjustLightness(brandColor, 0.65));
-  set('--color-primary-fixed',     adjustLightness(brandColor, 0.80));
-  set('--color-primary-fixed-dim', adjustLightness(brandColor, 0.55));
-  set('--color-inverse-primary',   adjustLightness(brandColor, 0.55));
-  set('--color-surface-tint',      brandColor);
+  const vars = {
+    '--color-primary': brandColor,
+    '--color-primary-rgb': `${r}, ${g}, ${b}`,
+    '--color-on-primary': luminance > 0.45 ? '#17201E' : '#ffffff',
+  };
+  const primaryContainer = adjustLightness(brandColor, -0.15);
+  const onPrimaryContainer = adjustLightness(brandColor, 0.65);
+  const [pcr, pcg, pcb] = hexToRgb(primaryContainer);
+  const [opcr, opcg, opcb] = hexToRgb(onPrimaryContainer);
+  vars['--color-primary-container'] = primaryContainer;
+  vars['--color-primary-container-rgb'] = `${pcr}, ${pcg}, ${pcb}`;
+  vars['--color-on-primary-container'] = onPrimaryContainer;
+  vars['--color-on-primary-container-rgb'] = `${opcr}, ${opcg}, ${opcb}`;
+  vars['--color-primary-fixed'] = adjustLightness(brandColor, 0.80);
+  vars['--color-primary-fixed-dim'] = adjustLightness(brandColor, 0.55);
+  vars['--color-inverse-primary'] = adjustLightness(brandColor, 0.55);
+  vars['--color-surface-tint'] = brandColor;
 
   // Glow / ring colours derived from primary
-  set('--color-glow-primary', `rgba(${r}, ${g}, ${b}, 0.12)`);
-  set('--color-primary-hover-bg', `rgba(${r}, ${g}, ${b}, 0.07)`);
-  set('--color-primary-active-bg', `rgba(${r}, ${g}, ${b}, 0.08)`);
-  set('--color-primary-20', `rgba(${r}, ${g}, ${b}, 0.20)`);
+  vars['--color-glow-primary'] = `rgba(${r}, ${g}, ${b}, 0.12)`;
+  vars['--color-primary-hover-bg'] = `rgba(${r}, ${g}, ${b}, 0.07)`;
+  vars['--color-primary-active-bg'] = `rgba(${r}, ${g}, ${b}, 0.08)`;
+  vars['--color-primary-20'] = `rgba(${r}, ${g}, ${b}, 0.20)`;
+  return vars;
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+
+/**
+ * Resolve a hex colour to its preset name, or 'Custom' if no match.
+ * Comparison is case-insensitive.
+ */
+export function resolveColorName(hex, presets) {
+  if (!hex) return 'Custom';
+  const normalized = hex.toLowerCase();
+  const match = presets.find(p => p.hex.toLowerCase() === normalized);
+  return match ? match.name : 'Custom';
 }
 
 // ── Preset palette ────────────────────────────────────────────────────────────
 export const COLOR_PRESETS = [
-  { name: 'Navy Blue',     hex: '#00236f', group: 'Blues'   },
+  { name: 'Emerald Green', hex: '#16A34A', group: 'Greens'  },
+  { name: 'Deep Emerald',  hex: '#15803D', group: 'Greens'  },
+  { name: 'Navy Blue',     hex: '#0F172A', group: 'Blues'   },
   { name: 'Royal Blue',    hex: '#1e40af', group: 'Blues'   },
   { name: 'Sky Blue',      hex: '#0284c7', group: 'Blues'   },
   { name: 'Teal',          hex: '#0f766e', group: 'Greens'  },
-  { name: 'Emerald',       hex: '#047857', group: 'Greens'  },
   { name: 'Forest',        hex: '#166534', group: 'Greens'  },
   { name: 'Violet',        hex: '#6d28d9', group: 'Purples' },
   { name: 'Purple',        hex: '#7e22ce', group: 'Purples' },
@@ -89,27 +126,41 @@ export const COLOR_PRESETS = [
 const ThemeContext = createContext(null);
 
 const STORAGE_KEY = 'retailedge_brand_color';
+const MODE_STORAGE_KEY = 'retailedge_theme_mode';
 
 export const ThemeProvider = ({ children }) => {
   const [brandColor, setBrandColor] = useState(() => {
-    return localStorage.getItem(STORAGE_KEY) || '#00236f';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    const previousDefault = stored?.toLowerCase() === '#16a34a' || stored?.toLowerCase() === '#00236f';
+    return previousDefault ? '#006B4F' : normalizeHex(stored);
   });
-  const [brandColorName, setBrandColorName] = useState('Navy Blue');
+  const [brandColorName, setBrandColorName] = useState('RetailEdge Green');
+  const [mode, setMode] = useState(() => localStorage.getItem(MODE_STORAGE_KEY) || 'light');
 
-  // Apply immediately on mount and whenever color changes
+  // Keep theme tokens on the document root so every authenticated page and shared
+  // component receives the branding color selected in Settings.
   useEffect(() => {
-    applyTheme(brandColor);
     localStorage.setItem(STORAGE_KEY, brandColor);
+    Object.assign(document.documentElement.style, getBrandThemeStyle(brandColor));
   }, [brandColor]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = mode;
+    localStorage.setItem(MODE_STORAGE_KEY, mode);
+  }, [mode]);
+
+  const toggleMode = useCallback(() => {
+    setMode(current => current === 'dark' ? 'light' : 'dark');
+  }, []);
 
   // Load persisted color from settings API on startup — only if authenticated
   useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('retailedge_user') || 'null');
+    const user = safeReadJson('retailedge_user');
     if (!user?.token) return; // not logged in — skip, use localStorage default
     api.get('/settings')
       .then(({ data }) => {
         if (data?.brandColor) {
-          setBrandColor(data.brandColor);
+          setBrandColor(normalizeHex(data.brandColor));
           setBrandColorName(data.brandColorName || '');
         }
       })
@@ -117,12 +168,12 @@ export const ThemeProvider = ({ children }) => {
   }, []);
 
   const setThemeColor = useCallback((hex, name = '') => {
-    setBrandColor(hex);
+    setBrandColor(normalizeHex(hex));
     setBrandColorName(name || hex);
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ brandColor, brandColorName, setThemeColor, COLOR_PRESETS }}>
+    <ThemeContext.Provider value={{ brandColor, brandColorName, setThemeColor, COLOR_PRESETS, mode, toggleMode }}>
       {children}
     </ThemeContext.Provider>
   );

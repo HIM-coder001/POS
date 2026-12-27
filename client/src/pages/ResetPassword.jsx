@@ -37,7 +37,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-[24px]" style={{background:'#f0f2f5'}}>
+    <div className="min-h-screen flex items-center justify-center p-[24px] bg-canvas">
       <div className="w-full max-w-[420px] bg-white p-[32px] rounded-3xl border border-black/[0.06] shadow-sm">
         <div className="flex flex-col items-center mb-[28px]">
           <div className="w-[52px] h-[52px] rounded-2xl bg-primary flex items-center justify-center shadow-sm mb-[12px]">

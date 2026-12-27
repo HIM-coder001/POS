@@ -1,123 +1,88 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Info,
+  LayoutDashboard,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  MailCheck,
+  Package,
+  ReceiptText,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  ShoppingCart,
+  Smartphone,
+  Store,
+  UserRound,
+  UsersRound,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
 // ── Step 1: Full-screen role split ────────────────────────────────────────────
 function RoleScreen({ onSelect }) {
   const [hovered, setHovered] = useState(null);
-
   const roles = [
-    {
-      id: 'admin',
-      label: 'Admin',
-      sub: 'Manager Portal',
-      desc: 'Dashboard, reports, inventory, settings and team management.',
-      icon: 'manage_accounts',
-      perms: ['Full Dashboard', 'Reports', 'Settings', 'User Management'],
-      dark: true,
-    },
-    {
-      id: 'cashier',
-      label: 'Staff',
-      sub: 'Cashier Portal',
-      desc: 'POS checkout, M-Pesa payments, customers and transactions.',
-      icon: 'point_of_sale',
-      perms: ['POS Checkout', 'M-Pesa Payments', 'Customers', 'Transactions'],
-      dark: false,
-    },
+    { id: 'admin', label: 'Admin', sub: 'Manager Portal', desc: 'Dashboard, reports, inventory, settings and team management.', icon: ShieldCheck, perms: ['Full Dashboard', 'Reports', 'Settings', 'User Management'], dark: true },
+    { id: 'cashier', label: 'Staff', sub: 'Cashier Portal', desc: 'POS checkout, M-Pesa payments, customers and transactions.', icon: ShoppingCart, perms: ['POS Checkout', 'M-Pesa Payments', 'Customers', 'Transactions'], dark: false },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-[24px]"
-      style={{background:'#f0f2f5'}}>
-
-      {/* Logo */}
-      <div className="flex flex-col items-center mb-[40px]">
-        <div className="w-[52px] h-[52px] rounded-2xl bg-primary flex items-center justify-center shadow-sm mb-[12px]">
-          <span className="material-symbols-outlined icon-fill text-white" style={{fontSize:'26px'}}>storefront</span>
-        </div>
-        <h1 className="text-[20px] font-black text-on-surface">RetailEdge POS</h1>
-        <p className="text-[13px] text-on-surface-variant/60 mt-[4px]">Select your role to sign in</p>
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden bg-canvas px-4 py-8 sm:px-6 sm:py-10">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-primary/[0.06] blur-3xl" />
+        <div className="absolute bottom-0 left-0 h-64 w-64 rounded-full bg-primary/[0.05] blur-3xl" />
       </div>
-
-      {/* Two cards */}
-      <div className="flex flex-col sm:flex-row gap-[16px] w-full max-w-[680px]">
-        {roles.map(r => (
+      <header className="relative z-10 mb-7 flex flex-col items-center text-center sm:mb-9">
+        <div className="mb-3 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white shadow-sm">
+          <Store className="h-7 w-7" />
+        </div>
+        <h1 className="text-xl font-bold text-on-surface">RetailEdge POS</h1>
+        <p className="mt-1 text-sm text-on-surface-variant">Select your role to sign in</p>
+      </header>
+      <div className="relative z-10 grid w-full max-w-[680px] gap-4 sm:grid-cols-2">
+        {roles.map((role) => (
           <button
-            key={r.id}
-            onMouseEnter={() => setHovered(r.id)}
+            key={role.id}
+            onMouseEnter={() => setHovered(role.id)}
             onMouseLeave={() => setHovered(null)}
-            onClick={() => onSelect(r.id)}
-            className="flex-1 flex flex-col items-center text-center p-[32px] rounded-3xl border-2 transition-all duration-200 active:scale-[0.97] focus:outline-none"
+            onClick={() => onSelect(role.id)}
+            className="group flex min-h-[330px] flex-col items-center rounded-3xl border-2 p-6 text-center shadow-sm transition-[border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:p-7"
             style={{
-              background: r.dark
-                ? hovered === r.id ? '#001a5e' : '#00236f'
-                : hovered === r.id ? '#ffffff' : '#ffffff',
-              borderColor: r.dark
-                ? hovered === r.id ? '#3b82f6' : 'transparent'
-                : hovered === r.id ? 'var(--color-primary)' : 'rgba(0,0,0,0.07)',
-              boxShadow: hovered === r.id
-                ? r.dark
-                  ? '0 20px 48px rgba(0,35,111,0.35)'
-                  : '0 20px 48px rgba(0,35,111,0.12)'
-                : '0 2px 8px rgba(0,0,0,0.06)',
-              transform: hovered === r.id ? 'translateY(-4px)' : 'none',
-            }}>
-
-            {/* Icon */}
-            <div className="w-[64px] h-[64px] rounded-2xl flex items-center justify-center mb-[20px]"
-              style={{background: r.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,35,111,0.07)'}}>
-              <span className="material-symbols-outlined icon-fill"
-                style={{fontSize:'30px', color: r.dark ? 'white' : 'var(--color-primary)'}}>
-                {r.icon}
-              </span>
+              background: role.dark ? hovered === role.id ? '#003D2E' : '#004D3A' : '#ffffff',
+              borderColor: role.dark ? hovered === role.id ? '#18A878' : 'transparent' : hovered === role.id ? 'var(--color-primary)' : 'rgba(0,0,0,0.07)',
+              boxShadow: hovered === role.id ? '0 18px 44px rgba(0,77,58,0.18)' : '0 2px 8px rgba(0,0,0,0.06)',
+            }}
+          >
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{background: role.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,107,79,0.08)'}}>
+              <role.icon className={`h-6 w-6 ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`} />
             </div>
-
-            {/* Labels */}
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] mb-[6px]"
-              style={{color: r.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.35)'}}>
-              {r.sub}
-            </p>
-            <h3 className="text-[26px] font-black mb-[12px]"
-              style={{color: r.dark ? 'white' : '#191c1e'}}>
-              {r.label}
-            </h3>
-            <p className="text-[13px] leading-relaxed mb-[24px] max-w-[220px]"
-              style={{color: r.dark ? 'rgba(255,255,255,0.50)' : 'rgba(0,0,0,0.45)'}}>
-              {r.desc}
-            </p>
-
-            {/* Permission tags */}
-            <div className="flex flex-wrap gap-[6px] justify-center mb-[28px]">
-              {r.perms.map(p => (
-                <span key={p}
-                  className="text-[11px] font-semibold rounded-full px-[10px] py-[4px]"
-                  style={{
-                    background: r.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,35,111,0.06)',
-                    color: r.dark ? 'rgba(255,255,255,0.55)' : 'rgba(0,35,111,0.65)',
-                  }}>
-                  {p}
-                </span>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em]" style={{color: role.dark ? 'rgba(255,255,255,0.58)' : 'rgba(0,0,0,0.45)'}}>{role.sub}</p>
+            <h2 className="text-2xl font-bold" style={{color: role.dark ? '#ffffff' : '#17201E'}}>{role.label}</h2>
+            <p className="mt-2 max-w-[250px] text-sm leading-6" style={{color: role.dark ? 'rgba(255,255,255,0.72)' : '#66736F'}}>{role.desc}</p>
+            <ul className="mt-5 flex flex-wrap justify-center gap-1.5">
+              {role.perms.map((permission) => (
+                <li key={permission} className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{background: role.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,107,79,0.08)', color: role.dark ? 'rgba(255,255,255,0.78)' : '#004D3A'}}>{permission}</li>
               ))}
-            </div>
-
-            {/* CTA */}
-            <div className="flex items-center gap-[6px] text-[14px] font-bold"
-              style={{color: r.dark ? 'white' : 'var(--color-primary)'}}>
-              Sign in
-              <span className="material-symbols-outlined" style={{fontSize:'18px',
-                transform: hovered===r.id ? 'translateX(3px)' : 'none',
-                transition:'transform 0.2s'}}>
-                arrow_forward
-              </span>
-            </div>
+            </ul>
+            <span className={`mt-auto inline-flex items-center gap-2 pt-5 text-sm font-bold ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`}>
+              Continue as {role.label}<ArrowRight className={`h-4 w-4 transition-transform group-hover:translate-x-1 ${hovered === role.id ? 'translate-x-1' : ''}`} />
+            </span>
           </button>
         ))}
       </div>
-
-      <p className="text-[11px] text-on-surface-variant/35 mt-[32px]">© 2025 RetailEdge · v2.5.0</p>
-    </div>
+      <p className="relative z-10 mt-7 text-center text-xs text-on-surface-variant/50">© 2026 RetailEdge</p>
+    </main>
   );
 }
 
@@ -125,91 +90,82 @@ function RoleScreen({ onSelect }) {
 function LoginShell({ children, step, role }) {
   const isAdmin = role === 'admin';
   return (
-    <div className="min-h-screen grid lg:grid-cols-2" style={{background:'#f0f2f5'}}>
+    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-2">
 
       {/* Left branding panel */}
-      <div className="hidden lg:flex flex-col relative overflow-hidden"
-        style={{background: isAdmin
-          ? 'linear-gradient(160deg,#00236f 0%,#0c2d8a 100%)'
-          : 'linear-gradient(160deg,#0f172a 0%,#1e293b 100%)'}}>
+      <div className="relative hidden flex-col overflow-hidden bg-brand-dark lg:flex">
 
         <div className="absolute inset-0 opacity-[0.07]"
           style={{backgroundImage:'radial-gradient(circle,white 1px,transparent 1px)',backgroundSize:'28px 28px'}} />
         <div className="absolute bottom-0 left-0 right-0 h-[180px]"
           style={{background:'linear-gradient(to top,rgba(0,0,0,0.25),transparent)'}} />
 
-        <div className="relative z-10 flex flex-col h-full p-[48px]">
+        <div className="relative z-10 flex min-h-screen flex-col p-8 xl:p-12">
           {/* Logo */}
           <div className="flex items-center gap-[12px]">
-            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm">
-              <span className="material-symbols-outlined icon-fill text-primary" style={{fontSize:'22px'}}>storefront</span>
-            </div>
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm"><Store className="h-6 w-6 text-[var(--color-primary)]" /></div>
             <span className="text-[17px] font-bold text-white">RetailEdge POS</span>
           </div>
 
           {/* Center */}
           <div className="flex-1 flex flex-col justify-center">
-            <div className="inline-flex items-center gap-[8px] bg-white/10 border border-white/10 rounded-full px-[14px] py-[6px] mb-[20px] w-fit">
-              <span className="material-symbols-outlined icon-fill text-white/70" style={{fontSize:'14px'}}>
-                {isAdmin ? 'manage_accounts' : 'point_of_sale'}
-              </span>
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 mb-5">
+              {isAdmin ? <ShieldCheck className="h-4 w-4 text-white/70" /> : <ShoppingCart className="h-4 w-4 text-white/70" />}
               <span className="text-[12px] font-semibold text-white/70">
                 {isAdmin ? 'Admin / Manager Portal' : 'Cashier / Staff Portal'}
               </span>
             </div>
-            <h1 className="text-[40px] font-black text-white leading-[1.1] mb-[16px]">
+            <h1 className="mb-4 text-4xl font-bold leading-tight text-white xl:text-[42px]">
               {isAdmin ? <>Full control<br/>at your fingertips.</> : <>Fast checkout.<br/>Happy customers.</>}
             </h1>
-            <p className="text-[15px] text-white/50 leading-relaxed max-w-[300px]">
+            <p className="max-w-sm text-base leading-7 text-white/75">
               {isAdmin
                 ? 'Manage your team, track inventory and monitor every sale in real time.'
                 : 'Process sales, accept M-Pesa and card payments, and serve customers faster.'}
             </p>
 
-            <div className="mt-[40px] space-y-[12px]">
+            <div className="mt-8 space-y-3">
               {(isAdmin
-                ? [{icon:'dashboard',    text:'Sales dashboard & analytics'},
-                   {icon:'inventory_2',  text:'Inventory management'},
-                   {icon:'group',        text:'Team & user management'},
-                   {icon:'settings',     text:'Business settings'}]
-                : [{icon:'point_of_sale',text:'Quick POS checkout'},
-                   {icon:'phone_android',text:'M-Pesa STK push payments'},
-                   {icon:'receipt_long', text:'Transaction history'},
-                   {icon:'person',       text:'Customer lookup'}]
+                 ? [{icon:LayoutDashboard, text:'Sales dashboard & analytics'},
+                   {icon:Package,         text:'Inventory management'},
+                   {icon:UsersRound,      text:'Team & user management'},
+                   {icon:Settings,        text:'Business settings'}]
+                 : [{icon:ShoppingCart, text:'Quick POS checkout'},
+                   {icon:Smartphone,    text:'M-Pesa STK push payments'},
+                   {icon:ReceiptText,  text:'Transaction history'},
+                   {icon:UserRound,    text:'Customer lookup'}]
               ).map(f => (
-                <div key={f.text} className="flex items-center gap-[12px]">
-                  <div className="w-8 h-8 rounded-xl bg-white/[0.10] flex items-center justify-center flex-shrink-0">
-                    <span className="material-symbols-outlined icon-fill text-white" style={{fontSize:'16px'}}>{f.icon}</span>
+                <div key={f.text} className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-white/10">
+                    <f.icon className="h-4 w-4 text-mint" />
                   </div>
-                  <span className="text-[13px] text-white/60 font-medium">{f.text}</span>
+                  <span className="text-sm font-medium text-white/80">{f.text}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <p className="text-[11px] text-white/25">© 2025 RetailEdge · v2.5.0</p>
+          <p className="text-xs text-white/55">© 2026 RetailEdge</p>
         </div>
       </div>
 
       {/* Right form panel */}
-      <div className="flex items-center justify-center p-[24px] lg:p-[48px]">
-        <div className="w-full max-w-[420px]">
+      <div className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8 lg:px-12">
+        <div className="w-full max-w-[440px] rounded-lg border border-line bg-white p-5 shadow-card sm:p-8">
 
           {/* Mobile logo */}
-          <div className="flex items-center gap-[10px] mb-[28px] lg:hidden">
-            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
-              <span className="material-symbols-outlined icon-fill text-white" style={{fontSize:'20px'}}>storefront</span>
-            </div>
-            <span className="text-[17px] font-bold text-primary">RetailEdge POS</span>
+          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[var(--color-primary)]"><Store className="h-5 w-5 text-white" /></div>
+            <span className="text-base font-bold text-ink">RetailEdge POS</span>
           </div>
 
           {/* Step dots */}
-          <div className="flex items-center gap-[6px] mb-[32px]">
+          <div className="mb-7 flex items-center gap-2" aria-label={step === 'credentials' ? 'Step 1 of 2' : 'Step 2 of 2'}>
             {[0,1].map(i => {
               const cur = step==='credentials'?0:1;
               return (
-                <div key={i} className={`h-[4px] rounded-full transition-all duration-300 ${
-                  i===cur ? 'flex-1 bg-primary' : i<cur ? 'w-[20px] bg-primary/30' : 'w-[20px] bg-black/[0.08]'
+                <div key={i} className={`h-1 rounded-full transition-all duration-300 ${
+                  i===cur ? 'w-10 bg-[var(--color-primary)]' : i<cur ? 'w-5 bg-[var(--color-primary)]/40' : 'w-5 bg-line'
                 }`} />
               );
             })}
@@ -247,78 +203,74 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
 
   return (
     <div className="animate-fade-in">
-      <button onClick={onBack} className="flex items-center gap-[6px] text-[12px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
-        <span className="material-symbols-outlined group-hover:-translate-x-[2px] transition-transform" style={{fontSize:'16px'}}>arrow_back</span>
+      <button onClick={onBack} className="group mb-6 flex items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-ink">
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
         Change role
       </button>
 
-      <h2 className="text-[26px] font-black text-on-surface mb-[4px]">Sign In</h2>
-      <p className="text-[13px] text-on-surface-variant/55 mb-[28px]">
-        {isAdmin ? 'Admin / Manager Portal' : 'Cashier / Staff Portal'}
-      </p>
+      <div className="mb-6">
+        <div className="mb-2 inline-flex items-center gap-2 rounded-md bg-mint px-2.5 py-1.5 text-xs font-semibold text-primary">
+          {isAdmin ? <ShieldCheck className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
+          {isAdmin ? 'Admin / Manager access' : 'Staff access'}
+        </div>
+        <h2 className="text-2xl font-bold text-ink">{isAdmin ? 'Admin sign in' : 'Staff sign in'}</h2>
+        <p className="mt-1 text-sm text-muted">Use your RetailEdge account to continue.</p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-[14px]">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="label">Email Address</label>
-          <div className="relative">
-            <span className="material-symbols-outlined absolute left-[14px] top-1/2 -translate-y-1/2 text-on-surface-variant/35" style={{fontSize:'17px'}}>mail</span>
-            <input type="email" required autoFocus autoComplete="email"
-              value={form.email} onChange={e => setForm(p=>({...p,email:e.target.value}))}
+          <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-ink">Email address</label>
+          <div className="relative w-full">
+            <Mail className="absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted" />
+            <input id="login-email" type="email" required autoFocus autoComplete="email"
+              value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))}
               placeholder={isAdmin ? 'admin@business.co.ke' : 'cashier@branch.co.ke'}
-              className="input pl-[42px]" />
+              className="block h-12 min-w-0 w-full rounded-md border border-line bg-white px-10 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
           </div>
         </div>
 
         <div>
-          <div className="flex justify-between items-center mb-[4px]">
-            <label className="label mb-0">Password</label>
-            <button type="button" onClick={onForgotPassword} className="text-[12px] font-semibold text-primary hover:underline">
-              Forgot Password?
+          <div className="mb-1.5 flex items-center justify-between gap-3">
+            <label htmlFor="login-password" className="block text-sm font-semibold text-ink">Password</label>
+            <button type="button" onClick={onForgotPassword} className="text-xs font-semibold text-[var(--color-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              Forgot password?
             </button>
           </div>
-          <div className="relative">
-            <span className="material-symbols-outlined absolute left-[14px] top-1/2 -translate-y-1/2 text-on-surface-variant/35" style={{fontSize:'17px'}}>lock</span>
-            <input type={showPwd?'text':'password'} required autoComplete="current-password"
-              value={form.password} onChange={e => setForm(p=>({...p,password:e.target.value}))}
-              placeholder="••••••••" className="input pl-[42px] pr-[44px]" />
-            <button type="button" onClick={()=>setShowPwd(v=>!v)}
-              className="absolute right-[12px] top-1/2 -translate-y-1/2 text-on-surface-variant/40 hover:text-on-surface-variant transition-colors">
-              <span className="material-symbols-outlined" style={{fontSize:'18px'}}>{showPwd?'visibility_off':'visibility'}</span>
+          <div className="relative w-full">
+            <LockKeyhole className="absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted" />
+            <input id="login-password" type={showPwd ? 'text' : 'password'} required autoComplete="current-password"
+              value={form.password} onChange={e => setForm(p => ({...p, password: e.target.value}))}
+              placeholder="Enter your password"
+              className="block h-12 min-w-0 w-full rounded-md border border-line bg-white pl-10 pr-11 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
+            <button type="button" onClick={() => setShowPwd(v => !v)} aria-label={showPwd ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              {showPwd ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
             </button>
           </div>
         </div>
 
         {error && (
-          <div className="flex items-start gap-[10px] p-[12px] bg-red-50 border border-red-200 rounded-xl text-[13px] text-red-700 animate-scale-in">
-            <span className="material-symbols-outlined icon-fill text-red-500 flex-shrink-0 mt-[1px]" style={{fontSize:'16px'}}>error</span>
-            {error}
+          <div className="flex items-start gap-[10px] rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 animate-scale-in">
+            <CircleAlert className="mt-[1px] h-4 w-4 flex-shrink-0 text-red-500" />{error}
           </div>
         )}
 
-        <button type="submit" disabled={loading}
-          className="btn-primary w-full justify-center py-[13px] text-[14px] font-bold shadow-sm hover:shadow-md disabled:opacity-50 mt-[4px]">
-          {loading
-            ? <><span className="material-symbols-outlined animate-spin" style={{fontSize:'18px'}}>progress_activity</span>Verifying…</>
-            : <>Continue <span className="material-symbols-outlined" style={{fontSize:'18px'}}>arrow_forward</span></>}
+        <button type="submit" disabled={loading} aria-busy={loading}
+          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
+          {loading ? <><LoaderCircle className="h-[18px] w-[18px] animate-spin" />Verifying…</> : <>Continue <ArrowRight className="h-[18px] w-[18px]" /></>}
         </button>
       </form>
 
       {import.meta.env.DEV && (
-        <div className="mt-[20px] p-[14px] rounded-xl bg-primary/[0.04] border border-primary/[0.08]">
-          <div className="flex items-start gap-[8px]">
-            <span className="material-symbols-outlined icon-fill text-primary/50 flex-shrink-0 mt-[1px]" style={{fontSize:'14px'}}>info</span>
-            <div className="text-[11px] w-full">
-              <p className="font-bold text-on-surface mb-[6px]">Demo credentials</p>
+        <div className="mt-5 rounded-md border border-line bg-canvas p-3.5">
+          <div className="flex items-start gap-2">
+            <Info className="mt-[1px] h-[14px] w-[14px] flex-shrink-0 text-primary" />
+            <div className="text-[11px]">
+              <p className="mb-1.5 font-bold text-ink">Demo credentials</p>
               {isAdmin ? (
-                <div className="space-y-[1px]">
-                  <p className="font-mono text-on-surface-variant/70">admin@retailedge.co.ke</p>
-                  <p className="font-mono text-on-surface-variant/70">admin1234</p>
-                </div>
+                <div><p className="font-mono text-muted">admin@retailedge.co.ke</p><p className="font-mono text-muted">admin1234</p></div>
               ) : (
-                <div className="space-y-[1px]">
-                  <p className="font-mono text-on-surface-variant/70">cashier@retailedge.co.ke</p>
-                  <p className="font-mono text-on-surface-variant/70">cashier1234</p>
-                </div>
+                <div><p className="font-mono text-muted">cashier@retailedge.co.ke</p><p className="font-mono text-muted">cashier1234</p></div>
               )}
             </div>
           </div>
@@ -336,6 +288,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
   const [error, setError]         = useState('');
   const [countdown, setCountdown] = useState(60);
   const [canResend, setCanResend] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(false);
   const inputRefs = useRef([]);
 
   useEffect(() => {
@@ -351,16 +304,19 @@ function OtpStep({ otpData, onBack, onVerified }) {
   const handleChange=(i,val)=>{
     if(!/^\d*$/.test(val))return;
     const next=[...otp];next[i]=val.slice(-1);setOtp(next);
+    if (next.every(d => d !== '') && !loading) {
+      void handleVerify(next.join(''));
+    }
     if(val&&i<5)inputRefs.current[i+1]?.focus();
   };
   const handleKeyDown=(i,e)=>{ if(e.key==='Backspace'&&!otp[i]&&i>0)inputRefs.current[i-1]?.focus(); };
   const handlePaste=(e)=>{ const t=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6); if(t.length===6){setOtp(t.split(''));inputRefs.current[5]?.focus();} };
 
-  const handleVerify=async()=>{
-    const code=otp.join('');
+  const handleVerify=async(codeOverride)=>{
+    const code = codeOverride ?? otp.join('');
     if(code.length<6)return setError('Enter all 6 digits');
     setError('');setLoading(true);
-    try{ const u=await verifyOtp(otpData.email,code);onVerified(u); }
+    try{ const u=await verifyOtp(otpData.email,code,rememberDevice);onVerified(u); }
     catch(err){ setError(err.response?.data?.message||'Incorrect code');setOtp(['','','','','','']);inputRefs.current[0]?.focus(); }
     finally{setLoading(false);}
   };
@@ -371,20 +327,18 @@ function OtpStep({ otpData, onBack, onVerified }) {
     catch{setError('Failed to resend.');}
   };
 
-  useEffect(()=>{ if(otp.every(d=>d!=='')&&!loading)handleVerify(); },[otp]);
-
   return (
     <div className="animate-fade-in">
       <button onClick={onBack} className="flex items-center gap-[6px] text-[12px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
-        <span className="material-symbols-outlined group-hover:-translate-x-[2px] transition-transform" style={{fontSize:'16px'}}>arrow_back</span>
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
         Back
       </button>
 
       <div className="flex flex-col items-center text-center mb-[28px]">
         <div className="w-[60px] h-[60px] rounded-2xl bg-primary/[0.08] flex items-center justify-center mb-[14px] relative">
-          <span className="material-symbols-outlined icon-fill text-primary" style={{fontSize:'28px'}}>mark_email_read</span>
+          <MailCheck className="h-7 w-7 text-[var(--color-primary)]" />
           <div className="absolute -top-[4px] -right-[4px] w-[18px] h-[18px] rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center">
-            <span className="material-symbols-outlined icon-fill text-white" style={{fontSize:'10px'}}>check</span>
+            <Check className="h-2.5 w-2.5 text-white" />
           </div>
         </div>
         <h2 className="text-[22px] font-black text-on-surface mb-[4px]">Check your email</h2>
@@ -397,6 +351,11 @@ function OtpStep({ otpData, onBack, onVerified }) {
           </span>
         )}
       </div>
+
+      <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-left">
+        <input type="checkbox" checked={rememberDevice} onChange={e => setRememberDevice(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
+        <span><span className="block text-[12px] font-bold text-on-surface">Remember this device for 30 days</span><span className="mt-1 block text-[11px] leading-4 text-on-surface-variant">Only choose this on your personal device, never a shared checkout terminal.</span></span>
+      </label>
 
       <div className="flex gap-[8px] justify-center mb-[20px]" onPaste={handlePaste}>
         {otp.map((digit,i)=>(
@@ -416,22 +375,22 @@ function OtpStep({ otpData, onBack, onVerified }) {
 
       {error && (
         <div className="flex items-center gap-[8px] p-[11px] bg-red-50 border border-red-200 rounded-xl text-[13px] text-red-700 mb-[14px] animate-scale-in">
-          <span className="material-symbols-outlined icon-fill text-red-500 flex-shrink-0" style={{fontSize:'16px'}}>error</span>{error}
+          <CircleAlert className="h-4 w-4 flex-shrink-0 text-red-500" />{error}
         </div>
       )}
 
-      <button onClick={handleVerify} disabled={loading||otp.join('').length<6}
-        className="btn-primary w-full justify-center py-[13px] text-[14px] font-bold disabled:opacity-40">
+      <button onClick={handleVerify} disabled={loading||otp.join('').length<6} aria-busy={loading}
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
         {loading
-          ? <><span className="material-symbols-outlined animate-spin" style={{fontSize:'18px'}}>progress_activity</span>Verifying…</>
-          : <>Verify & Sign In <span className="material-symbols-outlined" style={{fontSize:'18px'}}>verified</span></>}
+          ? <><LoaderCircle className="h-[18px] w-[18px] animate-spin" />Verifying…</>
+          : <>Verify & Sign In <BadgeCheck className="h-[18px] w-[18px]" /></>}
       </button>
 
       <div className="flex items-center justify-between mt-[14px]">
         <p className="text-[12px] text-on-surface-variant/40">{canResend?'':'Expires in '+countdown+'s'}</p>
         <button onClick={canResend?handleResend:undefined} disabled={!canResend}
           className={`text-[12px] font-semibold flex items-center gap-[4px] ${canResend?'text-primary hover:underline':'text-on-surface-variant/30 cursor-not-allowed'}`}>
-          <span className="material-symbols-outlined" style={{fontSize:'14px'}}>refresh</span>
+          <RefreshCw className="h-[14px] w-[14px]" />
           {canResend?'Resend code':'Resend in '+countdown+'s'}
         </button>
       </div>
@@ -462,7 +421,7 @@ function ForgotPasswordStep({ onBack }) {
   return (
     <div className="animate-fade-in">
       <button onClick={onBack} className="flex items-center gap-[6px] text-[12px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
-        <span className="material-symbols-outlined group-hover:-translate-x-[2px] transition-transform" style={{fontSize:'16px'}}>arrow_back</span>
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
         Back to login
       </button>
 
@@ -474,7 +433,7 @@ function ForgotPasswordStep({ onBack }) {
       {success ? (
         <div className="p-[16px] bg-emerald-50 border border-emerald-200 rounded-xl text-[13px] text-emerald-800 space-y-[8px] animate-scale-in">
           <div className="flex items-center gap-[8px]">
-            <span className="material-symbols-outlined icon-fill text-emerald-500" style={{fontSize:'18px'}}>check_circle</span>
+            <CircleCheck className="h-[18px] w-[18px] text-emerald-600" />
             <span className="font-bold">Email Sent</span>
           </div>
           <p>{success}</p>
@@ -482,25 +441,25 @@ function ForgotPasswordStep({ onBack }) {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-[14px]">
           <div>
-            <label className="label">Email Address</label>
+            <label htmlFor="recovery-email" className="mb-1.5 block text-sm font-semibold text-ink">Email address</label>
             <div className="relative">
-              <span className="material-symbols-outlined absolute left-[14px] top-1/2 -translate-y-1/2 text-on-surface-variant/35" style={{fontSize:'17px'}}>mail</span>
-              <input type="email" required autoFocus autoComplete="email"
+              <Mail className="absolute left-[14px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-on-surface-variant/50" />
+              <input id="recovery-email" type="email" required autoFocus autoComplete="email"
                 value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="email@retailedge.co.ke"
-                className="input pl-[42px]" />
+                className="block w-full rounded-md border border-line bg-white py-3 pl-10 pr-3.5 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
             </div>
           </div>
 
           {error && (
             <div className="flex items-start gap-[10px] p-[12px] bg-red-50 border border-red-200 rounded-xl text-[13px] text-red-700 animate-scale-in">
-              <span className="material-symbols-outlined icon-fill text-red-500 flex-shrink-0 mt-[1px]" style={{fontSize:'16px'}}>error</span>
+              <CircleAlert className="mt-[1px] h-4 w-4 flex-shrink-0 text-red-500" />
               {error}
             </div>
           )}
 
-          <button type="submit" disabled={loading}
-            className="btn-primary w-full justify-center py-[13px] text-[14px] font-bold shadow-sm hover:shadow-md disabled:opacity-50 mt-[4px]">
+          <button type="submit" disabled={loading} aria-busy={loading}
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
             {loading ? 'Sending...' : 'Send Reset Link'}
           </button>
         </form>
@@ -512,9 +471,28 @@ function ForgotPasswordStep({ onBack }) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function Login() {
   const navigate = useNavigate();
+  const { completeLogin } = useAuth();
+  const [searchParams] = useSearchParams();
   const [step, setStep]       = useState('role');
   const [role, setRole]       = useState(null);
   const [otpData, setOtpData] = useState(null);
+
+  const finishLogin = (user) => {
+    completeLogin(user);
+    const intent = searchParams.get('intent');
+    const plan = searchParams.get('plan');
+    if (user.setupComplete !== true) {
+      navigate(intent === 'plan' && plan ? `/onboarding?plan=${encodeURIComponent(plan)}` : '/onboarding');
+    } else if (intent === 'plan' && plan) {
+      navigate(`/plans?plan=${encodeURIComponent(plan)}`);
+    } else {
+      navigate(user.role === 'cashier' ? '/checkout' : '/dashboard');
+    }
+  };
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
   if (step === 'role') {
     return (
@@ -526,7 +504,10 @@ export default function Login() {
     <LoginShell step={step} role={role}>
       {step === 'credentials' && (
         <CredentialsStep role={role} onBack={() => setStep('role')}
-          onSuccess={data => { setOtpData(data); setStep('otp'); }}
+          onSuccess={data => {
+            if (data.otpSent) { setOtpData(data); setStep('otp'); }
+            else finishLogin(data);
+          }}
           onForgotPassword={() => setStep('forgot')} />
       )}
       {step === 'forgot' && (
@@ -534,7 +515,7 @@ export default function Login() {
       )}
       {step === 'otp' && (
         <OtpStep otpData={otpData} onBack={() => setStep('credentials')}
-          onVerified={u => navigate(u.role === 'cashier' ? '/checkout' : '/dashboard')} />
+          onVerified={finishLogin} />
       )}
     </LoginShell>
   );

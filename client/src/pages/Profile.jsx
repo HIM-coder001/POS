@@ -20,6 +20,7 @@ export default function Profile() {
   });
   const [avatar, setAvatar]   = useState(user?.avatar || '');
   const [loading, setLoading] = useState(false);
+  const [forgettingDevice, setForgettingDevice] = useState(false);
   const sf = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -69,21 +70,33 @@ export default function Profile() {
     } finally { setLoading(false); }
   };
 
+  const forgetThisDevice = async () => {
+    setForgettingDevice(true);
+    try {
+      const { data } = await api.post('/auth/forget-device');
+      toast.success(data.message || 'This device will require a code next time.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not forget this device.');
+    } finally {
+      setForgettingDevice(false);
+    }
+  };
+
   const initials = (form.name || user?.name || 'U')[0]?.toUpperCase();
 
   return (
     <PageLayout title="Profile" subtitle="Manage your account and credentials">
-      <div className="max-w-5xl grid grid-cols-1 md:grid-cols-[280px_1fr] gap-[24px] items-start">
+      <div className="max-w-5xl grid grid-cols-1 md:grid-cols-[260px_1fr] gap-5 items-start">
 
-        {/* ── Top identity card ── */}
-        <div className="bg-white rounded-2xl border border-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.07)] p-[24px]">
-          <div className="flex flex-col items-center gap-[20px] text-center">
+        {/* Identity card */}
+        <div className="card p-6">
+          <div className="flex flex-col items-center gap-5 text-center">
             {/* Avatar */}
             <div className="flex-shrink-0 flex flex-col items-center gap-[8px]">
-              <div className="w-[80px] h-[80px] rounded-2xl overflow-hidden bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center shadow-sm ring-2 ring-primary/20">
+              <div className="w-[80px] h-[80px] rounded-2xl overflow-hidden bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center shadow-sm ring-2 ring-primary/20">
                 {avatar
                   ? <img src={avatar} alt="avatar" className="w-full h-full object-cover" />
-                  : <span className="text-white font-black text-[32px]">{initials}</span>}
+                  : <span className="text-on-primary font-black text-[32px]">{initials}</span>}
               </div>
               <label className={`inline-flex items-center gap-[4px] text-[11px] font-semibold text-primary bg-primary/[0.07] hover:bg-primary/[0.12] px-[10px] py-[5px] rounded-lg cursor-pointer transition-colors ${avatarUploading ? 'opacity-50 pointer-events-none' : ''}`}>
                 <span className="material-symbols-outlined" style={{fontSize:'13px'}}>
@@ -119,9 +132,9 @@ export default function Profile() {
           </div>
         </div>
 
-        {/* ── Edit form ── */}
-        <div className="bg-white rounded-2xl border border-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.07)] p-[24px]">
-          <h3 className="text-[15px] font-bold text-on-surface mb-[20px]">Update Details</h3>
+        {/* Edit form */}
+        <div className="card p-6">
+          <h3 className="text-[15px] font-bold text-on-surface mb-5">Update Details</h3>
           <form onSubmit={handleSubmit} className="space-y-[16px]">
 
             {/* Name + Email */}
@@ -182,6 +195,10 @@ export default function Profile() {
               </button>
             </div>
           </form>
+          <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div><p className="text-sm font-bold text-on-surface">Remembered device</p><p className="mt-1 text-xs leading-5 text-on-surface-variant">Remove this browser from trusted devices. You’ll need an email code at your next sign in.</p></div>
+            <button type="button" onClick={forgetThisDevice} disabled={forgettingDevice} className="btn-secondary shrink-0 justify-center">{forgettingDevice ? 'Updating…' : 'Forget this device'}</button>
+          </div>
         </div>
 
       </div>

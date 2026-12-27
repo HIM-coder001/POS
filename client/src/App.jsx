@@ -1,21 +1,43 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { SettingsProvider } from './context/SettingsContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Checkout from './pages/Checkout';
-import Products from './pages/Products';
-import Inventory from './pages/Inventory';
-import Customers from './pages/Customers';
-import Reports from './pages/Reports';
-import Transactions from './pages/Transactions';
-import Finance from './pages/Finance';
-import Settings from './pages/Settings';
-import Profile from './pages/Profile';
+
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Landing = lazy(() => import('./pages/LandingExperience'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const Products = lazy(() => import('./pages/Products'));
+const Inventory = lazy(() => import('./pages/Inventory'));
+const Customers = lazy(() => import('./pages/Customers'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Transactions = lazy(() => import('./pages/Transactions'));
+const Finance = lazy(() => import('./pages/Finance'));
+const Purchases = lazy(() => import('./pages/Purchases'));
+const Expenses = lazy(() => import('./pages/Expenses'));
+const Plans = lazy(() => import('./pages/Plans'));
+const Payments = lazy(() => import('./pages/Payments'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Suppliers = lazy(() => import('./pages/Suppliers'));
+const Profile = lazy(() => import('./pages/Profile'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Onboarding = lazy(() => import('./pages/Onboarding'));
+
+function AppFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-canvas text-on-surface-variant/60">
+      <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-sm border border-black/[0.06]">
+        <span className="material-symbols-outlined animate-spin text-primary">progress_activity</span>
+        <span className="text-[13px] font-medium">Loading RetailEdge...</span>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -33,26 +55,37 @@ export default function App() {
                 color: '#eff1f3',
                 borderRadius: '12px',
                 fontSize: '14px',
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'Manrope, sans-serif',
               },
               success: { iconTheme: { primary: '#4de082', secondary: '#fff' } },
               error: { iconTheme: { primary: '#ba1a1a', secondary: '#fff' } },
             }}
           />
-          <Routes>
-            <Route path="/" element={<Login />} />
-            <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Dashboard /></ProtectedRoute>} />
-            <Route path="/checkout" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Checkout /></ProtectedRoute>} />
-            <Route path="/products" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Products /></ProtectedRoute>} />
-            <Route path="/inventory" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Inventory /></ProtectedRoute>} />
-            <Route path="/customers" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Customers /></ProtectedRoute>} />
-            <Route path="/reports" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Reports /></ProtectedRoute>} />
-            <Route path="/transactions" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Transactions /></ProtectedRoute>} />
-            <Route path="/finance" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Finance /></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Settings /></ProtectedRoute>} />
-            <Route path="/profile" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Profile /></ProtectedRoute>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<AppFallback />}>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
+              <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Dashboard /></ProtectedRoute>} />
+              <Route path="/checkout" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Checkout /></ProtectedRoute>} />
+              <Route path="/products" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Products /></ProtectedRoute>} />
+              <Route path="/inventory" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Inventory /></ProtectedRoute>} />
+              <Route path="/customers" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Customers /></ProtectedRoute>} />
+              <Route path="/reports" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Reports /></ProtectedRoute>} />
+              <Route path="/transactions" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Transactions /></ProtectedRoute>} />
+              <Route path="/finance" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Finance /></ProtectedRoute>} />
+              <Route path="/purchases" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Purchases /></ProtectedRoute>} />
+              <Route path="/settings" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Settings /></ProtectedRoute>} />
+              <Route path="/suppliers" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Suppliers /></ProtectedRoute>} />
+              <Route path="/profile" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Profile /></ProtectedRoute>} />
+              <Route path="/expenses" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Expenses /></ProtectedRoute>} />
+              <Route path="/payments" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Payments /></ProtectedRoute>} />
+              <Route path="/plans" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Plans /></ProtectedRoute>} />
+              <Route path="/reset-password/:token" element={<ResetPassword />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </CartProvider>
       </SettingsProvider>

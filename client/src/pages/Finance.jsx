@@ -1,3 +1,5 @@
+/* eslint-disable react-refresh/only-export-components, react-hooks/set-state-in-effect */
+
 import { useState, useEffect } from 'react';
 import { PageLayout, EmptyState, SkeletonRows, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -58,7 +60,12 @@ function PurchasesTab() {
   const [suppliersError, setSuppliersError] = useState(null);
   const [form, setForm] = useState({
     supplierId: '',
-    items: [{ productName: '', quantity: 1, unitCost: '' }],
+    status: 'received',
+    paymentStatus: 'unpaid',
+    paidAmount: '',
+    dueDate: '',
+    notes: '',
+    items: [{ productId: '', productName: '', quantity: 1, unitCost: '' }],
     purchaseDate: '',
   });
   const [fieldErrors, setFieldErrors] = useState({});
@@ -68,7 +75,9 @@ function PurchasesTab() {
 
   useEffect(() => {
     api.get('/purchases')
-      .then(({ data }) => setPurchases(data))
+      .then(({ data }) => {
+        setPurchases(data);
+      })
       .catch(() => toast.error('Failed to load purchases'))
       .finally(() => setLoading(false));
   }, []);
@@ -98,7 +107,16 @@ function PurchasesTab() {
 
   const closeForm = () => {
     setShowForm(false);
-    setForm({ supplierId: '', items: [{ productName: '', quantity: 1, unitCost: '' }], purchaseDate: '' });
+    setForm({
+      supplierId: '',
+      status: 'received',
+      paymentStatus: 'unpaid',
+      paidAmount: '',
+      dueDate: '',
+      notes: '',
+      items: [{ productId: '', productName: '', quantity: 1, unitCost: '' }],
+      purchaseDate: '',
+    });
     setFieldErrors({});
   };
 
@@ -119,7 +137,7 @@ function PurchasesTab() {
   const addItem = () => {
     setForm((prev) => ({
       ...prev,
-      items: [...prev.items, { productName: '', quantity: 1, unitCost: '' }],
+      items: [...prev.items, { productId: '', productName: '', quantity: 1, unitCost: '' }],
     }));
   };
 
@@ -142,7 +160,13 @@ function PurchasesTab() {
       setSubmitting(true);
       const payload = {
         supplier: form.supplierId,
+        status: form.status,
+        paymentStatus: form.paymentStatus,
+        paidAmount: form.paidAmount === '' ? 0 : Number(form.paidAmount),
+        dueDate: form.dueDate || null,
+        notes: form.notes,
         items: form.items.map((it) => ({
+          productId: it.productId || undefined,
           productName: it.productName.trim(),
           quantity: Number(it.quantity),
           unitCost: Number(it.unitCost),
@@ -425,19 +449,11 @@ export default function Finance() {
   const [managerPassword, setManagerPassword] = useState('');
   const [verifyingManager, setVerifyingManager] = useState(false);
 
-  useEffect(() => {
-    fetchFinancials();
-    loadLocalReconciliationLogs();
-  }, []);
-
   const fetchFinancials = async () => {
     setLoading(true);
     try {
-      // Get today's sales to compute expected drawer cash
       const { data } = await api.get('/sales?limit=100');
       const todaySalesList = data.sales || [];
-
-      // Filter by today only
       const today = new Date();
       today.setHours(0,0,0,0);
       const todaySales = todaySalesList.filter(s => new Date(s.createdAt) >= today);
@@ -470,7 +486,7 @@ export default function Finance() {
         cardSales: card,
         mpesaSales: mpesa,
       });
-    } catch (err) {
+    } catch {
       toast.error('Failed to load financial data');
     } finally {
       setLoading(false);
@@ -481,10 +497,15 @@ export default function Finance() {
     try {
       const logs = JSON.parse(localStorage.getItem('retailedge_reconciliations') || '[]');
       setReconciliationLog(logs);
-    } catch (e) {
+    } catch {
       setReconciliationLog([]);
     }
   };
+
+  useEffect(() => {
+    void fetchFinancials();
+    loadLocalReconciliationLogs();
+  }, []);
 
   const saveReconciliationLog = (log) => {
     const updated = [log, ...reconciliationLog];
@@ -561,32 +582,17 @@ export default function Finance() {
     }
   };
 
-  const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
-
   return (
     <PageLayout title="Finance" subtitle="Daily cash reconciliation and register audit">
       {/* Tab Bar */}
-      <div className="flex gap-xs border-b border-black/[0.06] mb-lg">
-        <button
-          onClick={() => setActiveTab('reconciliation')}
-          className={`px-lg py-md text-body-sm font-semibold transition-colors border-b-2 -mb-px ${
-            activeTab === 'reconciliation'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-on-surface-variant hover:text-on-surface'
-          }`}
-        >
-          Reconciliation
-        </button>
-        <button
-          onClick={() => setActiveTab('purchases')}
-          className={`px-lg py-md text-body-sm font-semibold transition-colors border-b-2 -mb-px ${
-            activeTab === 'purchases'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-on-surface-variant hover:text-on-surface'
-          }`}
-        >
-          Purchases
-        </button>
+      <div className="flex gap-1 border-b border-line/70 -mb-1">
+        {['reconciliation','purchases'].map(tab => (
+          <button key={tab} onClick={() => setActiveTab(tab)}
+            className={`px-4 py-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px capitalize
+              ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}>
+            {tab === 'reconciliation' ? 'Reconciliation' : 'Purchases'}
+          </button>
+        ))}
       </div>
 
       {activeTab === 'reconciliation' && (
@@ -596,51 +602,46 @@ export default function Finance() {
           <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
         </div>
       ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* LEFT: Expected Cash & Payment Audit */}
-            <div className="lg:col-span-2 space-y-gutter">
+            <div className="lg:col-span-2 space-y-5">
               {/* Financial KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
-                <div className="card p-lg bg-surface-container-lowest">
-                  <p className="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Today's Expected Cash Sales</p>
-                  <h3 className="text-headline-sm font-black text-success mt-sm">{fmt(stats.cashSales)}</h3>
-                  <p className="text-[10px] text-on-surface-variant mt-unit">Based on cash transactions processed today.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="card p-5">
+                  <p className="text-[11px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Expected Cash</p>
+                  <h3 className="text-[28px] font-extrabold text-emerald-600 mt-2">{fmt(stats.cashSales)}</h3>
+                  <p className="text-[11px] text-on-surface-variant/55 mt-1">Based on cash transactions today.</p>
                 </div>
-                <div className="card p-lg bg-surface-container-lowest">
-                  <p className="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Today's Total Sales</p>
-                  <h3 className="text-headline-sm font-black text-primary mt-sm">{fmt(stats.totalSales)}</h3>
-                  <p className="text-[10px] text-on-surface-variant mt-unit">Combined sum of Cash + M-Pesa + Card sales.</p>
+                <div className="card p-5">
+                  <p className="text-[11px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Total Sales</p>
+                  <h3 className="text-[28px] font-extrabold text-primary mt-2">{fmt(stats.totalSales)}</h3>
+                  <p className="text-[11px] text-on-surface-variant/55 mt-1">Cash + M-Pesa + Card combined.</p>
                 </div>
               </div>
 
               {/* Payment Audit Breakdown */}
-              <div className="card p-xl bg-surface-container-lowest">
-                <h3 className="text-title-md font-bold text-on-surface mb-lg">Payment Methods Breakdown</h3>
-                <div className="space-y-md">
-                  <div className="flex justify-between items-center">
-                    <span className="text-body-sm font-semibold flex items-center gap-sm">
-                      <span className="material-symbols-outlined text-green-600 text-lg">payments</span> Cash Drawer
-                    </span>
-                    <span className="font-mono text-body-sm font-bold">{fmt(stats.cashSales)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-body-sm font-semibold flex items-center gap-sm">
-                      <span className="material-symbols-outlined text-mpesa-green text-lg">smartphone</span> M-Pesa Total
-                    </span>
-                    <span className="font-mono text-body-sm font-bold">{fmt(stats.mpesaSales)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-body-sm font-semibold flex items-center gap-sm">
-                      <span className="material-symbols-outlined text-blue-600 text-lg">credit_card</span> Card Total
-                    </span>
-                    <span className="font-mono text-body-sm font-bold">{fmt(stats.cardSales)}</span>
-                  </div>
+              <div className="card p-5">
+                <h3 className="text-[15px] font-bold text-on-surface mb-4">Payment Methods Breakdown</h3>
+                <div className="space-y-3.5">
+                  {[
+                    { icon: 'payments',    color: 'text-blue-600',    label: 'Cash Drawer',  value: stats.cashSales  },
+                    { icon: 'smartphone',  color: 'text-emerald-600', label: 'M-Pesa Total', value: stats.mpesaSales },
+                    { icon: 'credit_card', color: 'text-violet-600',  label: 'Card Total',   value: stats.cardSales  },
+                  ].map(row => (
+                    <div key={row.label} className="flex items-center justify-between py-2.5 border-b border-line/50 last:border-0">
+                      <span className="text-[13px] font-semibold text-on-surface flex items-center gap-2.5">
+                        <span className={`material-symbols-outlined icon-fill ${row.color}`} style={{ fontSize: '18px' }}>{row.icon}</span>
+                        {row.label}
+                      </span>
+                      <span className="font-mono font-bold text-[13px] text-on-surface">{fmt(row.value)}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
 
             {/* RIGHT: Perform Reconciliation */}
-            <div className="card p-xl bg-surface-container-lowest flex flex-col justify-between relative overflow-hidden">
+            <div className="card p-5 flex flex-col justify-between relative overflow-hidden">
               {isLocked && (
                 <div className="absolute inset-0 bg-surface-container-lowest/95 z-40 p-xl flex flex-col justify-between animate-fade-in">
                   <div className="space-y-md">
@@ -753,19 +754,19 @@ export default function Finance() {
 
         {/* Closing Audit Logs */}
         <div className="card overflow-hidden">
-          <div className="px-xl py-lg border-b border-black/[0.05]">
-            <h3 className="text-title-md font-bold text-on-surface">Register Closing Logs</h3>
+          <div className="px-5 py-4 border-b border-line/70">
+            <h3 className="text-[15px] font-bold text-on-surface">Register Closing Logs</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="table-head">
                 <tr>
-                  <th className="px-lg py-md">Closing Time</th>
-                  <th className="px-lg py-md">Expected Cash</th>
-                  <th className="px-lg py-md">Actual Counted</th>
-                  <th className="px-lg py-md">Variance</th>
-                  <th className="px-lg py-md">Audited By</th>
-                  <th className="px-lg py-md text-right">Status</th>
+                  <th className="px-4 py-3">Closing Time</th>
+                  <th className="px-4 py-3">Expected Cash</th>
+                  <th className="px-4 py-3">Actual Counted</th>
+                  <th className="px-4 py-3">Variance</th>
+                  <th className="px-4 py-3">Audited By</th>
+                  <th className="px-4 py-3 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.04] font-mono text-body-sm">

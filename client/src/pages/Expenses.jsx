@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-refresh/only-export-components */
+
 import { useState, useEffect } from 'react';
 import { PageLayout, EmptyState, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';

@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+
 import { useState, useEffect, useCallback } from 'react';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
@@ -30,7 +32,6 @@ const SECTION_GROUPS = [
     { key:'gateways',  label:'Payment Gateways',  icon:'credit_card'          },
     { key:'receipt',   label:'Receipt',           icon:'receipt_long'         },
     { key:'numbering', label:'Numbering',         icon:'tag'                  },
-    { key:'suppliers', label:'Suppliers',         icon:'local_shipping'       },
   ]},
 ];
 
@@ -62,14 +63,14 @@ const RuleRow = ({ icon, label, description, checked, onChange }) => (
 
 const SectionCard = ({ icon, title, subtitle, children }) => (
   <div className="card overflow-hidden">
-    <div className="px-[24px] py-[16px] border-b border-black/[0.05] flex items-center gap-[10px]">
+    <div className="px-5 sm:px-6 py-4 border-b border-line/80 flex items-center gap-3">
       <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>{icon}</span>
       <div>
-        <h2 className="text-[15px] font-bold text-on-surface">{title}</h2>
-        {subtitle && <p className="text-[12px] text-on-surface-variant/60 mt-[1px]">{subtitle}</p>}
+        <h2 className="text-base font-bold tracking-[-0.01em] text-on-surface">{title}</h2>
+        {subtitle && <p className="text-xs text-on-surface-variant mt-1">{subtitle}</p>}
       </div>
     </div>
-    <div className="p-[24px]">{children}</div>
+    <div className="p-4 sm:p-6">{children}</div>
   </div>
 );
 
@@ -82,121 +83,6 @@ const SaveBar = ({ saving, onSave }) => (
     </button>
   </div>
 );
-
-// ── Suppliers Section ─────────────────────────────────────────────────────────
-function SuppliersSection() {
-  const [suppliers, setSuppliers] = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editItem, setEditItem]   = useState(null);
-  const [form, setForm]           = useState({ name:'', contact:'', email:'', phone:'', address:'', reliabilityScore:80 });
-  const sf = (k,v) => setForm(p => ({...p, [k]:v}));
-
-  const fetchSuppliers = async () => {
-    setLoading(true);
-    try { const {data} = await api.get('/suppliers'); setSuppliers(data); }
-    catch { toast.error('Failed to load suppliers'); }
-    finally { setLoading(false); }
-  };
-
-  useEffect(() => { fetchSuppliers(); }, []);
-
-  const openAdd  = () => { setEditItem(null); setForm({name:'',contact:'',email:'',phone:'',address:'',reliabilityScore:80}); setShowModal(true); };
-  const openEdit = (s) => { setEditItem(s); setForm({name:s.name,contact:s.contact||'',email:s.email||'',phone:s.phone||'',address:s.address||'',reliabilityScore:s.reliabilityScore||80}); setShowModal(true); };
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    try {
-      if (editItem) { await api.put(`/suppliers/${editItem._id}`, form); toast.success('Supplier updated'); }
-      else          { await api.post('/suppliers', form); toast.success('Supplier added'); }
-      setShowModal(false); fetchSuppliers();
-    } catch (err) { toast.error(err.response?.data?.message || 'Save failed'); }
-  };
-
-  const handleDelete = async (s) => {
-    if (!confirm(`Remove supplier "${s.name}"?`)) return;
-    try { await api.delete(`/suppliers/${s._id}`); toast.success('Supplier removed'); fetchSuppliers(); }
-    catch { toast.error('Delete failed'); }
-  };
-
-  const scoreColor = (n) => n >= 80 ? 'text-emerald-600 bg-emerald-50' : n >= 60 ? 'text-amber-600 bg-amber-50' : 'text-red-600 bg-red-50';
-
-  return (
-    <>
-      <SectionCard icon="local_shipping" title="Suppliers" subtitle="Manage your product suppliers and vendors.">
-        <div className="space-y-[10px]">
-          {loading ? Array(3).fill(0).map((_,i)=>(
-            <div key={i} className="h-[52px] bg-surface-container-low rounded-xl animate-pulse" />
-          )) : suppliers.map(s => (
-            <div key={s._id} className="flex items-center gap-[14px] p-[14px] rounded-xl border border-black/[0.06] hover:bg-black/[0.02] group">
-              <div className="w-9 h-9 rounded-xl bg-primary/[0.08] flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined icon-fill text-primary" style={{fontSize:'18px'}}>local_shipping</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13.5px] font-semibold text-on-surface truncate">{s.name}</p>
-                <div className="flex items-center gap-[10px] mt-[2px] flex-wrap">
-                  {s.phone && <span className="text-[11px] text-on-surface-variant/60">{s.phone}</span>}
-                  {s.email && <span className="text-[11px] text-on-surface-variant/60">{s.email}</span>}
-                </div>
-              </div>
-              <span className={`text-[11px] font-bold px-[8px] py-[3px] rounded-full flex-shrink-0 ${scoreColor(s.reliabilityScore)}`}>
-                {s.reliabilityScore}% reliable
-              </span>
-              <div className="flex gap-[6px] opacity-0 group-hover:opacity-100 transition-opacity">
-                <button onClick={() => openEdit(s)} className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
-                <button onClick={() => handleDelete(s)} className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>delete</span></button>
-              </div>
-            </div>
-          ))}
-          {!loading && !suppliers.length && (
-            <p className="text-[13px] text-on-surface-variant/50 text-center py-[24px]">No suppliers yet. Add your first supplier.</p>
-          )}
-          <button onClick={openAdd} className="btn-secondary w-full justify-center py-[10px] border-dashed">
-            <span className="material-symbols-outlined" style={{fontSize:'16px'}}>add</span>Add Supplier
-          </button>
-        </div>
-      </SectionCard>
-
-      {showModal && (
-        <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowModal(false)}>
-          <div className="modal-panel max-w-md w-full p-[24px]">
-            <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[16px] font-bold text-on-surface">{editItem ? 'Edit Supplier' : 'Add Supplier'}</h3>
-              <button onClick={() => setShowModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
-            </div>
-            <form onSubmit={handleSave} className="space-y-[14px]">
-              <div><label className="label">Supplier Name <span className="text-error">*</span></label>
-                <input required value={form.name} onChange={e=>sf('name',e.target.value)} className="input" /></div>
-              <div className="grid grid-cols-2 gap-[12px]">
-                <div><label className="label">Phone</label>
-                  <input value={form.phone} onChange={e=>sf('phone',e.target.value)} className="input" placeholder="+254 7XX XXX XXX" /></div>
-                <div><label className="label">Email</label>
-                  <input type="email" value={form.email} onChange={e=>sf('email',e.target.value)} className="input" placeholder="supplier@example.com" /></div>
-              </div>
-              <div><label className="label">Contact Person</label>
-                <input value={form.contact} onChange={e=>sf('contact',e.target.value)} className="input" placeholder="Name of contact" /></div>
-              <div><label className="label">Address</label>
-                <input value={form.address} onChange={e=>sf('address',e.target.value)} className="input" /></div>
-              <div>
-                <label className="label">Reliability Score: <span className="text-primary font-bold">{form.reliabilityScore}%</span></label>
-                <input type="range" min="0" max="100" value={form.reliabilityScore}
-                  onChange={e=>sf('reliabilityScore',Number(e.target.value))}
-                  className="w-full accent-primary" />
-                <div className="flex justify-between text-[10px] text-on-surface-variant/50 mt-[2px]">
-                  <span>Poor</span><span>Average</span><span>Excellent</span>
-                </div>
-              </div>
-              <div className="flex gap-[10px] pt-[6px]">
-                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
-                <button type="submit" className="btn-primary flex-1 justify-center">{editItem ? 'Update' : 'Add'} Supplier</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
 
 // ── Roles & Permissions Section ───────────────────────────────────────────────
 const ALL_PERMISSIONS = [
@@ -227,7 +113,7 @@ const ROLE_META = {
   cashier: { label:'Cashier', desc:'POS-only access for processing sales.',           icon:'point_of_sale',   badge:'badge-green', iconBg:'bg-green-50',  iconColor:'text-green-600' },
 };
 
-function RolesSection({ users, fetchUsers, usersLoading }) {
+function RolesSection({ users, fetchUsers }) {
   const [editingRole, setEditingRole] = useState(null); // 'admin'|'manager'|'cashier'|null
   const [perms, setPerms] = useState({ ...ROLE_DEFAULTS });
 
@@ -284,7 +170,7 @@ function RolesSection({ users, fetchUsers, usersLoading }) {
                   <button
                     onClick={() => setEditingRole(editingRole === roleKey ? null : roleKey)}
                     className={`flex items-center gap-[5px] text-[12px] font-semibold px-[12px] py-[6px] rounded-lg border transition-all
-                      ${editingRole === roleKey ? 'bg-primary text-white border-primary' : 'border-black/[0.10] text-on-surface hover:bg-surface-container-low'}`}>
+                      ${editingRole === roleKey ? 'bg-primary text-on-primary border-primary' : 'border-black/[0.10] text-on-surface hover:bg-surface-container-low'}`}>
                     <span className="material-symbols-outlined" style={{fontSize:'14px'}}>
                       {editingRole === roleKey ? 'expand_less' : 'edit'}
                     </span>
@@ -365,7 +251,7 @@ export default function Settings() {
   const [active, setActive] = useState('business');
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
-  const { brandColor, brandColorName, setThemeColor, COLOR_PRESETS } = useTheme();
+  const { setThemeColor } = useTheme();
   const { refreshSettings } = useSettings();
 
   // Business settings form
@@ -384,6 +270,18 @@ export default function Settings() {
     receiptShowTaxBreakdown:false, receiptShowServedBy:true, receiptShowDateTime:true,
   });
   const sb = (k, v) => setBiz(p => ({ ...p, [k]: v }));
+  const persistBiz = async (nextBiz) => {
+    setSaving(true);
+    try {
+      await api.put('/settings', nextBiz);
+      toast.success('Settings saved');
+      refreshSettings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Users state
   const [users, setUsers] = useState([]);
@@ -413,12 +311,6 @@ export default function Settings() {
   const [accForm, setAccForm] = useState({ name:'', type:'cash', number:'' });
 
   // Roles state (display only — roles are enum in backend)
-  const ROLE_PERMS = {
-    admin:   { label:'Admin',   color:'bg-red-50 text-red-700',     perms:['All permissions — full system access'] },
-    manager: { label:'Manager', color:'bg-blue-50 text-blue-700',   perms:['Sales & POS','Products & Inventory','Customers','Reports','Settings (limited)','User management (cashiers)'] },
-    cashier: { label:'Cashier', color:'bg-green-50 text-green-700', perms:['POS Checkout only','View own transactions','Update profile'] },
-  };
-
   // Plan state removed
   useEffect(() => {
     api.get('/settings')
@@ -456,10 +348,7 @@ export default function Settings() {
   useEffect(() => { if (active === 'users') fetchUsers(); }, [active]);
 
   const saveBiz = async () => {
-    setSaving(true);
-    try { await api.put('/settings', biz); toast.success('Settings saved'); refreshSettings(); }
-    catch (err) { toast.error(err.response?.data?.message || 'Save failed'); }
-    finally { setSaving(false); }
+    await persistBiz(biz);
   };
 
   const saveGateways = async () => {
@@ -526,8 +415,10 @@ export default function Settings() {
   };
 
   if (fetching) return (
-    <div className="flex min-h-screen" style={{ background: '#f0f2f5' }}>
-      <Sidebar /><div className="flex-1 flex flex-col"><TopNav title="Settings" />
+    <div className="flex min-h-screen bg-canvas">
+      <Sidebar />
+      <div className="flex-1 flex flex-col">
+        <TopNav title="Settings" />
         <div className="flex-1 flex items-center justify-center">
           <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
         </div>
@@ -539,22 +430,23 @@ export default function Settings() {
 
   return (
     <>
-    <div className="flex h-screen" style={{ background: '#f0f2f5' }}>
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden h-screen">
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         <TopNav title="Settings" />
-        {/* Two-column layout: left nav fixed, right content scrolls */}
-        <div className="flex flex-1 overflow-hidden px-[24px] pt-[24px] pb-[32px] gap-[20px] min-h-0">
+        <main className="flex flex-1 flex-col lg:flex-row px-4 sm:px-6 xl:px-8 py-5 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6 gap-5 min-h-0">
 
-          {/* ── Left nav — no overflow, never scrolls, always visible ── */}
-          <div className="w-[200px] flex-shrink-0">
-            <h1 className="text-[18px] font-bold text-on-surface mb-[12px]">Settings</h1>
+          {/* Settings nav */}
+          <div className="w-full lg:w-[210px] flex-shrink-0">
+            <h1 className="text-[17px] font-extrabold tracking-tight text-on-surface mb-3">Settings</h1>
             <div className="card overflow-hidden">
-              <nav className="py-[6px]">
+              <nav className="flex lg:block overflow-x-auto no-scrollbar p-2">
                 {allSections.map(s => (
                   <button key={s.key} onClick={() => setActive(s.key)}
-                    className={`w-full flex items-center gap-[8px] text-left pl-[20px] pr-[14px] py-[9px] text-[13px] transition-all duration-150
-                      ${active === s.key ? 'text-primary font-semibold bg-primary/[0.07]' : 'text-on-surface-variant/80 hover:bg-black/[0.03] hover:text-on-surface font-medium'}`}>
+                    className={`shrink-0 lg:w-full flex items-center gap-2.5 text-left px-3 py-2.5 rounded-xl text-[13px] transition-all duration-150
+                      ${active === s.key
+                        ? 'text-primary font-bold bg-primary/[0.07]'
+                        : 'text-on-surface-variant hover:bg-primary hover:text-white font-medium'}`}>
                     <span className="material-symbols-outlined flex-shrink-0"
                       style={{ fontSize: '15px', fontVariationSettings: active === s.key ? "'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24" : "'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24" }}>
                       {s.icon}
@@ -567,8 +459,8 @@ export default function Settings() {
           </div>
 
           {/* ── Right content — ONLY this scrolls ── */}
-          <div className="flex-1 min-w-0 overflow-y-auto">
-            <div className="space-y-[16px] pb-[32px]">
+          <div className="flex-1 min-w-0">
+            <div className="space-y-5 pb-8">
 
               {/* ══ BUSINESS ══════════════════════════════════════════════ */}
               {active === 'business' && (<>
@@ -609,10 +501,26 @@ export default function Settings() {
                     <div className="flex items-start justify-between py-[14px] border-t border-black/[0.05]">
                       <div><p className="text-[13.5px] font-semibold text-on-surface">VAT Enabled</p>
                         <p className="text-[12px] text-on-surface-variant/60 mt-[3px]">Enable or disable VAT charging for this organisation.</p></div>
-                      <Toggle checked={biz.vatEnabled} onChange={v => sb('vatEnabled', v)} />
+                      <Toggle checked={biz.vatEnabled} onChange={v => {
+                        const nextBiz = { ...biz, vatEnabled: v };
+                        setBiz(nextBiz);
+                        persistBiz(nextBiz);
+                      }} />
                     </div>
                     {biz.vatEnabled && <div className="w-40"><label className="label">VAT Rate (%)</label>
-                      <input type="number" min="0" max="100" step="0.1" value={biz.vatRate} onChange={e => sb('vatRate', Number(e.target.value))} className="input font-mono" /></div>}
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        value={biz.vatRate}
+                        onChange={e => {
+                          const vatRate = Number(e.target.value);
+                          const nextBiz = { ...biz, vatRate };
+                          setBiz(nextBiz);
+                          persistBiz(nextBiz);
+                        }}
+                        className="input font-mono" /></div>}
                   </div>
                 </SectionCard>
 
@@ -704,16 +612,16 @@ export default function Settings() {
                           style={{ background: biz.brandColor }}>
                           <div className="flex items-center gap-[8px]">
                             <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
-                              <span className="material-symbols-outlined text-white icon-fill" style={{fontSize:'14px'}}>storefront</span>
+                              <span className="material-symbols-outlined text-on-primary icon-fill" style={{fontSize:'14px'}}>storefront</span>
                             </div>
-                            <span className="text-white font-bold text-[13px]">{biz.name || 'Your Business'}</span>
+                            <span className="text-on-primary font-bold text-[13px]">{biz.name || 'Your Business'}</span>
                           </div>
                           <div className="flex items-center gap-[6px]">
                             <div className="h-[28px] px-[10px] rounded-lg bg-white/20 flex items-center">
-                              <span className="text-white text-[11px] font-semibold">Button</span>
+                              <span className="text-on-primary text-[11px] font-semibold">Button</span>
                             </div>
                             <div className="w-[28px] h-[28px] rounded-lg bg-white/10 flex items-center justify-center">
-                              <span className="material-symbols-outlined text-white" style={{fontSize:'14px'}}>notifications</span>
+                              <span className="material-symbols-outlined text-on-primary" style={{fontSize:'14px'}}>notifications</span>
                             </div>
                           </div>
                         </div>
@@ -826,7 +734,7 @@ export default function Settings() {
                           <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">{loc.address}</p>
                           <p className="text-[12px] text-on-surface-variant/50">{loc.phone}</p>
                         </div>
-                        <div className="flex gap-[6px] opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-[6px] ">
                           <button onClick={() => { setEditLoc(loc); setLocForm({name:loc.name,address:loc.address,phone:loc.phone}); setShowLocModal(true); }}
                             className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
                           {!loc.isMain && <button onClick={() => setLocations(ls => ls.filter(l => l.id !== loc.id))}
@@ -854,7 +762,7 @@ export default function Settings() {
                     )) : users.map(u => (
                       <div key={u._id} className={`flex items-center gap-[14px] p-[14px] rounded-xl border group transition-colors
                         ${u.isActive ? 'border-black/[0.06] hover:bg-black/[0.02]' : 'border-red-100 bg-red-50/40'}`}>
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white font-bold text-[13px] flex-shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[13px] flex-shrink-0">
                           {u.name[0]?.toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -865,7 +773,7 @@ export default function Settings() {
                           </div>
                           <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
                         </div>
-                        <div className="flex gap-[6px] opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-[6px] ">
                           <button onClick={() => openEditUser(u)} className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
                           {u.isActive && <button onClick={() => handleDeactivateUser(u)} className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>person_off</span></button>}
                         </div>
@@ -885,7 +793,7 @@ export default function Settings() {
               </>)}
 
               {/* ══ ROLES ═════════════════════════════════════════════════ */}
-              {active === 'roles' && <RolesSection users={users} fetchUsers={fetchUsers} usersLoading={usersLoading} />}
+              {active === 'roles' && <RolesSection users={users} fetchUsers={fetchUsers} />}
 
               {/* ══ PAYMENT ACCOUNTS ══════════════════════════════════════ */}
               {active === 'payments' && (<>
@@ -907,7 +815,7 @@ export default function Settings() {
                           </div>
                           <p className="text-[12px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
                         </div>
-                        <div className="flex gap-[6px] opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-[6px] ">
                           {!acc.isDefault && <button onClick={() => setPaymentAccounts(pa => pa.map(a => ({...a, isDefault: a.id===acc.id})))}
                             className="text-[11px] text-primary font-semibold hover:underline px-[8px]">Set default</button>}
                           <button onClick={() => setPaymentAccounts(pa => pa.filter(a => a.id !== acc.id))}
@@ -1120,11 +1028,9 @@ export default function Settings() {
               </>)}
 
               {/* ══ SUPPLIERS ═════════════════════════════════════════════ */}
-              {active === 'suppliers' && <SuppliersSection />}
-
             </div>{/* end content space-y */}
           </div>{/* end content scroll col */}
-        </div>{/* end flex row */}
+        </main>
       </div>
     </div>
 
@@ -1205,3 +1111,5 @@ export default function Settings() {
     </>
   );
 }
+
+

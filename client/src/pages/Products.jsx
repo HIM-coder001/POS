@@ -11,6 +11,34 @@ const calcMargin = (sell, buy) => {
 };
 
 const DEFAULT_CATEGORIES = ['Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains', 'Snacks', 'Other'];
+const CATEGORY_PREFIX_MAP = {
+  beverages: 'BEV',
+  bakery: 'BAK',
+  dairy: 'DAI',
+  electronics: 'ELE',
+  fmcg: 'FMC',
+  groceries: 'GRO',
+  grains: 'GRA',
+  snacks: 'SNA',
+  household: 'HOU',
+  cosmetics: 'COS',
+  stationery: 'STA',
+};
+
+function getCategorySkuPrefix(category) {
+  const raw = String(category || 'GEN').trim();
+  const normalized = raw.toLowerCase();
+  if (CATEGORY_PREFIX_MAP[normalized]) return CATEGORY_PREFIX_MAP[normalized];
+  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!cleaned) return 'GEN';
+  return cleaned.length >= 3 ? cleaned.slice(0, 3) : cleaned.padEnd(3, 'X');
+}
+
+function getPreviewSku(category, sku) {
+  const typedSku = String(sku || '').trim();
+  if (typedSku) return typedSku.toUpperCase();
+  return `${getCategorySkuPrefix(category)}-00001`;
+}
 
 export default function Products() {
   const [activeTab, setActiveTab] = useState('products');
@@ -41,6 +69,13 @@ export default function Products() {
   const [csvProducts, setCsvProducts] = useState([]);
   const [barcodeProduct, setBarcodeProduct] = useState(null);
   const barcodeCanvasRef = useRef(null);
+  const barcodeInputRef = useRef(null);
+  const cameraVideoRef = useRef(null);
+  const cameraStreamRef = useRef(null);
+  const scannerRef = useRef(null);
+  const [cameraScannerAvailable, setCameraScannerAvailable] = useState(false);
+  const [cameraScannerActive, setCameraScannerActive] = useState(false);
+  const [scannerCode, setScannerCode] = useState('');
 
   const fetchProducts = async () => {
     try {
@@ -58,7 +93,15 @@ export default function Products() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { fetchProducts(); }, [page, search, category, statusFilter]);
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      if (!active) return;
+      await fetchProducts();
+    };
+    void run();
+    return () => { active = false; };
+  }, [page, search, category, statusFilter]);
 
   // Fetch categories from DB; derive list for dropdowns
   const fetchCategories = async () => {
@@ -70,12 +113,21 @@ export default function Products() {
     finally { setCatLoading(false); }
   };
 
-  useEffect(() => { fetchCategories(); }, []);
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      if (!active) return;
+      await fetchCategories();
+    };
+    void run();
+    return () => { active = false; };
+  }, []);
 
   // Dynamic category names for dropdowns (fallback to defaults while loading)
   const categoryNames = categories.length
     ? categories.map(c => c.name)
     : DEFAULT_CATEGORIES;
+  const previewSku = getPreviewSku(form.category, form.sku);
 
   const openAddCat = () => { setEditCat(null); setCatForm({ name: '', description: '' }); setShowCatModal(true); };
   const openEditCat = (c) => { setEditCat(c); setCatForm({ name: c.name, description: c.description || '' }); setShowCatModal(true); };
@@ -126,7 +178,7 @@ export default function Products() {
 
   const handleDownloadTemplate = () => {
     const headers = 'Name,SKU,Category,Price,CostPrice,Stock,ReorderLevel,Barcode,Unit';
-    const example = '"Sample Product","PROD001","Groceries",100,60,50,10,"","unit"';
+    const example = '"Sample Product","","Groceries",100,60,50,10,"","unit"';
     const blob = new Blob([headers + '\n' + example], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -167,9 +219,9 @@ export default function Products() {
             else if (h === 'barcode') p.barcode = v;
             else if (h === 'unit') p.unit = v || 'unit';
           });
-          if (p.name && p.sku) parsed.push(p);
+          if (p.name) parsed.push(p);
         }
-        if (!parsed.length) return toast.error('No valid products found. Required: Name, SKU');
+        if (!parsed.length) return toast.error('No valid products found. Required: Name');
         setCsvProducts(parsed);
         toast.success(`Parsed ${parsed.length} products`);
       } catch (err) { toast.error('Parse error: ' + err.message); }
@@ -193,6 +245,70 @@ export default function Products() {
     setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', image: '', imageMode: 'upload' });
     setShowModal(true);
   };
+
+  const stopCameraScanner = () => {
+    if (scannerRef.current) {
+      cancelAnimationFrame(scannerRef.current);
+      scannerRef.current = null;
+    }
+    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+    cameraStreamRef.current = null;
+    setCameraScannerActive(false);
+  };
+
+  const openBarcodeScanner = () => {
+    setScannerCode('');
+    setCameraScannerAvailable(typeof window !== 'undefined' && 'BarcodeDetector' in window);
+    setCameraScannerActive(false);
+    setShowScannerModal(true);
+  };
+
+  const [showScannerModal, setShowScannerModal] = useState(false);
+
+  const applyScannedBarcode = (value) => {
+    const code = String(value || '').trim();
+    if (!code) return toast.error('Scan or enter a barcode first.');
+    setForm(current => ({ ...current, barcode: code }));
+    setShowScannerModal(false);
+    stopCameraScanner();
+    toast.success('Barcode added to product');
+  };
+
+  const startCameraScanner = async () => {
+    if (!cameraScannerAvailable) return;
+    try {
+      const detector = new window.BarcodeDetector();
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+      cameraStreamRef.current = stream;
+      setCameraScannerActive(true);
+      if (cameraVideoRef.current) {
+        cameraVideoRef.current.srcObject = stream;
+        await cameraVideoRef.current.play();
+      }
+      const scanFrame = async () => {
+        if (!cameraStreamRef.current || !cameraVideoRef.current) return;
+        try {
+          const codes = await detector.detect(cameraVideoRef.current);
+          if (codes.length) {
+            applyScannedBarcode(codes[0].rawValue);
+            return;
+          }
+        } catch {
+          // Continue scanning after an unreadable frame.
+        }
+        scannerRef.current = requestAnimationFrame(scanFrame);
+      };
+      scannerRef.current = requestAnimationFrame(scanFrame);
+    } catch {
+      stopCameraScanner();
+      toast.error('Camera access failed. Use a USB scanner or enter the barcode below.');
+    }
+  };
+
+  useEffect(() => () => {
+    if (scannerRef.current) cancelAnimationFrame(scannerRef.current);
+    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
 
   const openEdit = (p) => {
     setEditProduct(p);
@@ -275,39 +391,39 @@ export default function Products() {
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <TopNav title="Products" />
-        <div className="flex-1 overflow-y-auto p-gutter space-y-md">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 xl:px-8 py-5 space-y-5">
 
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-md">
-            <div className="flex items-center gap-sm flex-wrap">
-              {/* Scan */}
-              <button className="btn-secondary" onClick={() => toast('Barcode scanner coming soon')}>
-                <span className="material-symbols-outlined text-lg">barcode_scanner</span>
-                <span className="hidden sm:inline">Scan</span>
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-lg rounded-2xl border border-black/[0.06] bg-white p-lg sm:p-xl shadow-sm">
+            <div className="min-w-0">
+              <div className="flex items-center gap-sm mb-xs">
+                <span className="material-symbols-outlined text-primary text-2xl">inventory_2</span>
+                <h2 className="text-title-lg font-bold text-on-surface">Products</h2>
+              </div>
+              <p className="text-body-sm text-on-surface-variant">Manage your catalog, prices, and stock.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-sm xl:justify-end">
+              <button type="button" onClick={openAdd} aria-label="Add a new product" className="inline-flex items-center justify-center gap-sm min-h-12 px-xl rounded-xl bg-primary text-on-primary text-body-sm font-bold shadow-md hover:shadow-lg hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 transition-all whitespace-nowrap cursor-pointer order-first sm:order-last w-full sm:w-auto" style={{ backgroundColor: 'var(--color-primary)', color: '#fff' }}>
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">add</span><span>Add Product</span>
               </button>
-              {/* Template */}
-              <button className="btn-secondary" onClick={handleDownloadTemplate}>
-                <span className="material-symbols-outlined text-lg">file_present</span>
-                <span className="hidden sm:inline">Template</span>
-              </button>
-              {/* Import */}
-              <button className="btn-secondary" onClick={() => { setShowImportModal(true); setCsvProducts([]); }}>
-                <span className="material-symbols-outlined text-lg">upload</span>
-                <span className="hidden sm:inline">Import</span>
-              </button>
-              {/* Export */}
-              <button className="btn-secondary" onClick={handleExportCSV}>
-                <span className="material-symbols-outlined text-lg">download</span>
-                <span className="hidden sm:inline">Export</span>
-              </button>
-              {/* Add Product */}
-              <button onClick={openAdd} className="btn-primary">
-                <span className="material-symbols-outlined text-lg">add</span>Add Product
-              </button>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-sm">
+                <button className="btn-secondary justify-center min-h-10 px-md" onClick={openBarcodeScanner}>
+                  <span className="material-symbols-outlined text-lg">barcode_scanner</span><span>Scan</span>
+                </button>
+                <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleDownloadTemplate}>
+                  <span className="material-symbols-outlined text-lg">file_present</span><span>Template</span>
+                </button>
+                <button className="btn-secondary justify-center min-h-10 px-md" onClick={() => { setShowImportModal(true); setCsvProducts([]); }}>
+                  <span className="material-symbols-outlined text-lg">upload</span><span>Import</span>
+                </button>
+                <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleExportCSV}>
+                  <span className="material-symbols-outlined text-lg">download</span><span>Export</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -377,7 +493,7 @@ export default function Products() {
                             <span className="badge-blue">{cat.productCount ?? 0} products</span>
                           </td>
                           <td className="px-md py-md text-right">
-                            <div className="flex items-center justify-end gap-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center justify-end gap-xs ">
                               <button onClick={() => openEditCat(cat)}
                                 className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">edit</button>
                               <button onClick={() => handleDeleteCat(cat)}
@@ -490,7 +606,7 @@ export default function Products() {
                               </span>
                             </td>
                             <td className="px-md py-md text-right">
-                              <div className="flex items-center justify-end gap-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                              <div className="flex items-center justify-end gap-xs ">
                                 <button onClick={() => setBarcodeProduct(p)} title="View barcode"
                                   className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">barcode_scanner</button>
                                 <button onClick={() => openEdit(p)}
@@ -535,39 +651,44 @@ export default function Products() {
 
       {/* Add/Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-md">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-lg p-xl animate-fade-in max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-lg">
-              <h3 className="text-title-md font-bold text-on-surface">{editProduct ? 'Edit Product' : 'New Product'}</h3>
-              <button onClick={() => setShowModal(false)} className="text-outline hover:text-primary">
+        <div className="fixed inset-0 bg-black/55 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+          <div className="bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl shadow-overlay w-full max-w-3xl animate-fade-in max-h-[94dvh] sm:max-h-[94vh] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
+            <div className="flex justify-between items-center gap-md px-5 sm:px-7 py-4 border-b border-outline-variant/30 shrink-0">
+              <div><h3 className="text-title-md font-bold text-on-surface">{editProduct ? 'Edit Product' : 'New Product'}</h3><p className="text-body-sm text-on-surface-variant mt-1">Add product details, pricing, and stock information.</p></div>
+              <button type="button" onClick={() => setShowModal(false)} className="w-10 h-10 rounded-xl flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container-low shrink-0" aria-label="Close">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
-            <form onSubmit={handleSave} className="space-y-md">
-              <div>
+            <form onSubmit={handleSave} className="flex flex-col min-h-0">
+              <div className="p-5 sm:p-7 space-y-lg overflow-y-auto">
+              <section className="rounded-xl border border-outline-variant/40 p-4 sm:p-5">
+                <h4 className="text-body-sm font-bold text-on-surface mb-md">Product details</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+              <div className="sm:col-span-2">
                 <label className="label">Product Name</label>
-                <input required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="input" />
+                <input required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="input w-full" placeholder="e.g. Maize flour 2kg" />
               </div>
 
               {/* ── Image ── */}
               <div>
                 <label className="label">Product Image</label>
-                {/* Toggle: upload vs URL */}
-                <div className="flex gap-[6px] mb-[10px]">
+                <div className="flex flex-wrap gap-sm mb-md">
                   {['upload', 'url'].map(mode => (
                     <button key={mode} type="button"
                       onClick={() => setForm(p => ({ ...p, imageMode: mode, image: '' }))}
-                      className={`px-[12px] py-[5px] rounded-lg text-[12px] font-semibold transition-all
-                        ${form.imageMode === mode ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'}`}>
+                      className={`px-md py-sm rounded-lg text-body-sm font-semibold transition-all
+                        ${form.imageMode === mode ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant hover:bg-primary hover:text-white'}`}>
                       {mode === 'upload' ? '📁 Upload File' : '🔗 Image URL'}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex gap-[12px] items-start">
+                <div className="flex flex-col sm:flex-row gap-md items-start">
                   {/* Preview */}
-                  <div className="w-[72px] h-[72px] rounded-xl border-2 border-dashed border-outline-variant flex items-center justify-center bg-surface-container-low overflow-hidden flex-shrink-0">
-                    {form.image
+                  <div className="w-20 h-20 rounded-xl border-2 border-dashed border-outline-variant flex items-center justify-center bg-surface-container-low overflow-hidden shrink-0">
+                    {form.imageUploading
+                      ? <span className="material-symbols-outlined animate-spin text-primary text-2xl">progress_activity</span>
+                      : form.image
                       ? <img src={form.image} alt="preview" className="w-full h-full object-cover" onError={e => { e.target.style.display='none'; }} />
                       : <span className="material-symbols-outlined text-on-surface-variant/30 text-3xl">image</span>}
                   </div>
@@ -575,37 +696,43 @@ export default function Products() {
                   <div className="flex-1 min-w-0">
                     {form.imageMode === 'upload' ? (
                       <>
-                        <label className="btn-secondary cursor-pointer text-[12px] py-[7px] inline-flex">
-                          <span className="material-symbols-outlined" style={{fontSize:'16px'}}>upload</span>
-                          Choose Image
+                        <label className={`btn-secondary cursor-pointer text-body-sm py-sm inline-flex ${form.imageUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+                          <span className="material-symbols-outlined text-base">upload</span>
+                          {form.imageUploading ? 'Uploading…' : 'Choose Image'}
                           <input type="file" accept="image/*" className="hidden"
-                            onChange={e => {
+                            onChange={async e => {
                               const file = e.target.files[0];
                               if (!file) return;
-                              if (file.size > 2 * 1024 * 1024) return toast.error('Image must be under 2MB');
+                              if (file.size > 5 * 1024 * 1024) return toast.error('Image must be under 5MB');
+                              // Read as base64 then upload to Cloudinary via server
                               const reader = new FileReader();
-                              reader.onload = ev => setForm(p => ({ ...p, image: ev.target.result }));
+                              reader.onload = async ev => {
+                                setForm(p => ({ ...p, imageUploading: true }));
+                                try {
+                                  const { data } = await api.post('/upload/image', { data: ev.target.result });
+                                  setForm(p => ({ ...p, image: data.url, imageUploading: false }));
+                                  toast.success('Image uploaded!');
+                                } catch (err) {
+                                  toast.error(err.response?.data?.message || 'Upload failed');
+                                  setForm(p => ({ ...p, imageUploading: false }));
+                                }
+                              };
                               reader.readAsDataURL(file);
                             }} />
                         </label>
-                        {form.image && (
+                        {form.image && !form.imageUploading && (
                           <button type="button" onClick={() => setForm(p => ({ ...p, image: '' }))}
-                            className="ml-[8px] text-[12px] text-error hover:underline">
-                            Remove
-                          </button>
+                            className="ml-[8px] text-[12px] text-error hover:underline">Remove</button>
                         )}
-                        <p className="text-[11px] text-on-surface-variant/50 mt-[5px]">PNG, JPG or WEBP · Max 2MB</p>
+                        <p className="text-xs text-on-surface-variant/70 mt-sm">PNG, JPG, or WEBP · Max 5MB</p>
                       </>
                     ) : (
                       <>
-                        <input
-                          type="url"
-                          value={form.image}
+                        <input type="url" value={form.image}
                           onChange={e => setForm(p => ({ ...p, image: e.target.value }))}
                           placeholder="https://example.com/product.jpg"
-                          className="input text-[13px]"
-                        />
-                        <p className="text-[11px] text-on-surface-variant/50 mt-[5px]">Paste a direct image link — preview updates live</p>
+                          className="input text-[13px]" />
+                        <p className="text-xs text-on-surface-variant/70 mt-sm">Paste a direct image link.</p>
                       </>
                     )}
                   </div>
@@ -613,8 +740,11 @@ export default function Products() {
               </div>
               <div className="grid grid-cols-2 gap-md">
                 <div>
-                  <label className="label">SKU</label>
-                  <input required value={form.sku} onChange={e => setForm(p => ({ ...p, sku: e.target.value.toUpperCase() }))} className="input font-mono" />
+                  <label className="label">SKU <span className="normal-case font-normal text-outline">(optional)</span></label>
+                  <input value={form.sku} onChange={e => setForm(p => ({ ...p, sku: e.target.value.toUpperCase() }))} className="input font-mono" placeholder="Leave blank to auto-generate" />
+                  <p className="text-[11px] text-on-surface-variant/50 mt-[6px]">
+                    Preview: <span className="font-mono font-semibold text-on-surface">{previewSku}</span>
+                  </p>
                 </div>
                 <div>
                   <label className="label">Category</label>
@@ -623,6 +753,11 @@ export default function Products() {
                   </select>
                 </div>
               </div>
+                </div>
+              </section>
+              <section className="rounded-xl border border-outline-variant/40 p-4 sm:p-5">
+                <h4 className="text-body-sm font-bold text-on-surface mb-md">Pricing and inventory</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
               <div className="grid grid-cols-2 gap-md">
                 <div>
                   <label className="label">Sell Price (KES)</label>
@@ -663,15 +798,53 @@ export default function Products() {
                 </div>
                 <div>
                   <label className="label">Barcode</label>
-                  <input value={form.barcode} onChange={e => setForm(p => ({ ...p, barcode: e.target.value }))}
-                    className="input font-mono" placeholder="Optional" />
+                  <div className="flex gap-xs">
+                    <input value={form.barcode} onChange={e => setForm(p => ({ ...p, barcode: e.target.value }))}
+                      className="input font-mono min-w-0" placeholder="Scan or enter barcode" />
+                    <button type="button" onClick={() => { openBarcodeScanner(); }} className="btn-secondary shrink-0" aria-label="Scan barcode">
+                      <span className="material-symbols-outlined text-lg">barcode_scanner</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div className="flex gap-sm pt-md">
-                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
-                <button type="submit" className="btn-primary flex-1 justify-center">{editProduct ? 'Update' : 'Create'} Product</button>
+                </div>
+              </section>
+              </div>
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-sm px-4 sm:px-7 py-3 sm:py-4 border-t border-outline-variant/30 bg-surface/95 backdrop-blur shrink-0">
+                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary justify-center min-h-11 sm:min-w-32">Cancel</button>
+                <button type="submit" className="btn-primary justify-center min-h-11 sm:min-w-44">{editProduct ? 'Save Changes' : 'Create Product'}</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showScannerModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-md" onMouseDown={event => { if (event.target === event.currentTarget) { setShowScannerModal(false); stopCameraScanner(); } }}>
+          <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-lg p-xl animate-fade-in">
+            <div className="flex items-center justify-between gap-md mb-md">
+              <div>
+                <h3 className="text-title-md font-bold text-on-surface">Scan product barcode</h3>
+                <p className="text-body-sm text-on-surface-variant mt-xs">Use a USB scanner or your device camera.</p>
+              </div>
+              <button type="button" onClick={() => { setShowScannerModal(false); stopCameraScanner(); }} className="text-outline hover:text-primary" aria-label="Close scanner">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            {cameraScannerActive && <video ref={cameraVideoRef} className="w-full rounded-xl bg-black aspect-video object-cover mb-md" muted playsInline />}
+            <label className="label" htmlFor="barcode-scanner-input">Scanner input</label>
+            <form onSubmit={event => { event.preventDefault(); applyScannedBarcode(scannerCode); }} className="flex gap-sm mt-xs">
+              <input ref={barcodeInputRef} id="barcode-scanner-input" autoFocus autoComplete="off" value={scannerCode}
+                onChange={event => setScannerCode(event.target.value)} className="input font-mono flex-1 min-w-0"
+                placeholder="Click here, then scan with USB scanner" />
+              <button type="submit" className="btn-primary">Use</button>
+            </form>
+            <div className="flex flex-wrap gap-sm mt-md">
+              {cameraScannerAvailable && !cameraScannerActive && <button type="button" onClick={startCameraScanner} className="btn-secondary"><span className="material-symbols-outlined text-lg">photo_camera</span>Use camera</button>}
+              {cameraScannerActive && <button type="button" onClick={stopCameraScanner} className="btn-secondary">Stop camera</button>}
+              <button type="button" onClick={() => { setShowScannerModal(false); stopCameraScanner(); }} className="btn-secondary">Cancel</button>
+            </div>
+            {!cameraScannerAvailable && <p className="text-xs text-on-surface-variant mt-md">Camera barcode detection is unavailable in this browser. A USB barcode scanner works here like a keyboard.</p>}
           </div>
         </div>
       )}
@@ -690,7 +863,7 @@ export default function Products() {
               <div className="border-2 border-dashed border-outline-variant rounded-xl p-lg text-center bg-surface-container-low hover:border-primary transition-all">
                 <span className="material-symbols-outlined text-4xl text-outline mb-sm">upload_file</span>
                 <p className="text-body-sm font-semibold text-on-surface">Select a CSV File to Import</p>
-                <p className="text-xs text-on-surface-variant mt-unit">Required headers: <strong>Name, SKU</strong>. Optional: Category, Price, CostPrice, Stock, ReorderLevel, Barcode, Unit</p>
+                <p className="text-xs text-on-surface-variant mt-unit">Required header: <strong>Name</strong>. SKU will auto-generate if left blank. Optional: Category, Price, CostPrice, Stock, ReorderLevel, Barcode, Unit</p>
                 <div className="flex justify-center gap-sm mt-md">
                   <button onClick={handleDownloadTemplate} className="btn-secondary text-xs px-sm py-unit">
                     <span className="material-symbols-outlined text-sm">download</span>Get Template
@@ -780,3 +953,5 @@ export default function Products() {
     </div>
   );
 }
+
+
