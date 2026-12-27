@@ -2,454 +2,641 @@ const express = require('express');
 const router = express.Router();
 const Sale = require('../models/Sale');
 const Product = require('../models/Product');
+const Purchase = require('../models/Purchase');
+const Expense = require('../models/Expense');
+const Customer = require('../models/Customer');
+const StockMovement = require('../models/StockMovement');
+const EODReconciliation = require('../models/EODReconciliation');
 const { protect, adminOnly } = require('../middleware/auth');
+const logger = require('../utils/logger');
+const { tenantFilter, businessIdOf } = require('../utils/tenant');
+const { round2 } = require('../utils/money');
+const {
+  TZ, eatDateString, addDays, dayBoundsEAT, monthBoundsEAT,
+} = require('../utils/dates');
 
-// ─── Helper: build date range from query ──────────────────────────────────────
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 function buildDateRange(from, to, period) {
-  let startDate, endDate;
   if (from && to) {
-    startDate = new Date(from);
-    startDate.setHours(0, 0, 0, 0);
-    endDate = new Date(to);
-    endDate.setHours(23, 59, 59, 999);
+    return {
+      startDate: dayBoundsEAT(String(from)).start,
+      endDate: dayBoundsEAT(String(to)).end,
+    };
+  }
+
+  const todayStr = eatDateString();
+  const today = dayBoundsEAT(todayStr);
+  const endDate = today.end;
+  let startDate;
+
+  if (period === 'quarter') {
+    const [y, m] = todayStr.split('-').map(Number);
+    startDate = new Date(Date.UTC(y, m - 3, 1) - 3 * 60 * 60 * 1000);
+  } else if (period === 'week') {
+    startDate = dayBoundsEAT(addDays(todayStr, -7)).start;
   } else {
-    endDate = new Date();
-    startDate = new Date();
-    if (period === 'quarter') startDate = new Date(startDate.getFullYear(), startDate.getMonth() - 2, 1);
-    else if (period === 'week') { startDate.setDate(startDate.getDate() - 7); startDate.setHours(0, 0, 0, 0); }
-    else startDate = new Date(startDate.getFullYear(), startDate.getMonth(), 1); // month default
+    startDate = monthBoundsEAT().start;
   }
   return { startDate, endDate };
 }
 
-// GET /api/reports — full analytics
+// Shared pipeline: one row per completed sale with ex-VAT revenue and COGS
+// (unit cost snapshotted on the sale item, falling back to current product cost).
+const saleProfitPipeline = (match) => ([
+  { $match: match },
+  { $unwind: '$items' },
+  { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'product' } },
+  { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+  {
+    $set: {
+      itemCost: { $ifNull: ['$items.costPrice', { $ifNull: ['$product.costPrice', 0] }] },
+    },
+  },
+  {
+    $group: {
+      _id: '$_id',
+      createdAt: { $first: '$createdAt' },
+      grandTotal: { $first: '$grandTotal' },
+      vatAmount: { $first: { $ifNull: ['$vatAmount', 0] } },
+      discount: { $first: { $ifNull: ['$discount', 0] } },
+      costOfGoods: { $sum: { $multiply: ['$items.quantity', '$itemCost'] } },
+    },
+  },
+]);
+
 router.get('/', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { period = 'month', from, to } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
-    const dateMatch = { createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
+    const dateMatch = { ...scope, createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
 
-    const [revenueStats, categoryBreakdown, bestSellers, peakHours, inventoryVal, dailyTrend, paymentBreakdown] =
-      await Promise.all([
-        // Revenue & Profit
-        Sale.aggregate([
-          { $match: dateMatch }, { $unwind: '$items' },
-          { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'product' } },
-          { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
-          { $group: { _id: '$_id', grandTotal: { $first: '$grandTotal' }, vatAmount: { $first: '$vatAmount' }, discount: { $first: '$discount' }, costOfGoods: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$product.costPrice', 0] }] } } } },
-          { $group: { _id: null, totalRevenue: { $sum: '$grandTotal' }, totalVat: { $sum: '$vatAmount' }, totalDiscount: { $sum: '$discount' }, totalCost: { $sum: '$costOfGoods' }, txCount: { $sum: 1 }, avgTransaction: { $avg: '$grandTotal' } } }
-        ]),
-        // Category breakdown
-        Sale.aggregate([
-          { $match: dateMatch }, { $unwind: '$items' },
-          { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'product' } },
-          { $unwind: '$product' },
-          { $group: { _id: '$product.category', total: { $sum: '$items.subtotal' }, units: { $sum: '$items.quantity' } } },
-          { $sort: { total: -1 } }
-        ]),
-        // Best sellers
-        Sale.aggregate([
-          { $match: dateMatch }, { $unwind: '$items' },
-          { $group: { _id: '$items.product', name: { $first: '$items.name' }, unitsSold: { $sum: '$items.quantity' }, revenue: { $sum: '$items.subtotal' } } },
-          { $sort: { unitsSold: -1 } }, { $limit: 10 }
-        ]),
-        // Peak hours
-        Sale.aggregate([
-          { $match: dateMatch },
-          { $group: { _id: { $hour: '$createdAt' }, count: { $sum: 1 }, revenue: { $sum: '$grandTotal' } } },
-          { $sort: { _id: 1 } }
-        ]),
-        // Inventory valuation
-        Product.aggregate([
-          { $match: { isActive: true } },
-          { $group: { _id: null, stockValue: { $sum: { $multiply: ['$price', '$stock'] } }, potentialProfit: { $sum: { $multiply: [{ $subtract: ['$price', '$costPrice'] }, '$stock'] } }, lowStockItems: { $sum: { $cond: [{ $lte: ['$stock', '$reorderLevel'] }, 1, 0] } } } }
-        ]),
-        // Daily trend
-        Sale.aggregate([
-          { $match: dateMatch }, { $unwind: '$items' },
-          { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'product' } },
-          { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
-          { $group: { _id: { date: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, saleId: '$_id', grandTotal: '$grandTotal' }, costOfGoods: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$product.costPrice', 0] }] } } } },
-          { $group: { _id: '$_id.date', revenue: { $sum: '$_id.grandTotal' }, profit: { $sum: { $subtract: ['$_id.grandTotal', '$costOfGoods'] } }, count: { $sum: 1 } } },
-          { $sort: { _id: 1 } }
-        ]),
-        // Payment breakdown
-        Sale.aggregate([
-          { $match: dateMatch },
-          { $group: { _id: '$paymentMethod', total: { $sum: '$grandTotal' }, count: { $sum: 1 } } }
-        ]),
-      ]);
+    const [revenueStats, categoryBreakdown, bestSellers, peakHours, inventoryVal, dailyTrend, paymentBreakdown] = await Promise.all([
+      Sale.aggregate([
+        ...saleProfitPipeline(dateMatch),
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: '$grandTotal' },
+            exVatRevenue: { $sum: { $subtract: ['$grandTotal', '$vatAmount'] } },
+            totalVat: { $sum: '$vatAmount' },
+            totalDiscount: { $sum: '$discount' },
+            totalCost: { $sum: '$costOfGoods' },
+            txCount: { $sum: 1 },
+            avgTransaction: { $avg: '$grandTotal' },
+          },
+        },
+      ]),
+      Sale.aggregate([
+        { $match: dateMatch },
+        { $unwind: '$items' },
+        { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'product' } },
+        { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+        {
+          $group: {
+            _id: { $ifNull: ['$product.category', 'Uncategorised'] },
+            total: { $sum: '$items.subtotal' },
+            units: { $sum: '$items.quantity' },
+          },
+        },
+        { $sort: { total: -1 } },
+      ]),
+      Sale.aggregate([
+        { $match: dateMatch },
+        { $unwind: '$items' },
+        { $group: { _id: '$items.product', name: { $first: '$items.name' }, unitsSold: { $sum: '$items.quantity' }, revenue: { $sum: '$items.subtotal' } } },
+        { $sort: { unitsSold: -1 } },
+        { $limit: 10 },
+      ]),
+      Sale.aggregate([
+        { $match: dateMatch },
+        { $group: { _id: { $hour: { date: '$createdAt', timezone: TZ } }, count: { $sum: 1 }, revenue: { $sum: '$grandTotal' } } },
+        { $sort: { _id: 1 } },
+      ]),
+      Product.aggregate([
+        { $match: { ...scope, isActive: true } },
+        {
+          $group: {
+            _id: null,
+            stockValue: { $sum: { $multiply: [{ $ifNull: ['$costPrice', 0] }, '$stock'] } },
+            retailValue: { $sum: { $multiply: ['$price', '$stock'] } },
+            potentialProfit: {
+              $sum: {
+                $multiply: [
+                  { $subtract: ['$price', { $ifNull: ['$costPrice', 0] }] },
+                  '$stock',
+                ],
+              },
+            },
+            lowStockItems: { $sum: { $cond: [{ $lte: ['$stock', '$reorderLevel'] }, 1, 0] } },
+          },
+        },
+      ]),
+      Sale.aggregate([
+        ...saleProfitPipeline(dateMatch),
+        {
+          $addFields: {
+            exVat: { $subtract: ['$grandTotal', '$vatAmount'] },
+          },
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: TZ } },
+            revenue: { $sum: '$grandTotal' },
+            exVatRevenue: { $sum: '$exVat' },
+            profit: { $sum: { $subtract: ['$exVat', '$costOfGoods'] } },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Sale.aggregate([
+        { $match: dateMatch },
+        { $group: { _id: '$paymentMethod', total: { $sum: '$grandTotal' }, count: { $sum: 1 } } },
+      ]),
+    ]);
 
-    // Sales count in period
-    const salesCount = await Sale.countDocuments(dateMatch);
+    const rawStats = revenueStats[0] || {};
+    const grossProfit = round2((rawStats.exVatRevenue || 0) - (rawStats.totalCost || 0));
 
-    res.json({ revenueStats: revenueStats[0] || {}, categoryBreakdown, bestSellers, peakHours, inventoryVal: inventoryVal[0] || {}, dailyTrend, paymentBreakdown, salesCount });
+    res.json({
+      revenueStats: {
+        totalRevenue: round2(rawStats.totalRevenue || 0),
+        exVatRevenue: round2(rawStats.exVatRevenue || 0),
+        totalVat: round2(rawStats.totalVat || 0),
+        totalDiscount: round2(rawStats.totalDiscount || 0),
+        totalCost: round2(rawStats.totalCost || 0),
+        grossProfit,
+        txCount: rawStats.txCount || 0,
+        avgTransaction: rawStats.avgTransaction || 0,
+      },
+      categoryBreakdown,
+      bestSellers,
+      peakHours,
+      inventoryVal: inventoryVal[0] || { stockValue: 0, retailValue: 0, potentialProfit: 0, lowStockItems: 0 },
+      dailyTrend,
+      paymentBreakdown,
+      salesCount: rawStats.txCount || 0,
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// GET /api/reports/sales — paginated sales list for the Sales report tab
 router.get('/sales', protect, adminOnly, async (req, res) => {
   try {
-    const { from, to, period = 'month', page = 1, limit = 20 } = req.query;
+    const { from, to, period = 'month' } = req.query;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
     const { startDate, endDate } = buildDateRange(from, to, period);
-    const match = { createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
+    const match = { ...tenantFilter(req.user), createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
     const total = await Sale.countDocuments(match);
-    const sales = await Sale.find(match)
-      .populate('cashier', 'name')
-      .populate('customer', 'name')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const sales = await Sale.find(match).populate('cashier', 'name').populate('customer', 'name').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit);
     res.json({ sales, total, pages: Math.ceil(total / limit) });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/daily-sales — daily summary grouped by date
 router.get('/daily-sales', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
     const rows = await Sale.aggregate([
-      { $match: { createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, totalRevenue: { $sum: '$grandTotal' }, totalDiscount: { $sum: '$discount' }, totalVat: { $sum: '$vatAmount' }, count: { $sum: 1 }, avgTransaction: { $avg: '$grandTotal' } } },
-      { $sort: { _id: -1 } }
+      ...saleProfitPipeline({ ...scope, createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' }),
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: TZ } },
+          totalRevenue: { $sum: '$grandTotal' },
+          totalDiscount: { $sum: '$discount' },
+          totalVat: { $sum: '$vatAmount' },
+          totalCost: { $sum: '$costOfGoods' },
+          count: { $sum: 1 },
+          avgTransaction: { $avg: '$grandTotal' },
+        },
+      },
+      { $sort: { _id: -1 } },
     ]);
     res.json(rows);
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/end-of-day — today's EOD summary
 router.get('/end-of-day', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { date } = req.query;
-    const day = date ? new Date(date) : new Date();
-    const start = new Date(day); start.setHours(0, 0, 0, 0);
-    const end = new Date(day); end.setHours(23, 59, 59, 999);
-    const match = { createdAt: { $gte: start, $lte: end }, status: 'completed' };
+    const { date: dateString, start, end } = dayBoundsEAT(date ? String(date) : new Date());
+    const match = { ...scope, createdAt: { $gte: start, $lte: end }, status: 'completed' };
 
     const [summary, byPayment, topProducts] = await Promise.all([
-      Sale.aggregate([
-        { $match: match },
-        { $group: { _id: null, totalRevenue: { $sum: '$grandTotal' }, totalDiscount: { $sum: '$discount' }, totalVat: { $sum: '$vatAmount' }, count: { $sum: 1 }, avgTransaction: { $avg: '$grandTotal' } } }
-      ]),
-      Sale.aggregate([
-        { $match: match },
-        { $group: { _id: '$paymentMethod', total: { $sum: '$grandTotal' }, count: { $sum: 1 } } }
-      ]),
-      Sale.aggregate([
-        { $match: match }, { $unwind: '$items' },
-        { $group: { _id: '$items.product', name: { $first: '$items.name' }, qty: { $sum: '$items.quantity' }, rev: { $sum: '$items.subtotal' } } },
-        { $sort: { qty: -1 } }, { $limit: 5 }
-      ])
+      Sale.aggregate([{ $match: match }, { $group: { _id: null, totalRevenue: { $sum: '$grandTotal' }, totalDiscount: { $sum: '$discount' }, totalVat: { $sum: '$vatAmount' }, count: { $sum: 1 }, avgTransaction: { $avg: '$grandTotal' } } }]),
+      Sale.aggregate([{ $match: match }, { $group: { _id: '$paymentMethod', total: { $sum: '$grandTotal' }, count: { $sum: 1 } } }]),
+      Sale.aggregate([{ $match: match }, { $unwind: '$items' }, { $group: { _id: '$items.product', name: { $first: '$items.name' }, qty: { $sum: '$items.quantity' }, rev: { $sum: '$items.subtotal' } } }, { $sort: { qty: -1 } }, { $limit: 5 }]),
     ]);
 
-    res.json({ date: day.toISOString().split('T')[0], summary: summary[0] || {}, byPayment, topProducts });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+    res.json({ date: dateString, summary: summary[0] || {}, byPayment, topProducts });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/inventory — inventory report
 router.get('/inventory', protect, adminOnly, async (req, res) => {
   try {
-    const { search, category, page = 1, limit = 20 } = req.query;
-    const query = { isActive: true };
-    if (search) query.$or = [{ name: { $regex: search, $options: 'i' } }, { sku: { $regex: search, $options: 'i' } }];
+    const { search, category } = req.query;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const query = tenantFilter(req.user, { isActive: true });
+    if (search) {
+      const safe = escapeRegex(search);
+      query.$or = [{ name: { $regex: safe, $options: 'i' } }, { sku: { $regex: safe, $options: 'i' } }];
+    }
     if (category) query.category = category;
     const total = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .sort({ stock: 1 })
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const products = await Product.find(query).sort({ stock: 1 }).skip((page - 1) * limit).limit(limit);
     res.json({ products, total, pages: Math.ceil(total / limit) });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/purchases — stock-in cost analysis (derived from products × cost price)
 router.get('/purchases', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
 
-    // Purchases = products updated (stock replenished) within the period.
-    // We derive from current product cost data grouped by category.
-    const [byCategory, topProducts, summary] = await Promise.all([
-      // Cost of inventory by category
-      Product.aggregate([
-        { $match: { isActive: true } },
-        { $group: {
-          _id: '$category',
-          totalUnits: { $sum: '$stock' },
-          totalCostValue: { $sum: { $multiply: ['$costPrice', '$stock'] } },
-          avgCostPrice: { $avg: '$costPrice' },
-          productCount: { $sum: 1 },
-        }},
-        { $sort: { totalCostValue: -1 } },
-      ]),
-      // Top products by cost value
-      Product.find({ isActive: true })
-        .sort({ costPrice: -1 })
-        .limit(10)
-        .select('name sku category stock costPrice price'),
-      // Overall summary
-      Product.aggregate([
-        { $match: { isActive: true } },
-        { $group: {
-          _id: null,
-          totalStockValue: { $sum: { $multiply: ['$costPrice', '$stock'] } },
-          totalRetailValue: { $sum: { $multiply: ['$price', '$stock'] } },
-          totalUnits: { $sum: '$stock' },
-          totalProducts: { $sum: 1 },
-          avgMargin: { $avg: {
-            $cond: [
-              { $gt: ['$price', 0] },
-              { $multiply: [{ $divide: [{ $subtract: ['$price', '$costPrice'] }, '$price'] }, 100] },
-              0
-            ]
-          }},
-        }},
-      ]),
-    ]);
+    const baseMatch = { ...scope, purchaseDate: { $gte: startDate, $lte: endDate } };
+    const activeMatch = { ...baseMatch, status: { $ne: 'cancelled' } };
 
-    // Cost of goods sold in period (from sales)
-    const cogsSold = await Sale.aggregate([
-      { $match: { createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' } },
-      { $unwind: '$items' },
-      { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'prod' } },
-      { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
-      { $group: {
-        _id: null,
-        totalCOGS: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$prod.costPrice', 0] }] } },
-        totalRevenue: { $sum: '$items.subtotal' },
-        totalUnits: { $sum: '$items.quantity' },
-      }},
+    const [summary, bySupplier, byStatus, byPayment, purchases, movementStats] = await Promise.all([
+      Purchase.aggregate([
+        { $match: activeMatch },
+        { $group: { _id: null, totalPurchases: { $sum: '$totalCost' }, totalPaid: { $sum: '$paidAmount' }, totalDue: { $sum: '$balanceDue' }, subtotal: { $sum: '$subtotal' }, count: { $sum: 1 }, avgTicket: { $avg: '$totalCost' } } },
+      ]),
+      Purchase.aggregate([
+        { $match: activeMatch },
+        { $group: { _id: '$supplier', total: { $sum: '$totalCost' }, count: { $sum: 1 }, due: { $sum: '$balanceDue' } } },
+        { $sort: { total: -1 } },
+        { $limit: 5 },
+        { $lookup: { from: 'suppliers', localField: '_id', foreignField: '_id', as: 'supplier' } },
+        { $unwind: { path: '$supplier', preserveNullAndEmptyArrays: true } },
+        { $project: { supplierName: '$supplier.name', total: 1, count: 1, due: 1 } },
+      ]),
+      Purchase.aggregate([{ $match: baseMatch }, { $group: { _id: '$status', total: { $sum: '$totalCost' }, count: { $sum: 1 } } }]),
+      Purchase.aggregate([{ $match: activeMatch }, { $group: { _id: '$paymentMethod', total: { $sum: '$totalCost' }, count: { $sum: 1 } } }]),
+      Purchase.find(baseMatch).populate('supplier', 'name phone').populate('createdBy', 'name').sort({ purchaseDate: -1 }).limit(25),
+      StockMovement.aggregate([{ $match: { ...scope, type: 'purchase', createdAt: { $gte: startDate, $lte: endDate } } }, { $group: { _id: null, totalUnitsReceived: { $sum: '$quantity' }, purchaseMovements: { $sum: 1 } } }]),
     ]);
 
     res.json({
-      summary: summary[0] || {},
-      cogsSold: cogsSold[0] || { totalCOGS: 0, totalRevenue: 0, totalUnits: 0 },
-      byCategory,
-      topProducts,
+      summary: summary[0] || { totalPurchases: 0, totalPaid: 0, totalDue: 0, subtotal: 0, count: 0, avgTicket: 0 },
+      bySupplier,
+      byStatus,
+      byPayment,
+      purchases,
+      movementStats: movementStats[0] || { totalUnitsReceived: 0, purchaseMovements: 0 },
     });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/expenses — expense summary (derived from discounts, VAT, COGS)
 router.get('/expenses', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
-    const dateMatch = { createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
 
-    const [totals, byMethod, daily] = await Promise.all([
-      // Expense breakdown from sales
+    const match = { ...scope, date: { $gte: startDate, $lte: endDate } };
+
+    const [totals, byCategory, monthly, recent] = await Promise.all([
+      Expense.aggregate([{ $match: match }, { $group: { _id: null, totalExpenses: { $sum: '$amount' }, count: { $sum: 1 }, avgExpense: { $avg: '$amount' } } }]),
+      Expense.aggregate([{ $match: match }, { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } }, { $sort: { total: -1 } }]),
+      Expense.aggregate([{ $match: match }, { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$date', timezone: TZ } }, total: { $sum: '$amount' }, count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+      Expense.find(match).populate('createdBy', 'name').sort({ date: -1 }).limit(25),
+    ]);
+
+    res.json({
+      totals: totals[0] || { totalExpenses: 0, count: 0, avgExpense: 0 },
+      byCategory,
+      monthly,
+      recent,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+router.get('/customers', protect, adminOnly, async (req, res) => {
+  try {
+    const scope = tenantFilter(req.user);
+    const { from, to, period = 'month' } = req.query;
+    const { startDate, endDate } = buildDateRange(from, to, period);
+
+    const [summary, topCustomers, balances, activity, repeatCustomers] = await Promise.all([
+      Customer.aggregate([{ $match: scope }, { $group: { _id: null, totalCustomers: { $sum: 1 }, totalSpend: { $sum: '$totalSpend' }, totalPoints: { $sum: '$loyaltyPoints' }, creditBalance: { $sum: '$creditBalance' } } }]),
+      Customer.find(scope).sort({ totalSpend: -1 }).limit(10).select('name phone tier totalSpend loyaltyPoints totalVisits creditBalance lastPurchase'),
+      Customer.find({ ...scope, creditBalance: { $ne: 0 } }).sort({ creditBalance: -1 }).limit(10).select('name phone creditBalance creditLimit tier'),
       Sale.aggregate([
-        { $match: dateMatch },
-        { $unwind: '$items' },
-        { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'prod' } },
-        { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
-        { $group: {
-          _id: '$_id',
-          grandTotal:   { $first: '$grandTotal' },
-          discount:     { $first: '$discount' },
-          vatAmount:    { $first: '$vatAmount' },
-          cogs: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$prod.costPrice', 0] }] } },
-        }},
-        { $group: {
-          _id: null,
-          totalRevenue:  { $sum: '$grandTotal' },
-          totalDiscount: { $sum: '$discount' },
-          totalVAT:      { $sum: '$vatAmount' },
-          totalCOGS:     { $sum: '$cogs' },
-          txCount:       { $sum: 1 },
-        }},
+        { $match: { ...scope, createdAt: { $gte: startDate, $lte: endDate }, status: 'completed', customer: { $ne: null } } },
+        { $group: { _id: '$customer', spend: { $sum: '$grandTotal' }, visits: { $sum: 1 }, points: { $sum: { $floor: { $divide: ['$grandTotal', 10] } } } } },
+        { $sort: { spend: -1 } },
+        { $limit: 10 },
+        { $lookup: { from: 'customers', localField: '_id', foreignField: '_id', as: 'customer' } },
+        { $unwind: '$customer' },
+        { $project: { name: '$customer.name', phone: '$customer.phone', spend: 1, visits: 1, points: 1 } },
       ]),
-      // Expenses by payment method (discounts per method)
       Sale.aggregate([
-        { $match: dateMatch },
-        { $group: {
-          _id: '$paymentMethod',
-          revenue:  { $sum: '$grandTotal' },
-          discount: { $sum: '$discount' },
-          vat:      { $sum: '$vatAmount' },
-          count:    { $sum: 1 },
-        }},
-        { $sort: { revenue: -1 } },
-      ]),
-      // Daily expense trend
-      Sale.aggregate([
-        { $match: dateMatch },
-        { $unwind: '$items' },
-        { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'prod' } },
-        { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
-        { $group: {
-          _id: { date: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, saleId: '$_id', discount: '$discount', vat: '$vatAmount' },
-          cogs: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$prod.costPrice', 0] }] } },
-        }},
-        { $group: {
-          _id: '$_id.date',
-          totalDiscount: { $sum: '$_id.discount' },
-          totalVAT:      { $sum: '$_id.vat' },
-          totalCOGS:     { $sum: '$cogs' },
-        }},
-        { $sort: { _id: 1 } },
+        { $match: { ...scope, createdAt: { $gte: startDate, $lte: endDate }, status: 'completed', customer: { $ne: null } } },
+        { $group: { _id: '$customer', visits: { $sum: 1 } } },
+        { $match: { visits: { $gte: 2 } } },
+        { $count: 'count' },
       ]),
     ]);
 
-    res.json({ totals: totals[0] || {}, byMethod, daily });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+    res.json({
+      summary: summary[0] || { totalCustomers: 0, totalSpend: 0, totalPoints: 0, creditBalance: 0 },
+      topCustomers,
+      balances,
+      activity,
+      repeatCustomers: repeatCustomers[0]?.count || 0,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/pnl — Profit & Loss statement
 router.get('/pnl', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
-    const dateMatch = { createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
+    const dateMatch = { ...scope, createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
 
-    const [income, monthly] = await Promise.all([
-      // Full P&L aggregation
+    const [income, monthly, expenses] = await Promise.all([
       Sale.aggregate([
-        { $match: dateMatch },
-        { $unwind: '$items' },
-        { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'prod' } },
-        { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
-        { $group: {
-          _id: '$_id',
-          revenue:    { $first: '$grandTotal' },
-          discount:   { $first: '$discount' },
-          vatAmount:  { $first: '$vatAmount' },
-          cogs: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$prod.costPrice', 0] }] } },
-        }},
-        { $group: {
-          _id: null,
-          grossRevenue:   { $sum: '$revenue' },
-          totalDiscounts: { $sum: '$discount' },
-          totalVAT:       { $sum: '$vatAmount' },
-          totalCOGS:      { $sum: '$cogs' },
-          txCount:        { $sum: 1 },
-        }},
+        ...saleProfitPipeline(dateMatch),
+        {
+          $group: {
+            _id: null,
+            grossRevenue: { $sum: '$grandTotal' },
+            totalDiscounts: { $sum: '$discount' },
+            totalVAT: { $sum: '$vatAmount' },
+            totalCOGS: { $sum: '$costOfGoods' },
+            txCount: { $sum: 1 },
+          },
+        },
       ]),
-      // Monthly P&L trend
       Sale.aggregate([
-        { $match: dateMatch },
-        { $unwind: '$items' },
-        { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'prod' } },
-        { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
-        { $group: {
-          _id: { month: { $dateToString: { format: '%Y-%m', date: '$createdAt' } }, saleId: '$_id', revenue: '$grandTotal', discount: '$discount', vat: '$vatAmount' },
-          cogs: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$prod.costPrice', 0] }] } },
-        }},
-        { $group: {
-          _id: '$_id.month',
-          revenue:   { $sum: '$_id.revenue' },
-          discount:  { $sum: '$_id.discount' },
-          vat:       { $sum: '$_id.vat' },
-          cogs:      { $sum: '$cogs' },
-          txCount:   { $sum: 1 },
-        }},
+        ...saleProfitPipeline(dateMatch),
+        {
+          $addFields: {
+            month: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: TZ } },
+          },
+        },
+        {
+          $group: {
+            _id: '$month',
+            revenue: { $sum: '$grandTotal' },
+            vat: { $sum: '$vatAmount' },
+            discount: { $sum: '$discount' },
+            cogs: { $sum: '$costOfGoods' },
+            txCount: { $sum: 1 },
+          },
+        },
         { $sort: { _id: 1 } },
-        { $project: {
-          revenue: 1, discount: 1, vat: 1, cogs: 1, txCount: 1,
-          grossProfit: { $subtract: ['$revenue', '$cogs'] },
-          netProfit: { $subtract: [{ $subtract: ['$revenue', '$cogs'] }, { $add: ['$discount', '$vat'] }] },
-        }},
+      ]),
+      Expense.aggregate([
+        { $match: { ...scope, date: { $gte: startDate, $lte: endDate } } },
+        { $group: { _id: null, operatingExpenses: { $sum: '$amount' } } },
       ]),
     ]);
 
     const d = income[0] || {};
-    const grossRevenue   = d.grossRevenue   || 0;
-    const totalCOGS      = d.totalCOGS      || 0;
-    const totalDiscounts = d.totalDiscounts || 0;
-    const totalVAT       = d.totalVAT       || 0;
-    const grossProfit    = grossRevenue - totalCOGS;
-    const netProfit      = grossProfit - totalDiscounts - totalVAT;
-    const margin         = grossRevenue > 0 ? ((netProfit / grossRevenue) * 100).toFixed(1) : '0.0';
+    const grossRevenue = round2(d.grossRevenue || 0);
+    const totalCOGS = round2(d.totalCOGS || 0);
+    const totalDiscounts = round2(d.totalDiscounts || 0);
+    const totalVAT = round2(d.totalVAT || 0);
+    const operatingExpenses = round2(expenses[0]?.operatingExpenses || 0);
+    const exVatRevenue = round2(grossRevenue - totalVAT);
+    // Revenue is already net of discounts and VAT is collected on behalf of KRA,
+    // so gross profit = ex-VAT revenue − COGS, and net profit subtracts operating costs.
+    const grossProfit = round2(exVatRevenue - totalCOGS);
+    const netProfit = round2(grossProfit - operatingExpenses);
+    const margin = exVatRevenue > 0 ? ((netProfit / exVatRevenue) * 100).toFixed(1) : '0.0';
 
     res.json({
-      summary: { grossRevenue, totalCOGS, grossProfit, totalDiscounts, totalVAT, netProfit, margin, txCount: d.txCount || 0 },
-      monthly,
+      summary: {
+        grossRevenue,
+        exVatRevenue,
+        totalCOGS,
+        grossProfit,
+        totalDiscounts,
+        totalVAT,
+        operatingExpenses,
+        netProfit,
+        margin,
+        txCount: d.txCount || 0,
+      },
+      monthly: monthly.map((row) => ({
+        ...row,
+        exVatRevenue: round2((row.revenue || 0) - (row.vat || 0)),
+        grossProfit: round2((row.revenue || 0) - (row.vat || 0) - (row.cogs || 0)),
+      })),
     });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// GET /api/reports/audit-trail — audit log built from sales activity
 router.get('/audit-trail', protect, adminOnly, async (req, res) => {
   try {
-    const { from, to, period = 'month', search, action, entity, page = 1, limit = 20 } = req.query;
+    const scope = tenantFilter(req.user);
+    const { from, to, period = 'month', search, action, entity } = req.query;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
     const { startDate, endDate } = buildDateRange(from, to, period);
-    const match = { createdAt: { $gte: startDate, $lte: endDate } };
-    const total = await Sale.countDocuments(match);
-    const sales = await Sale.find(match)
+
+    if (entity && entity !== 'all' && String(entity).toLowerCase() !== 'sale') {
+      return res.json({ entries: [], total: 0, pages: 0 });
+    }
+
+    const query = { ...scope, createdAt: { $gte: startDate, $lte: endDate } };
+
+    if (action && action !== 'all') {
+      const actionMap = { sale: 'completed', refund: 'refunded', void: 'voided' };
+      const status = actionMap[String(action).toLowerCase()];
+      if (!status) return res.json({ entries: [], total: 0, pages: 0 });
+      query.status = status;
+    }
+
+    if (search) {
+      const safe = escapeRegex(search);
+      query.$or = [
+        { receiptNumber: { $regex: safe, $options: 'i' } },
+        { cashierName: { $regex: safe, $options: 'i' } },
+        { customerName: { $regex: safe, $options: 'i' } },
+      ];
+    }
+
+    const total = await Sale.countDocuments(query);
+    const sales = await Sale.find(query)
       .populate('cashier', 'name email')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(Number(limit));
+      .limit(limit);
 
-    // Map sales to audit entries
-    let entries = sales.map(s => ({
+    const entries = sales.map((s) => ({
       id: s._id,
       date: s.createdAt,
       user: s.cashierName || s.cashier?.name || 'Unknown',
       action: s.status === 'refunded' ? 'Refund' : s.status === 'voided' ? 'Void' : 'Sale',
       entity: 'Sale',
-      description: `${s.receiptNumber} • ${s.items.length} item(s) • ${s.paymentMethod.toUpperCase()} • KES ${s.grandTotal.toLocaleString()}`,
+      description: `${s.receiptNumber} · ${s.items.length} item(s) · ${s.paymentMethod.toUpperCase()} · KES ${Number(s.grandTotal || 0).toLocaleString('en-KE')}`,
       ref: s.receiptNumber,
     }));
 
-    // Client-side filters on mapped entries
-    if (search) {
-      const q = search.toLowerCase();
-      entries = entries.filter(e => e.user.toLowerCase().includes(q) || e.description.toLowerCase().includes(q) || e.ref.toLowerCase().includes(q));
-    }
-    if (action && action !== 'all') entries = entries.filter(e => e.action.toLowerCase() === action.toLowerCase());
-    if (entity && entity !== 'all') entries = entries.filter(e => e.entity.toLowerCase() === entity.toLowerCase());
-
     res.json({ entries, total, pages: Math.ceil(total / limit) });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
-// POST /api/reports/eod-reconcile — save cashier's physical count
+// Component expression: amount paid via `method`, including the method's share of split payments.
+const paymentComponentExpr = (method) => ({
+  $cond: [
+    { $eq: ['$paymentMethod', method] },
+    '$grandTotal',
+    {
+      $cond: [
+        { $eq: ['$paymentMethod', 'split'] },
+        {
+          $sum: {
+            $map: {
+              input: {
+                $filter: {
+                  input: { $ifNull: ['$splitPayments', []] },
+                  as: 'p',
+                  cond: { $eq: ['$$p.method', method] },
+                },
+              },
+              as: 'p',
+              in: '$$p.amount',
+            },
+          },
+        },
+        0,
+      ],
+    },
+  ],
+});
+
 router.post('/eod-reconcile', protect, adminOnly, async (req, res) => {
   try {
+    const scope = tenantFilter(req.user);
     const { date, physicalCash, physicalCard, physicalMpesa, notes, closedBy } = req.body;
-    const day   = date ? new Date(date) : new Date();
-    const start = new Date(day); start.setHours(0,0,0,0);
-    const end   = new Date(day); end.setHours(23,59,59,999);
-    const match = { createdAt: { $gte: start, $lte: end }, status: 'completed' };
+    const rawDate = date ? String(date).slice(0, 10) : eatDateString();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      return res.status(400).json({ message: 'date must be in YYYY-MM-DD format' });
+    }
+    const { date: dateString, start, end } = dayBoundsEAT(rawDate);
+    const match = { ...scope, createdAt: { $gte: start, $lte: end }, status: 'completed' };
 
-    const byMethod = await Sale.aggregate([
+    const [expectedAgg] = await Sale.aggregate([
       { $match: match },
-      { $group: { _id: '$paymentMethod', total: { $sum: '$grandTotal' }, count: { $sum: 1 } } },
+      {
+        $project: {
+          cash: paymentComponentExpr('cash'),
+          card: paymentComponentExpr('card'),
+          mpesa: paymentComponentExpr('mpesa'),
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          cash: { $sum: '$cash' },
+          card: { $sum: '$card' },
+          mpesa: { $sum: '$mpesa' },
+        },
+      },
     ]);
 
-    const expected = { cash:0, card:0, mpesa:0 };
-    byMethod.forEach(m => { if (expected[m._id] !== undefined) expected[m._id] = m.total; });
+    const expected = {
+      cash: round2(expectedAgg?.cash || 0),
+      card: round2(expectedAgg?.card || 0),
+      mpesa: round2(expectedAgg?.mpesa || 0),
+    };
+
+    const parsePhysical = (value, field) => {
+      const n = Number(value ?? 0);
+      if (!Number.isFinite(n) || n < 0) {
+        throw Object.assign(new Error(`${field} must be a non-negative number`), { statusCode: 400 });
+      }
+      return round2(n);
+    };
 
     const physical = {
-      cash:  Number(physicalCash  || 0),
-      card:  Number(physicalCard  || 0),
-      mpesa: Number(physicalMpesa || 0),
+      cash: parsePhysical(physicalCash, 'physicalCash'),
+      card: parsePhysical(physicalCard, 'physicalCard'),
+      mpesa: parsePhysical(physicalMpesa, 'physicalMpesa'),
     };
-
     const discrepancies = {
-      cash:  physical.cash  - expected.cash,
-      card:  physical.card  - expected.card,
-      mpesa: physical.mpesa - expected.mpesa,
+      cash: round2(physical.cash - expected.cash),
+      card: round2(physical.card - expected.card),
+      mpesa: round2(physical.mpesa - expected.mpesa),
+    };
+    const totals = {
+      totalExpected: round2(expected.cash + expected.card + expected.mpesa),
+      totalPhysical: round2(physical.cash + physical.card + physical.mpesa),
+      totalDiscrepancy: round2(discrepancies.cash + discrepancies.card + discrepancies.mpesa),
     };
 
-    res.json({
-      date: day.toISOString().split('T')[0],
-      expected,
-      physical,
-      discrepancies,
-      totalExpected: expected.cash + expected.card + expected.mpesa,
-      totalPhysical: physical.cash + physical.card + physical.mpesa,
-      totalDiscrepancy: discrepancies.cash + discrepancies.card + discrepancies.mpesa,
-      notes: notes || '',
-      closedBy: closedBy || '',
-      closedAt: new Date(),
-    });
+    const record = await EODReconciliation.findOneAndUpdate(
+      { businessId: businessIdOf(req.user), date: dateString, branch: req.user.branch },
+      {
+        $set: {
+          businessId: businessIdOf(req.user),
+          date: dateString,
+          branch: req.user.branch,
+          closedBy: closedBy || req.user.name,
+          closedByUser: req.user._id,
+          expected,
+          physical,
+          discrepancies,
+          ...totals,
+          notes: notes || '',
+          closedAt: new Date(),
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    logger.info(`EOD reconciliation saved: ${dateString} | ${req.user.name} | discrepancy KES ${totals.totalDiscrepancy.toFixed(2)}`);
+    res.json(record);
+  } catch (err) {
+    logger.error(`EOD reconcile error: ${err.message}`);
+    res.status(err.statusCode || 500).json({ message: err.message });
+  }
+});
+
+router.get('/eod-reconcile', protect, adminOnly, async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
+    const query = tenantFilter(req.user);
+    if (from || to) {
+      query.date = {};
+      if (from) query.date.$gte = String(from);
+      if (to) query.date.$lte = String(to);
+    }
+    const total = await EODReconciliation.countDocuments(query);
+    const records = await EODReconciliation.find(query).sort({ date: -1 }).skip((page - 1) * limit).limit(limit);
+    res.json({ records, total, pages: Math.ceil(total / limit) });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

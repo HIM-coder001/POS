@@ -32,6 +32,7 @@ const seed = async () => {
         password: 'admin1234',
         role: 'admin',
         branch: 'Nairobi Main Branch',
+        setupComplete: true,
       },
       {
         name: 'Grace Wangari',
@@ -39,6 +40,7 @@ const seed = async () => {
         password: 'manager1234',
         role: 'manager',
         branch: 'Nairobi Main Branch',
+        setupComplete: true,
       },
       {
         name: 'Brian Otieno',
@@ -46,6 +48,7 @@ const seed = async () => {
         password: 'cashier1234',
         role: 'cashier',
         branch: 'Nairobi Main Branch',
+        setupComplete: true,
       },
       {
         name: 'Joseph maina',
@@ -53,6 +56,7 @@ const seed = async () => {
         password: 'shipman88',
         role: 'manager',
         branch: 'Nairobi Main Branch',
+        setupComplete: true,
       },
     ]);
 

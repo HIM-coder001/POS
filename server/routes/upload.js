@@ -2,13 +2,15 @@ const express   = require('express');
 const router    = express.Router();
 const cloudinary = require('../config/cloudinary');
 const { protect } = require('../middleware/auth');
+const { businessIdOf } = require('../utils/tenant');
 
 // POST /api/upload/image
 // Body: { data: "data:image/jpeg;base64,..." }  OR  { url: "https://..." }
 // Returns: { url, publicId }
 router.post('/image', protect, async (req, res) => {
   try {
-    const { data, url, folder = 'retailedge/products' } = req.body;
+    const { data, url } = req.body;
+    const folder = `retailedge/${businessIdOf(req.user) || 'legacy'}`;
 
     let result;
 

@@ -2,33 +2,94 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const nodemailer = require('nodemailer');
 const { body } = require('express-validator');
 const User = require('../models/User');
+const BusinessSetting = require('../models/BusinessSetting');
 const { protect, adminOnly } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
 const validate = require('../middleware/validate');
 const logger = require('../utils/logger');
+const { isProduction, isDevelopment } = require('../config/runtime');
+const { businessFilter, businessIdOf } = require('../utils/tenant');
+
+const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
+const generateOtp = () => String(crypto.randomInt(100000, 1000000));
+const TRUSTED_DEVICE_COOKIE = 'retailedge_trusted_device';
+const TRUSTED_DEVICE_DAYS = 30;
+const TRUSTED_DEVICE_MS = TRUSTED_DEVICE_DAYS * 24 * 60 * 60 * 1000;
+
+const trustedCookieOptions = () => ({
+  httpOnly: true,
+  secure: isProduction(),
+  sameSite: isProduction() ? 'none' : 'lax',
+  path: '/api/auth',
+  maxAge: TRUSTED_DEVICE_MS,
+});
+
+const readCookie = (req, name) => {
+  const entry = String(req.headers.cookie || '').split(';').map(value => value.trim())
+    .find(value => value.startsWith(`${name}=`));
+  return entry ? entry.slice(name.length + 1) : '';
+};
+
+const clearTrustedDeviceCookie = (res) => res.clearCookie(TRUSTED_DEVICE_COOKIE, {
+  httpOnly: true,
+  secure: isProduction(),
+  sameSite: isProduction() ? 'none' : 'lax',
+  path: '/api/auth',
+});
+
+const loginPayload = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  branch: user.branch,
+  avatar: user.avatar,
+  setupComplete: user.setupComplete === true,
+  token: generateToken(user._id),
+});
 
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE || '15m' });
 
 // ── Email transporter ─────────────────────────────────────────────────────────
+const smtpPort = Number(process.env.EMAIL_PORT) || 587;
+const smtpSecure = process.env.EMAIL_SECURE
+  ? process.env.EMAIL_SECURE === 'true'
+  : smtpPort === 465;
+
 const transporter = nodemailer.createTransport({
   host:   process.env.EMAIL_HOST || 'smtp.gmail.com',
-  port:   Number(process.env.EMAIL_PORT) || 587,
-  secure: false,
+  port:   smtpPort,
+  secure: smtpSecure,
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
   // Only disable cert check in development
-  ...(process.env.NODE_ENV !== 'production' && {
+  ...(!isProduction() && {
     tls: { rejectUnauthorized: false },
   }),
 });
 
+let mailTransportReady = false;
+
+const ensureMailTransport = async () => {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    throw new Error('SMTP credentials are not configured');
+  }
+
+  if (!mailTransportReady && typeof transporter.verify === 'function') {
+    await transporter.verify();
+    mailTransportReady = true;
+  }
+};
+
 const sendOTP = async (email, otp, name) => {
+  await ensureMailTransport();
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM || process.env.EMAIL_USER,
     to:      email,
@@ -57,6 +118,7 @@ const sendOTP = async (email, otp, name) => {
 };
 
 const sendPasswordReset = async (email, name, resetUrl) => {
+  await ensureMailTransport();
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM || process.env.EMAIL_USER,
     to:      email,
@@ -89,47 +151,69 @@ router.post(
   validate,
   async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const { password } = req.body;
 
       const user = await User.findOne({ email });
-      if (!user || !(await user.matchPassword(password)))
-        return res.status(401).json({ message: 'Invalid email or password' });
+      if (!user) {
+        return res.status(404).json({ message: 'No account found for that email' });
+      }
+
+      const passwordMatches = await user.matchPassword(password);
+      if (!passwordMatches) {
+        return res.status(401).json({ message: 'Incorrect password' });
+      }
 
       if (!user.isActive)
         return res.status(403).json({ message: 'Account is deactivated. Contact admin.' });
 
-      const otp = String(Math.floor(100000 + Math.random() * 900000));
-      user.otp        = otp;
-      user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+      const deviceToken = readCookie(req, TRUSTED_DEVICE_COOKIE);
+      const now = new Date();
+      user.trustedDevices = (user.trustedDevices || []).filter(device => device.expiresAt > now);
+      const trustedDevice = deviceToken && user.trustedDevices.find(device =>
+        device.tokenHash === hashOtp(deviceToken) && device.expiresAt > now
+      );
+      if (trustedDevice) {
+        trustedDevice.lastUsedAt = now;
+        await user.save();
+        return res.json({ ...loginPayload(user), trustedDevice: true });
+      }
+      if (deviceToken) clearTrustedDeviceCookie(res);
+
+      const otp = generateOtp();
+      user.otpHash    = hashOtp(otp);
+      user.otpAttempts = 0;
+      user.otpExpires  = new Date(Date.now() + 10 * 60 * 1000);
       await user.save();
 
       try {
         await sendOTP(email, otp, user.name);
-        res.json({
-          otpSent: true,
-          email,
-          name: user.name,
-          role: user.role,
-          message: `Verification code sent to ${email}`,
-        });
       } catch (mailErr) {
-        logger.warn(`Email send failed for ${email}: ${mailErr.message}`);
-        // In development only: log OTP to server console
-        if (process.env.NODE_ENV === 'development') {
-          logger.debug(`📧 OTP for ${email}: ${otp}`);
-        }
-        res.json({
-          otpSent: true,
-          email,
-          name: user.name,
-          role: user.role,
-          message: process.env.NODE_ENV === 'development'
-            ? `Email not configured — check server console for OTP`
-            : `Verification code sent to ${email}`,
-          // devOtp only exposed in development AND only when email fails
-          ...(process.env.NODE_ENV === 'development' && { devOtp: otp }),
+        user.otpHash = undefined;
+        user.otpAttempts = 0;
+        user.otpExpires = undefined;
+        await user.save();
+        logger.error(`Email send failed for ${email}: ${mailErr.message}`);
+        return res.status(503).json({
+          message: 'Unable to send OTP email right now. Please try again.',
         });
       }
+
+      // In development, log the OTP to the console
+      if (isDevelopment()) {
+        logger.debug(`📧 OTP for ${email}: ${otp}`);
+      }
+
+      res.json({
+        otpSent: true,
+        email,
+        name: user.name,
+        role: user.role,
+        message: isDevelopment()
+          ? `Verification code generated (Check server console)`
+          : `Verification code sent to ${email}`,
+        ...(isDevelopment() && { devOtp: otp }),
+      });
     } catch (error) {
       logger.error(`Login error: ${error.message}`);
       res.status(500).json({ message: 'Server error during login' });
@@ -148,34 +232,51 @@ router.post(
   validate,
   async (req, res) => {
     try {
-      const { email, otp } = req.body;
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const { otp } = req.body;
+      const rememberDevice = req.body.rememberDevice === true;
 
       const user = await User.findOne({ email });
       if (!user)
         return res.status(404).json({ message: 'User not found' });
 
-      if (!user.otp || !user.otpExpires)
+      if (!user.otpHash || !user.otpExpires)
         return res.status(400).json({ message: 'No OTP requested. Please log in again.' });
 
       if (new Date() > user.otpExpires)
         return res.status(400).json({ message: 'Code has expired. Please log in again.' });
 
-      if (user.otp !== String(otp).trim())
-        return res.status(401).json({ message: 'Incorrect code. Please try again.' });
+      if (user.otpAttempts >= 5) {
+        return res.status(429).json({ message: 'Too many incorrect codes. Please log in again.' });
+      }
 
-      user.otp        = undefined;
-      user.otpExpires = undefined;
+      if (user.otpHash !== hashOtp(String(otp).trim())) {
+        user.otpAttempts += 1;
+        await user.save();
+        return res.status(401).json({ message: 'Incorrect code. Please try again.' });
+      }
+
+      user.otpHash     = undefined;
+      user.otpAttempts = 0;
+      user.otpExpires  = undefined;
+      if (rememberDevice) {
+        const token = crypto.randomBytes(32).toString('base64url');
+        const now = new Date();
+        user.trustedDevices = (user.trustedDevices || []).filter(device => device.expiresAt > now);
+        user.trustedDevices.push({
+          tokenHash: hashOtp(token),
+          createdAt: now,
+          lastUsedAt: now,
+          expiresAt: new Date(now.getTime() + TRUSTED_DEVICE_MS),
+        });
+        user.trustedDevices = user.trustedDevices.slice(-10);
+        res.cookie(TRUSTED_DEVICE_COOKIE, token, trustedCookieOptions());
+      } else {
+        clearTrustedDeviceCookie(res);
+      }
       await user.save();
 
-      res.json({
-        _id:    user._id,
-        name:   user.name,
-        email:  user.email,
-        role:   user.role,
-        branch: user.branch,
-        avatar: user.avatar,
-        token:  generateToken(user._id),
-      });
+      res.json(loginPayload(user));
     } catch (error) {
       logger.error(`OTP verify error: ${error.message}`);
       res.status(500).json({ message: 'Server error during verification' });
@@ -191,24 +292,36 @@ router.post(
   validate,
   async (req, res) => {
     try {
-      const { email } = req.body;
+      const email = String(req.body.email || '').trim().toLowerCase();
       const user = await User.findOne({ email });
       if (!user) return res.status(404).json({ message: 'User not found' });
 
-      const otp = String(Math.floor(100000 + Math.random() * 900000));
-      user.otp        = otp;
-      user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+      const otp = generateOtp();
+      user.otpHash     = hashOtp(otp);
+      user.otpAttempts = 0;
+      user.otpExpires  = new Date(Date.now() + 10 * 60 * 1000);
       await user.save();
 
       try {
         await sendOTP(email, otp, user.name);
-      } catch {
-        if (process.env.NODE_ENV === 'development') logger.debug(`📧 Resent OTP for ${email}: ${otp}`);
+      } catch (mailErr) {
+        user.otpHash = undefined;
+        user.otpAttempts = 0;
+        user.otpExpires = undefined;
+        await user.save();
+        logger.error(`Resend email failed for ${email}: ${mailErr.message}`);
+        return res.status(503).json({
+          message: 'Unable to resend OTP email right now. Please try again.',
+        });
+      }
+
+      if (isDevelopment()) {
+        logger.debug(`📧 Resent OTP for ${email}: ${otp}`);
       }
 
       res.json({
         message: 'New code sent',
-        ...(process.env.NODE_ENV === 'development' && { devOtp: otp }),
+        ...(isDevelopment() && { devOtp: otp }),
       });
     } catch (error) {
       res.status(500).json({ message: error.message });
@@ -216,10 +329,82 @@ router.post(
   }
 );
 
+router.post('/forget-device', protect, async (req, res) => {
+  try {
+    const token = readCookie(req, TRUSTED_DEVICE_COOKIE);
+    const user = await User.findById(req.user._id);
+    if (user && token) {
+      user.trustedDevices = (user.trustedDevices || []).filter(device => device.tokenHash !== hashOtp(token));
+      await user.save();
+    }
+    clearTrustedDeviceCookie(res);
+    res.json({ message: 'This device will need a verification code next time you sign in.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to forget this device right now.' });
+  }
+});
+
 // ── GET /api/auth/me ──────────────────────────────────────────────────────────
 router.get('/me', protect, async (req, res) => {
   res.json(req.user);
 });
+
+// ── POST /api/auth/signup — public: creates the first admin for a new workspace ──
+router.post(
+  '/signup',
+  authLimiter,
+  [
+    body('name').trim().notEmpty().withMessage('Name is required'),
+    body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
+    body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('businessName').optional().trim(),
+  ],
+  validate,
+  async (req, res) => {
+    try {
+      const { name, email, password, businessName } = req.body;
+
+      const exists = await User.findOne({ email });
+      if (exists) return res.status(400).json({ message: 'An account with that email already exists.' });
+
+      const businessId = new mongoose.Types.ObjectId();
+      const branch = businessName ? `${businessName} Main Branch` : 'Main Branch';
+
+      const user = await User.create({
+        businessId,
+        name,
+        email,
+        password,
+        role: 'admin',
+        branch,
+        setupComplete: false,
+      });
+
+      try {
+        await BusinessSetting.create({
+          businessId,
+          branch,
+          ...(businessName ? { name: businessName } : {}),
+        });
+      } catch (err) {
+        logger.warn(`Default settings creation failed during signup: ${err.message}`);
+      }
+
+      res.status(201).json({
+        _id:          user._id,
+        name:         user.name,
+        email:        user.email,
+        role:         user.role,
+        branch:       user.branch,
+        setupComplete: false,
+        token:        generateToken(user._id),
+      });
+    } catch (error) {
+      logger.error(`Signup error: ${error.message}`);
+      res.status(500).json({ message: 'Server error during signup.' });
+    }
+  }
+);
 
 // ── POST /api/auth/register — admin/manager only ─────────────────────────────
 router.post(
@@ -239,7 +424,14 @@ router.post(
       const exists = await User.findOne({ email });
       if (exists) return res.status(400).json({ message: 'User already exists' });
 
-      const user = await User.create({ name, email, password, role, branch });
+      const user = await User.create({
+        name,
+        email,
+        password,
+        role,
+        branch: branch || req.user.branch,
+        businessId: businessIdOf(req.user),
+      });
       res.status(201).json({
         _id: user._id, name: user.name, email: user.email,
         role: user.role, branch: user.branch,
@@ -259,7 +451,8 @@ router.post(
   validate,
   async (req, res) => {
     try {
-      const user = await User.findOne({ email: req.body.email });
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const user = await User.findOne({ email });
       // Always respond 200 — don't reveal whether email exists (prevents user enumeration)
       if (!user) return res.json({ message: 'If that email exists, a reset link has been sent.' });
 
@@ -290,6 +483,7 @@ router.post(
 // ── POST /api/auth/reset-password/:token ──────────────────────────────────────
 router.post(
   '/reset-password/:token',
+  authLimiter,
   [body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters')],
   validate,
   async (req, res) => {
@@ -305,6 +499,7 @@ router.post(
       user.password             = req.body.password;
       user.passwordResetToken   = undefined;
       user.passwordResetExpires = undefined;
+      user.trustedDevices = [];
       await user.save();
 
       res.json({ message: 'Password reset successful. You can now log in.' });
@@ -315,20 +510,33 @@ router.post(
 );
 
 // ── POST /api/auth/verify-manager ────────────────────────────────────────────
-router.post('/verify-manager', protect, async (req, res) => {
+router.post('/verify-manager', protect, authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const { password } = req.body;
     if (!email || !password)
       return res.status(400).json({ message: 'Email and password required' });
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne(businessFilter(req.user, { email, isActive: true }));
     if (!user || !(await user.matchPassword(password)))
       return res.status(401).json({ message: 'Invalid credentials' });
 
     if (user.role !== 'admin' && user.role !== 'manager')
       return res.status(403).json({ message: 'Override rejected: Admin or Manager only' });
 
-    res.json({ success: true, message: 'Override approved', managerName: user.name });
+    // Short-lived signed proof that a manager approved an action on this request.
+    const overrideToken = jwt.sign(
+      {
+        purpose: 'manager-override',
+        managerId: String(user._id),
+        businessId: businessIdOf(req.user) ? String(businessIdOf(req.user)) : null,
+        branch: req.user.branch,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '5m' }
+    );
+
+    res.json({ success: true, message: 'Override approved', managerName: user.name, overrideToken });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -352,11 +560,16 @@ router.put(
       if (req.body.name)     user.name  = req.body.name;
       if (req.body.email)    user.email = req.body.email;
       if (req.body.password) user.password = req.body.password;
+      if (req.body.password) user.trustedDevices = [];
+      // Only admins may move themselves to a different branch (used during onboarding)
+      if (req.body.branch && req.user.role === 'admin') user.branch = req.body.branch;
+      if (req.body.setupComplete !== undefined) user.setupComplete = Boolean(req.body.setupComplete);
 
       const updatedUser = await user.save();
       res.json({
         _id: updatedUser._id, name: updatedUser.name, email: updatedUser.email,
         role: updatedUser.role, branch: updatedUser.branch, avatar: updatedUser.avatar,
+        setupComplete: updatedUser.setupComplete,
       });
     } catch (error) {
       res.status(500).json({ message: error.message });

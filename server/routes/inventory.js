@@ -4,18 +4,33 @@ const Product = require('../models/Product');
 require('../models/Supplier'); // Register Supplier model for populate()
 const StockMovement = require('../models/StockMovement');
 const { protect, adminOnly } = require('../middleware/auth');
+const { tenantFilter, businessIdOf } = require('../utils/tenant');
+const { round2 } = require('../utils/money');
+
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const movementMeta = (req) => ({
+  branch: req.user.branch,
+  businessId: businessIdOf(req.user),
+  performedBy: req.user._id,
+  performedByName: req.user.name,
+});
 
 // GET /api/inventory — list all inventory with stock levels
 router.get('/', protect, adminOnly, async (req, res) => {
   try {
-    const { status, search, page = 1, limit = 20 } = req.query;
-    const query = { isActive: true };
+    const { status, search } = req.query;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const baseFilter = tenantFilter(req.user, { isActive: true });
+    const query = { ...baseFilter };
 
     if (search) {
+      const safe = escapeRegex(search);
       query.$or = [
-        { name:    { $regex: search, $options: 'i' } },
-        { sku:     { $regex: search, $options: 'i' } },
-        { barcode: { $regex: search, $options: 'i' } },
+        { name:    { $regex: safe, $options: 'i' } },
+        { sku:     { $regex: safe, $options: 'i' } },
+        { barcode: { $regex: safe, $options: 'i' } },
       ];
     }
     if (status === 'low') query.$expr = { $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', '$reorderLevel'] }] };
@@ -26,16 +41,17 @@ router.get('/', protect, adminOnly, async (req, res) => {
     const products = await Product.find(query)
       .populate('supplier', 'name reliabilityScore')
       .skip((page - 1) * limit)
-      .limit(Number(limit))
+      .limit(limit)
       .sort({ stock: 1 }); // lowest stock first
 
-    // Summary stats
+    // Summary stats (stock valued at cost price)
     const stats = await Product.aggregate([
-      { $match: { isActive: true } },
+      { $match: baseFilter },
       {
         $group: {
           _id: null,
-          totalValue: { $sum: { $multiply: ['$price', '$stock'] } },
+          totalValue: { $sum: { $multiply: [{ $ifNull: ['$costPrice', 0] }, '$stock'] } },
+          retailValue: { $sum: { $multiply: ['$price', '$stock'] } },
           lowStockCount: {
             $sum: { $cond: [{ $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', '$reorderLevel'] }] }, 1, 0] },
           },
@@ -48,9 +64,9 @@ router.get('/', protect, adminOnly, async (req, res) => {
     res.json({
       products,
       total,
-      page: Number(page),
+      page,
       pages: Math.ceil(total / limit),
-      stats: stats[0] || { totalValue: 0, lowStockCount: 0, outOfStockCount: 0, totalItems: 0 },
+      stats: stats[0] || { totalValue: 0, retailValue: 0, lowStockCount: 0, outOfStockCount: 0, totalItems: 0 },
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -61,11 +77,14 @@ router.get('/', protect, adminOnly, async (req, res) => {
 router.put('/:id/adjust', protect, adminOnly, async (req, res) => {
   try {
     const { adjustment, reason } = req.body;
-    const product = await Product.findById(req.params.id);
+    const adjustVal = Number(adjustment);
+    if (!Number.isFinite(adjustVal) || adjustVal === 0) {
+      return res.status(400).json({ message: 'A non-zero numeric adjustment is required' });
+    }
+    const product = await Product.findOne({ _id: req.params.id, ...tenantFilter(req.user) });
     if (!product) return res.status(404).json({ message: 'Product not found' });
 
     const stockBefore = product.stock;
-    const adjustVal = Number(adjustment);
     product.stock = Math.max(0, product.stock + adjustVal);
     await product.save();
 
@@ -73,12 +92,11 @@ router.put('/:id/adjust', protect, adminOnly, async (req, res) => {
       product: product._id,
       productName: product.name,
       type: 'adjustment',
-      quantity: adjustVal,
+      quantity: product.stock - stockBefore, // actual delta after clamping at 0
       balanceBefore: stockBefore,
       balanceAfter: product.stock,
       reason: reason || '',
-      performedBy: req.user._id,
-      performedByName: req.user.name,
+      ...movementMeta(req),
     });
 
     res.json({ message: 'Stock adjusted', product });
@@ -90,34 +108,45 @@ router.put('/:id/adjust', protect, adminOnly, async (req, res) => {
 // PUT /api/inventory/:id/reorder — update reorder level
 router.put('/:id/reorder', protect, adminOnly, async (req, res) => {
   try {
-    const { reorderLevel } = req.body;
-    const product = await Product.findByIdAndUpdate(
-      req.params.id,
+    const reorderLevel = Number(req.body.reorderLevel);
+    if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
+      return res.status(400).json({ message: 'A valid reorder level is required' });
+    }
+    const product = await Product.findOneAndUpdate(
+      { _id: req.params.id, ...tenantFilter(req.user) },
       { reorderLevel },
-      { new: true }
+      { new: true, runValidators: true }
     );
     if (!product) return res.status(404).json({ message: 'Product not found' });
     res.json(product);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(400).json({ message: error.message });
   }
 });
 
 // POST /api/inventory/purchase-order
 router.post('/purchase-order', protect, adminOnly, async (req, res) => {
   try {
-    const { productId, quantity, supplierId } = req.body;
-    if (!productId || !quantity || quantity <= 0) {
+    const { productId, quantity, supplierId, unitCost } = req.body;
+    const qty = Number(quantity);
+    if (!productId || !Number.isFinite(qty) || qty <= 0) {
       return res.status(400).json({ message: 'Product and a valid quantity are required' });
     }
-    const product = await Product.findById(productId);
+    const product = await Product.findOne({ _id: productId, ...tenantFilter(req.user) });
     if (!product) return res.status(404).json({ message: 'Product not found' });
 
     const stockBefore = product.stock;
-    const qty = Number(quantity);
     product.stock += qty;
     if (supplierId) {
       product.supplier = supplierId;
+    }
+    const cost = Number(unitCost);
+    if (Number.isFinite(cost) && cost > 0) {
+      const onHand = Math.max(0, stockBefore);
+      const totalQty = onHand + qty;
+      product.costPrice = totalQty > 0
+        ? round2(((Number(product.costPrice) || 0) * onHand + cost * qty) / totalQty)
+        : round2(cost);
     }
     await product.save();
 
@@ -130,11 +159,10 @@ router.post('/purchase-order', protect, adminOnly, async (req, res) => {
       balanceBefore: stockBefore,
       balanceAfter: product.stock,
       reference: poReference,
-      performedBy: req.user._id,
-      performedByName: req.user.name,
+      ...movementMeta(req),
     });
 
-    res.json({ message: `Purchase order completed successfully. Added ${quantity} units to ${product.name}.`, product });
+    res.json({ message: `Purchase order completed successfully. Added ${qty} units to ${product.name}.`, product });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -143,10 +171,10 @@ router.post('/purchase-order', protect, adminOnly, async (req, res) => {
 // GET /api/inventory/reorder-queue — products that need restocking
 router.get('/reorder-queue', protect, adminOnly, async (req, res) => {
   try {
-    const items = await Product.find({
+    const items = await Product.find(tenantFilter(req.user, {
       isActive: true,
       $expr: { $lte: ['$stock', { $ifNull: ['$reorderLevel', 10] }] },
-    })
+    }))
       .populate('supplier', 'name phone email')
       .sort({ stock: 1 })
       .select('name sku category stock reorderLevel costPrice price image supplier branch');
@@ -178,7 +206,7 @@ router.post('/auto-reorder', protect, adminOnly, async (req, res) => {
 
     for (const { productId, quantity } of items) {
       try {
-        const product = await Product.findById(productId);
+        const product = await Product.findOne({ _id: productId, ...tenantFilter(req.user) });
         if (!product) { errors.push({ productId, error: 'Not found' }); continue; }
 
         const qty = Number(quantity) || (product.reorderLevel * 2);
@@ -198,8 +226,7 @@ router.post('/auto-reorder', protect, adminOnly, async (req, res) => {
           balanceAfter:    product.stock,
           reference:       poReference,
           reason:          'Auto-reorder',
-          performedBy:     req.user._id,
-          performedByName: req.user.name,
+          ...movementMeta(req),
         });
 
         results.push({ productId, name: product.name, added: qty, newStock: product.stock, reference: poReference });
