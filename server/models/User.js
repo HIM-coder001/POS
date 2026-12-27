@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
+  businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, minlength: 6 },
@@ -9,6 +10,20 @@ const userSchema = new mongoose.Schema({
   branch: { type: String, default: 'Nairobi Main Branch' },
   avatar: { type: String, default: '' },
   isActive: { type: Boolean, default: true },
+  setupComplete: { type: Boolean, default: false },
+  // OTP for 2FA login
+  otpHash:       { type: String },
+  otpExpires:    { type: Date },
+  otpAttempts:   { type: Number, default: 0 },
+  trustedDevices: [{
+    tokenHash: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now },
+    expiresAt: { type: Date, required: true },
+    lastUsedAt: { type: Date, default: Date.now },
+  }],
+  // Password reset
+  passwordResetToken:   { type: String },
+  passwordResetExpires: { type: Date   },
 }, { timestamps: true });
 
 // Hash password before saving

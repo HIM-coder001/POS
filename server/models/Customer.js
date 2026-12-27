@@ -8,8 +8,9 @@ const purchaseHistorySchema = new mongoose.Schema({
 });
 
 const customerSchema = new mongoose.Schema({
+  businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   name: { type: String, required: true, trim: true },
-  phone: { type: String, required: true, unique: true, trim: true },
+  phone: { type: String, required: true, trim: true },
   email: { type: String, trim: true, lowercase: true },
   loyaltyPoints: { type: Number, default: 0 },
   totalSpend: { type: Number, default: 0 },
@@ -27,6 +28,8 @@ const customerSchema = new mongoose.Schema({
   creditBalance: { type: Number, default: 0 },
   creditLimit:   { type: Number, default: 0 },
 }, { timestamps: true });
+
+customerSchema.index({ businessId: 1, branch: 1, phone: 1 }, { unique: true });
 
 // Update tier based on points
 customerSchema.pre('save', function (next) {

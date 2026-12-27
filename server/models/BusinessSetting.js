@@ -1,6 +1,10 @@
 const mongoose = require('mongoose');
 
 const businessSettingSchema = new mongoose.Schema({
+  businessId:     { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+  branch:         { type: String, required: true },
+  businessType:   { type: String, enum: ['pharmacy', 'supermarket', 'bookshop', 'other'], default: null },
+  branchLocation: { type: String, default: '' },
   // Business Information
   name:           { type: String,  default: 'Beauty Park' },
   address:        { type: String,  default: 'Nairobi' },
@@ -20,6 +24,15 @@ const businessSettingSchema = new mongoose.Schema({
   receiptHeader:  { type: String,  default: 'Thank you for shopping with us!' },
   receiptFooter:  { type: String,  default: 'Goods once sold cannot be returned. Thank you!' },
   receiptShowLogo:{ type: Boolean, default: true },
+
+  // Receipt Customization
+  receiptPhone:             { type: String,  default: '' },
+  receiptAddress:           { type: String,  default: '' },
+  receiptFontType:          { type: String,  enum: ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Verdana'], default: 'Arial' },
+  receiptFontSize:          { type: String,  enum: ['small', 'medium', 'large'], default: 'medium' },
+  receiptShowTaxBreakdown:  { type: Boolean, default: false },
+  receiptShowServedBy:      { type: Boolean, default: true },
+  receiptShowDateTime:      { type: Boolean, default: true },
 
   // Business Rules
   preventOverselling:          { type: Boolean, default: true },
@@ -41,6 +54,20 @@ const businessSettingSchema = new mongoose.Schema({
   gatewayCash:     { type: Boolean, default: true  },
   gatewayCard:     { type: Boolean, default: true  },
   gatewaySplit:    { type: Boolean, default: true  },
+
+  // Subscription
+  subscriptionPlan:         { type: String,  enum: ['starter', 'professional', 'enterprise'], default: null },
+  subscriptionBillingCycle: { type: String,  enum: ['monthly', 'yearly'], default: null },
+  subscriptionStatus:       { type: String,  enum: ['active', 'overdue', 'none'], default: 'none' },
+  subscriptionPaymentStatus:{ type: String,  enum: ['none', 'pending', 'paid', 'failed', 'cancelled'], default: 'none' },
+  subscriptionPaymentRef:   { type: String,  default: '' },
+  subscriptionPaymentPhone: { type: String,  default: '' },
+  subscriptionPaymentAmount:{ type: Number,  default: 0 },
+  subscriptionPaidAt:       { type: Date,    default: null },
+  subscriptionExpiresAt:     { type: Date,    default: null },
 }, { timestamps: true });
+
+// One settings record per branch per business
+businessSettingSchema.index({ businessId: 1, branch: 1 }, { unique: true });
 
 module.exports = mongoose.model('BusinessSetting', businessSettingSchema);

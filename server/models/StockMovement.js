@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 
 const stockMovementSchema = new mongoose.Schema({
+  businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+  branch: { type: String, default: 'Nairobi Main Branch', index: true },
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
   productName: { type: String },
   type: {

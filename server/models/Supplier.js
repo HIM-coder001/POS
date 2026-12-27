@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 
 const supplierSchema = new mongoose.Schema({
+  businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+  branch: { type: String, default: 'Nairobi Main Branch', index: true },
   name: { type: String, required: true, trim: true },
   contact: { type: String, trim: true },
   email: { type: String, trim: true, lowercase: true },

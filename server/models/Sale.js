@@ -6,17 +6,20 @@ const saleItemSchema = new mongoose.Schema({
   name: String,
   sku: String,
   price: Number,
+  costPrice: Number, // unit cost snapshot at time of sale (for accurate COGS)
   quantity: { type: Number, required: true, min: 1 },
   subtotal: Number,
 });
 
 const saleSchema = new mongoose.Schema({
+  businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   receiptNumber: { type: String, unique: true },
   items: [saleItemSchema],
   subtotal:    { type: Number, required: true },
   vatAmount:   { type: Number, default: 0 },
   vatRate:     { type: Number, default: 16 },
   discount:    { type: Number, default: 0 },
+  pointsRedeemed: { type: Number, default: 0 },
   grandTotal:  { type: Number, required: true },
   paymentMethod: {
     type: String,
@@ -38,6 +41,9 @@ const saleSchema = new mongoose.Schema({
   refundedAt:   { type: Date },
   refundReason: { type: String },
 }, { timestamps: true });
+
+saleSchema.index({ businessId: 1, branch: 1, createdAt: -1 });
+saleSchema.index({ businessId: 1, branch: 1, status: 1, createdAt: -1 });
 
 /**
  * Auto-generate receipt number using an atomic MongoDB counter.
