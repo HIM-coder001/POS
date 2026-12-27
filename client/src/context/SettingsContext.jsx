@@ -1,22 +1,58 @@
+/* eslint-disable react-refresh/only-export-components, react-hooks/set-state-in-effect */
+
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 
 const SettingsContext = createContext(null);
 
 const DEFAULTS = {
+  name: 'RetailEdge POS',
+  logoUrl: '',
+  vatEnabled: true,
+  vatRate: 16,
   gatewayMpesa: true,
   gatewayCash:  true,
   gatewayCard:  true,
   gatewaySplit: true,
+  preventOverselling: true,
+  requireManagerApprovalRemove: false,
+  allowDiscounts: true,
+  requireCustomerOnSale: false,
+  allowRefunds: true,
+  receiptFontType:         'Arial',
+  receiptFontSize:         'medium',
+  receiptShowTaxBreakdown: false,
+  receiptShowServedBy:     true,
+  receiptShowDateTime:     true,
+  receiptPhone:            '',
+  receiptAddress:          '',
+  subscriptionStatus:      'none',
+  subscriptionPaymentStatus: 'none',
+  subscriptionPaymentRef:  '',
+  subscriptionPaymentPhone:'',
+  subscriptionPaymentAmount: 0,
+  subscriptionPaidAt:      null,
+  subscriptionExpiresAt:   null,
 };
+
+function safeReadJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
 
 export const SettingsProvider = ({ children }) => {
   const [settings, setSettings] = useState(DEFAULTS);
   const [loaded,   setLoaded]   = useState(false);
 
   const loadSettings = useCallback(() => {
-    const user = JSON.parse(localStorage.getItem('retailedge_user') || 'null');
-    if (!user?.token) return;
+    const user = safeReadJson('retailedge_user');
+    if (!user?.token) {
+      setLoaded(true);
+      return;
+    }
     api.get('/settings')
       .then(({ data }) => {
         setSettings(prev => ({ ...prev, ...data }));

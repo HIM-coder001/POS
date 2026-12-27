@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageLayout } from '../components/ui';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import api from '../services/api';
@@ -7,12 +8,13 @@ import toast from 'react-hot-toast';
 import { PLAN_DEFINITIONS, getPlanPrice, formatPlanLimit } from '../lib/subscriptions';
 
 export default function Plans() {
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const { settings, refreshSettings, loaded } = useSettings();
   const isAdmin = user?.role === 'admin';
 
   const [billingCycle, setBillingCycle] = useState(null);
-  const [selectedPlanKey, setSelectedPlanKey] = useState(null);
+  const [selectedPlanKey, setSelectedPlanKey] = useState(() => searchParams.get('plan'));
   const [phoneNumber, setPhoneNumber] = useState('');
   const [paymentState, setPaymentState] = useState('idle'); // idle | waiting | success | failed | cancelled | timeout
   const [countdown, setCountdown] = useState(60);
@@ -50,19 +52,12 @@ export default function Plans() {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
   };
 
-  const activatePlan = async (receiptRef) => {
-    const activationPayload = {
-      subscriptionPlan: effectivePlanKey,
-      subscriptionBillingCycle: effectiveBillingCycle,
-      subscriptionStatus: 'active',
-      subscriptionPaymentStatus: 'paid',
-      subscriptionPaymentRef: receiptRef || checkoutRequestIdRef.current,
-      subscriptionPaymentPhone: phoneNumber,
-      subscriptionPaymentAmount: paymentAmount,
-      subscriptionPaidAt: new Date().toISOString(),
-    };
-
-    await api.put('/settings', activationPayload);
+  const activatePlan = async (checkoutRequestId) => {
+    await api.post('/settings/subscription/activate', {
+      plan: effectivePlanKey,
+      billingCycle: effectiveBillingCycle,
+      checkoutRequestId,
+    });
     await refreshSettings();
     setPaymentState('success');
     setMessage(`${selectedPlan.name} plan activated successfully.`);
@@ -76,11 +71,12 @@ export default function Plans() {
       terminalRef.current = 'success';
       stopPaymentPolling();
       try {
-        const requestId = checkoutRequestIdRef.current;
-        const { data } = await api.get(`/mpesa/status/${requestId}`);
-        await activatePlan(data.mpesaRef || requestId);
-      } catch {
         await activatePlan(checkoutRequestIdRef.current);
+      } catch (err) {
+        terminalRef.current = null;
+        setPaymentState('failed');
+        setMessage(err.response?.data?.message || 'Payment succeeded but plan activation failed. Contact support with your M-Pesa receipt.');
+        toast.error(err.response?.data?.message || 'Plan activation failed');
       }
     } else if (status === 'cancelled') {
       terminalRef.current = 'cancelled';
@@ -176,7 +172,7 @@ export default function Plans() {
 
   return (
     <PageLayout title="Subscription Plans" subtitle="Choose a plan, pay, and unlock the app">
-      <div className="space-y-xl">
+      <div className="space-y-6">
         {isLocked && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-lg py-md text-amber-900">
             <div className="flex items-start gap-sm">
@@ -192,7 +188,7 @@ export default function Plans() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_0.9fr] gap-gutter">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_0.9fr] gap-5">
           <div className="space-y-md">
             <div className="flex items-center justify-center gap-sm">
                 <button
@@ -201,7 +197,7 @@ export default function Plans() {
                 className={`px-lg py-sm rounded-full text-body-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   effectiveBillingCycle === 'monthly'
                     ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
+                    : 'bg-surface-container text-on-surface-variant hover:bg-primary hover:text-white'
                 }`}
               >
                 Monthly
@@ -212,7 +208,7 @@ export default function Plans() {
                 className={`px-lg py-sm rounded-full text-body-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   effectiveBillingCycle === 'yearly'
                     ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
+                    : 'bg-surface-container text-on-surface-variant hover:bg-primary hover:text-white'
                 }`}
               >
                 Yearly <span className="text-xs ml-xs opacity-80">Save 2 months</span>

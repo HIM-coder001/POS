@@ -1,19 +1,26 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Sidebar from '../components/Sidebar';
+import ReceiptModal from '../components/checkout/ReceiptModal';
+import PaymentMethodBody from '../components/checkout/PaymentMethodBody';
+import MobilePOSScreen from '../components/checkout/MobilePOSScreen';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import api from '../services/api';
+import axios from 'axios';
 import toast from 'react-hot-toast';
+import { requestManagerOverride } from '../lib/managerOverride';
+import { round2, stkAmount } from '../lib/money';
 
-const CATEGORIES = ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'];
-const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
+export const CATEGORIES = ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'];
+export const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
 const FAV_KEY = 'retailedge_fav_products';
 const loadFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } };
 const saveFavs = (ids) => localStorage.setItem(FAV_KEY, JSON.stringify(ids));
 export default function Checkout() {
   const { user } = useAuth();
-  const { enabledMethods } = useSettings();
+  const { enabledMethods, settings } = useSettings();
   const {
     items,
     addItem,
@@ -22,16 +29,21 @@ export default function Checkout() {
     clearCart,
     subtotal,
     vatAmount,
+    vatRate,
     discount,
     setDiscount,
     heldSales,
     holdCurrentSale,
     resumeSale,
-    deleteHeldSale
+    deleteHeldSale,
+    itemCount,
+    grandTotal
   } = useCart();
+  const isMobile = useMediaQuery('(max-width: 1023px)');
   
   const [products, setProducts] = useState([]);
   const [category, setCategory] = useState('All');
+  const [categories, setCategories] = useState(CATEGORIES);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [paymentModal, setPaymentModal] = useState(false);
@@ -42,8 +54,10 @@ export default function Checkout() {
   const [mpesaStatus, setMpesaStatus] = useState(null); // null | 'waiting' | 'success' | 'failed' | 'cancelled' | 'timeout'
   const [mpesaCountdown, setMpesaCountdown] = useState(60);
   const [mpesaRef, setMpesaRef] = useState('');
+  const [mpesaSaleError, setMpesaSaleError] = useState('');
   const mpesaPollRef = useRef(null);
   const mpesaTimerRef = useRef(null);
+  const mpesaTerminalRef = useRef(null);
   const searchRef = useRef(null);
  
   // Loyalty & Customer states
@@ -60,18 +74,19 @@ export default function Checkout() {
 
   // Hold/Resume and Split payment states
   const [showHeldSalesDrawer, setShowHeldSalesDrawer] = useState(false);
-  const [isSplitPayment, setIsSplitPayment] = useState(false);
   const [splitCash, setSplitCash] = useState(0);
   const [splitCard, setSplitCard] = useState(0);
   const [splitMpesa, setSplitMpesa] = useState(0);
   const [splitMpesaPhone, setSplitMpesaPhone] = useState('');
   const [splitMpesaPaid, setSplitMpesaPaid] = useState(false);
   const [splitMpesaRef, setSplitMpesaRef] = useState('');
+  const [splitMpesaCheckoutId, setSplitMpesaCheckoutId] = useState('');
   const [splitMpesaLoading, setSplitMpesaLoading] = useState(false);
   const [splitMpesaStatus, setSplitMpesaStatus] = useState(null); // null|'waiting'|'success'|'failed'|'cancelled'
   const [splitMpesaCountdown, setSplitMpesaCountdown] = useState(60);
   const splitPollRef  = useRef(null);
   const splitTimerRef = useRef(null);
+  const splitMpesaTerminalRef = useRef(null);
 
   // Checkout workflow states
   const [activePaymentMethod, setActivePaymentMethod] = useState('cash');
@@ -80,6 +95,14 @@ export default function Checkout() {
   // Favourites
   const [favIds, setFavIds] = useState(loadFavs);
   const [showFavsOnly, setShowFavsOnly] = useState(false);
+  // Barcode Scanner Emulation state
+  const [showScannerModal, setShowScannerModal] = useState(false);
+  const [simulatedBarcode, setSimulatedBarcode] = useState('');
+  // Scan feedback banner
+  const [lastScanned, setLastScanned] = useState(null); // {name, matchedBy, status}
+  const scanFeedbackTimer = useRef(null);
+  const productRequestRef = useRef(null);
+
   const toggleFav = useCallback((id) => {
     setFavIds(prev => {
       const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
@@ -104,88 +127,137 @@ export default function Checkout() {
     return () => window.removeEventListener('keydown', handler);
   }, [items, enabledMethods, holdCurrentSale]);
 
-  useEffect(() => {
-    fetchProducts();
-    fetchCustomers();
-    searchRef.current?.focus();
-  }, []);
-
-  useEffect(() => { fetchProducts(); }, [category, search]);
-
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
+    productRequestRef.current?.abort();
+    const controller = new AbortController();
+    productRequestRef.current = controller;
     try {
       setLoading(true);
-      const params = { limit: 40 };
+      const params = { limit: 100 };
       if (search) params.search = search;
       if (category !== 'All') params.category = category;
-      const { data } = await api.get('/products', { params });
+      const { data } = await api.get('/products', { params, signal: controller.signal });
       setProducts(data.products);
-    } catch { /* silently fail */ }
-    finally { setLoading(false); }
-  };
+    } catch (error) {
+      if (!axios.isCancel(error)) console.error('Failed to fetch products', error);
+    } finally {
+      if (productRequestRef.current === controller) {
+        productRequestRef.current = null;
+        setLoading(false);
+      }
+    }
+  }, [search, category]);
 
-  const fetchCustomers = async () => {
+  const fetchCustomers = useCallback(async () => {
     try {
       const { data } = await api.get('/customers?limit=100');
       setCustomers(data.customers || []);
     } catch (err) {
       console.error('Failed to fetch customers', err);
     }
-  };
+  }, []);
 
-  const playScanSound = () => {
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      if (!active) return;
+      await Promise.all([fetchProducts(), fetchCustomers()]);
+      searchRef.current?.focus();
+    };
+    void run();
+    return () => { active = false; };
+  }, [fetchProducts, fetchCustomers]);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/categories')
+      .then(({ data }) => {
+        if (!active) return;
+        const names = Array.isArray(data) ? data.map(c => c.name).filter(Boolean) : [];
+        if (names.length) setCategories(['All', ...names]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => () => {
+    if (scanFeedbackTimer.current) clearTimeout(scanFeedbackTimer.current);
+    if (mpesaPollRef.current) clearInterval(mpesaPollRef.current);
+    if (mpesaTimerRef.current) clearInterval(mpesaTimerRef.current);
+    if (splitPollRef.current) clearInterval(splitPollRef.current);
+    if (splitTimerRef.current) clearInterval(splitTimerRef.current);
+    productRequestRef.current?.abort();
+  }, []);
+
+  const playScanSound = (success = true) => {
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = audioCtx.createOscillator();
-      const gainNode = audioCtx.createGain();
-      oscillator.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(1400, audioCtx.currentTime);
-      gainNode.gain.setValueAtTime(0.08, audioCtx.currentTime);
-      oscillator.start();
-      oscillator.stop(audioCtx.currentTime + 0.07);
-    } catch (e) {
-      console.warn('Scan beep audio blocked by browser settings.');
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      if (success) {
+        // Two-tone success beep
+        osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(1600, audioCtx.currentTime + 0.06);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+      } else {
+        // Low error buzz
+        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+      }
+    } catch { /* audio blocked */ }
+  };
+
+  const showScanFeedback = (info) => {
+    setLastScanned(info);
+    if (scanFeedbackTimer.current) clearTimeout(scanFeedbackTimer.current);
+    scanFeedbackTimer.current = setTimeout(() => setLastScanned(null), 2500);
+  };
+
+  const executeBarcodeScan = async (rawCode) => {
+    const term = String(rawCode || '').trim();
+    if (!term) return;
+
+    try {
+      const { data } = await api.get(`/products/scan/${encodeURIComponent(term)}`);
+      const p = data.product;
+
+      if (!data.inStock) {
+        playScanSound(false);
+        showScanFeedback({ name: p.name, matchedBy: data.matchedBy, status: 'out_of_stock', stock: p.stock });
+        toast.error(`Out of stock — ${p.name}`);
+        return false;
+      }
+
+      addItem(p);
+      playScanSound(true);
+      showScanFeedback({ name: p.name, matchedBy: data.matchedBy, status: 'added', stock: p.stock, price: p.price });
+      toast.success(`✓ Scanned & added: ${p.name}`);
+      return true;
+    } catch (err) {
+      playScanSound(false);
+      if (err.response?.status === 404) {
+        showScanFeedback({ name: term, status: 'not_found' });
+        toast.error(`No product found: ${term}`);
+      } else {
+        toast.error('Scan failed — check connection');
+      }
+      return false;
     }
   };
 
   const handleSearchKeyDown = async (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const term = search.trim();
-      if (!term) return;
-
-      // Try local lookup first
-      let match = products.find(p => p.sku?.toUpperCase() === term.toUpperCase() || p.barcode === term);
-
-      // Try remote API search if not found locally
-      if (!match) {
-        try {
-          const { data } = await api.get('/products', { params: { search: term, limit: 1 } });
-          if (data.products?.length > 0) {
-            const p = data.products[0];
-            if (p.sku?.toUpperCase() === term.toUpperCase() || p.barcode === term) {
-              match = p;
-            }
-          }
-        } catch (err) {
-          console.error(err);
-        }
-      }
-
-      if (match) {
-        if (match.stock > 0) {
-          addItem(match);
-          playScanSound();
-          setSearch('');
-        } else {
-          toast.error('Out of stock');
-        }
-      } else {
-        toast.error(`No product matches barcode/SKU: ${term}`);
-      }
-    }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const term = search.trim();
+    if (!term) return;
+    await executeBarcodeScan(term);
+    setSearch('');
   };
 
   const handleAddCustomer = async (e) => {
@@ -205,52 +277,91 @@ export default function Checkout() {
     }
   };
 
-  const maxPointsToRedeem = selectedCustomer && pointsRedemptionApplied 
-    ? Math.min(selectedCustomer.loyaltyPoints, Math.floor(subtotal + vatAmount - discount))
+  const discountAmount = round2(discount);
+  const grossBeforePoints = round2(Math.max(0, subtotal + vatAmount - discountAmount));
+  const maxPointsToRedeem = selectedCustomer && pointsRedemptionApplied
+    ? Math.min(selectedCustomer.loyaltyPoints, Math.floor(grossBeforePoints))
     : 0;
 
-  const finalGrandTotal = Math.max(0, subtotal + vatAmount - discount - maxPointsToRedeem);
+  const finalGrandTotal = round2(Math.max(0, grossBeforePoints - maxPointsToRedeem));
+  const enforceStock = settings?.preventOverselling !== false;
+  const customerRequired = settings?.requireCustomerOnSale === true;
 
-  const completeSale = async (method, mpesaRef = '') => {
-    if (!items.length) return toast.error('Cart is empty');
+  // Applies business rules before money moves: customer requirement and
+  // manager approval for cashier discounts.
+  const prepareSale = async () => {
+    if (customerRequired && !selectedCustomer) {
+      toast.error('Select or register a customer before completing this sale.');
+      return null;
+    }
+    let overrideToken;
+    if (discountAmount > 0) {
+      if (settings?.allowDiscounts === false) {
+        toast.error('Discounts are disabled in business settings.');
+        return null;
+      }
+      if (user?.role === 'cashier') {
+        try {
+          overrideToken = await requestManagerOverride(user?._id || '');
+        } catch (err) {
+          toast.error(err.response?.data?.message || 'Manager approval failed');
+          return null;
+        }
+        if (!overrideToken) {
+          toast.error('Manager approval is required to apply a discount.');
+          return null;
+        }
+      }
+    }
+    return { overrideToken };
+  };
+
+  const finishSale = (data) => {
+    setSplitCash(0);
+    setSplitCard(0);
+    setSplitMpesa(0);
+    setSplitMpesaPhone('');
+    setSplitMpesaPaid(false);
+    setSplitMpesaRef('');
+    setSplitMpesaCheckoutId('');
+    setSplitMpesaStatus(null);
+    setSplitMpesaCountdown(60);
+    setCashReceived('');
+    setActivePaymentMethod('cash');
+    setPaymentModal(false);
+    setSelectedCustomer(null);
+    setPointsRedemptionApplied(false);
+    setCompletedSaleData(data);
+    fetchProducts();
+    fetchCustomers();
+    if (localStorage.getItem('retailedge_auto_print') === 'true') {
+      setTimeout(() => window.print(), 600);
+    }
+  };
+
+  const completeSale = async (method, { checkoutRequestId, overrideToken } = {}) => {
+    if (!items.length) { toast.error('Cart is empty'); return false; }
+    const prep = await prepareSale();
+    if (!prep) return false;
     setCompletingLoading(true);
     try {
-      const { data } = await api.post('/sales', {
+      const payload = {
         items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
         paymentMethod: method,
-        discount,
+        discount: discountAmount,
         pointsRedeemed: maxPointsToRedeem,
         customerId: selectedCustomer?._id,
-        mpesaRef,
-      });
-      toast.success('🎉 Sale completed successfully!');
-      clearCart();
-      
-      // Reset split payment states
-      setIsSplitPayment(false);
-      setSplitCash(0);
-      setSplitCard(0);
-      setSplitMpesa(0);
-      setSplitMpesaPhone('');
-      setSplitMpesaPaid(false);
-      setSplitMpesaRef('');
-      setSplitMpesaStatus(null);
-      setSplitMpesaCountdown(60);
-      setCashReceived('');
-      setActivePaymentMethod('cash');
-      
-      setPaymentModal(false);
-      setSelectedCustomer(null);
-      setPointsRedemptionApplied(false);
-      setCompletedSaleData(data);
-      fetchProducts();
-      fetchCustomers();
-      // Auto-print if enabled
-      if (localStorage.getItem('retailedge_auto_print') === 'true') {
-        setTimeout(() => window.print(), 600);
-      }
+        overrideToken: overrideToken || prep.overrideToken,
+      };
+      if (method === 'mpesa') payload.mpesaCheckoutRequestId = checkoutRequestId;
+      const { data } = await api.post('/sales', payload);
+      toast.success('Sale completed');
+      await clearCart(true);
+      finishSale(data);
+      return true;
     } catch (err) {
       toast.error(err.response?.data?.message || 'Sale failed');
+      return false;
     } finally { setCompletingLoading(false); }
   };
 
@@ -261,62 +372,134 @@ export default function Checkout() {
 
   const resetMpesaState = () => {
     stopMpesaPolling();
+    mpesaTerminalRef.current = null;
+    mpesaQueryRef.current = null;
     setMpesaStatus(null);
     setMpesaCountdown(60);
     setMpesaRef('');
+    setMpesaSaleError('');
     setMpesaLoading(false);
+  };
+
+  // ── Direct Daraja query (fallback if callback URL not reachable) ──────────
+  const mpesaQueryRef = useRef(null); // checkoutId being queried
+  const handleMpesaDirectQuery = async (checkoutId, onResult) => {
+    try {
+      const { data: qData } = await api.post('/mpesa/query', { checkoutRequestId: checkoutId });
+      // Daraja returns ResultCode as string or number
+      const code = Number(qData.ResultCode ?? qData.resultCode);
+      if (code === 0) {
+        onResult('success', qData.ResultDesc || qData.resultDesc || '');
+      } else if (code === 1032) {
+        onResult('cancelled', 'Cancelled by customer');
+      } else if (code === 1037) {
+        onResult('timeout', 'Request timed out at Safaricom');
+      } else if (!isNaN(code)) {
+        onResult('failed', qData.ResultDesc || qData.resultDesc || 'Payment not completed');
+      }
+      // code NaN means still processing — do nothing
+    } catch {
+      // query failed — keep waiting, callback may still arrive
+    }
+  };
+
+  const handleRetryMpesaSale = async () => {
+    const checkoutId = mpesaQueryRef.current;
+    if (!checkoutId) return;
+    setMpesaSaleError('');
+    const ok = await completeSale('mpesa', { checkoutRequestId: checkoutId });
+    if (ok) resetMpesaState();
+    else setMpesaSaleError('Payment confirmed, but the sale could not be saved. Retry to finish the sale.');
   };
 
   const handleMpesa = async () => {
     if (!mpesaPhone) return toast.error('Enter M-Pesa phone number');
+    const prep = await prepareSale();
+    if (!prep) return;
     setMpesaLoading(true);
     try {
       const { data } = await api.post('/mpesa/stk-push', {
         phone: mpesaPhone,
-        amount: finalGrandTotal,
+        amount: stkAmount(finalGrandTotal),
         orderId: `POS-${Date.now()}`,
       });
 
       const checkoutId = data.checkoutRequestId;
+      mpesaQueryRef.current = checkoutId;
+      mpesaTerminalRef.current = null;
       setMpesaStatus('waiting');
       setMpesaCountdown(60);
       setMpesaLoading(false);
 
-      // ── Countdown timer ──────────────────────────────────────────
-      let remaining = 60;
-      mpesaTimerRef.current = setInterval(() => {
-        remaining -= 1;
-        setMpesaCountdown(remaining);
-        if (remaining <= 0) {
+      const handleStatus = async (status, desc = '') => {
+        if (mpesaTerminalRef.current) return;
+
+        if (status === 'success') {
+          mpesaTerminalRef.current = 'success';
+          stopMpesaPolling();
+          // Try to get the real receipt from DB first
+          try {
+            const { data: sd } = await api.get(`/mpesa/status/${checkoutId}`);
+            setMpesaRef(sd.mpesaRef || '');
+          } catch { setMpesaRef(''); }
+          setMpesaStatus('success');
+          setMpesaSaleError('');
+          toast.success('M-Pesa payment confirmed');
+          const ok = await completeSale('mpesa', { checkoutRequestId: checkoutId });
+          if (ok) resetMpesaState();
+          else setMpesaSaleError('Payment confirmed, but the sale could not be saved. Retry to finish the sale.');
+        } else if (status === 'cancelled') {
+          mpesaTerminalRef.current = 'cancelled';
+          stopMpesaPolling();
+          setMpesaStatus('cancelled');
+          setMpesaCountdown(0);
+          toast.error('❌ Payment cancelled by customer.');
+        } else if (status === 'failed') {
+          mpesaTerminalRef.current = 'failed';
+          stopMpesaPolling();
+          setMpesaStatus('failed');
+          toast.error(desc || 'M-Pesa payment failed.');
+        } else if (status === 'timeout') {
+          mpesaTerminalRef.current = 'timeout';
           stopMpesaPolling();
           setMpesaStatus('timeout');
+          setMpesaCountdown(0);
+        }
+      };
+
+      // ── Countdown timer ──────────────────────────────────────────
+      let remaining = 60;
+      mpesaTimerRef.current = setInterval(async () => {
+        if (mpesaTerminalRef.current) {
+          stopMpesaPolling();
+          return;
+        }
+
+        remaining -= 1;
+        setMpesaCountdown(remaining);
+
+        // Query Daraja directly every 5 seconds to instantly sense cancellation
+        if (remaining > 0 && remaining % 5 === 0) {
+          await handleMpesaDirectQuery(checkoutId, handleStatus);
+        }
+
+        if (remaining <= 0) {
+          // Final query before giving up
+          await handleMpesaDirectQuery(checkoutId, handleStatus);
+          if (!mpesaTerminalRef.current) {
+            mpesaTerminalRef.current = 'timeout';
+            stopMpesaPolling();
+            setMpesaStatus('timeout');
+            setMpesaCountdown(0);
+          }
         }
       }, 1000);
 
-      // ── Poll /status every 3 seconds ─────────────────────────────
+      // ── Poll DB /status every 3 seconds (updated by Safaricom callback) ───
       mpesaPollRef.current = setInterval(async () => {
         try {
           const { data: statusData } = await api.get(`/mpesa/status/${checkoutId}`);
-
-          if (statusData.status === 'success') {
-            stopMpesaPolling();
-            setMpesaRef(statusData.mpesaRef || '');
-            setMpesaStatus('success');
-            // Auto-complete the sale with the M-Pesa receipt ref
-            await completeSale('mpesa', statusData.mpesaRef || checkoutId);
-            resetMpesaState();
-
-          } else if (statusData.status === 'cancelled') {
-            stopMpesaPolling();
-            setMpesaStatus('cancelled');
-            toast.error('Payment cancelled by customer.');
-
-          } else if (statusData.status === 'failed') {
-            stopMpesaPolling();
-            setMpesaStatus('failed');
-            toast.error(statusData.resultDesc || 'M-Pesa payment failed.');
-          }
-          // 'pending' → keep polling
+          await handleStatus(statusData.status, statusData.resultDesc);
         } catch {
           // network blip — keep polling
         }
@@ -330,49 +513,231 @@ export default function Checkout() {
 
   const handlePrint = () => { window.print(); };
 
+  const stopSplitMpesaPolling = () => {
+    if (splitPollRef.current)  { clearInterval(splitPollRef.current);  splitPollRef.current  = null; }
+    if (splitTimerRef.current) { clearInterval(splitTimerRef.current); splitTimerRef.current = null; }
+  };
+
+  const resetSplitMpesaState = () => {
+    stopSplitMpesaPolling();
+    splitMpesaTerminalRef.current = null;
+    setSplitMpesaStatus(null);
+    setSplitMpesaCountdown(60);
+    setSplitMpesaRef('');
+    setSplitMpesaCheckoutId('');
+    setSplitMpesaLoading(false);
+    setSplitMpesaPaid(false);
+  };
+
+  const markSplitMpesaCancelled = () => {
+    splitMpesaTerminalRef.current = 'cancelled';
+    stopSplitMpesaPolling();
+    setSplitMpesaStatus('cancelled');
+    setSplitMpesaCountdown(0);
+    setSplitMpesaRef('');
+    setSplitMpesaCheckoutId('');
+    setSplitMpesaLoading(false);
+    setSplitMpesaPaid(false);
+  };
+
+  const handleSplitMpesa = async () => {
+    if (!splitMpesaPhone) return toast.error('Enter phone number');
+    const prep = await prepareSale();
+    if (!prep) return;
+    if (Number(splitMpesa) <= 0) return toast.error('Enter an M-Pesa amount first');
+    setSplitMpesaLoading(true);
+    try {
+      const { data } = await api.post('/mpesa/stk-push', {
+        phone: splitMpesaPhone,
+        amount: stkAmount(splitMpesa),
+        orderId: `POS-SPLIT-${Date.now()}`,
+      });
+      const checkoutId = data.checkoutRequestId;
+      setSplitMpesaCheckoutId(checkoutId);
+      setSplitMpesaRef('');
+      splitMpesaTerminalRef.current = null;
+      setSplitMpesaStatus('waiting');
+      setSplitMpesaCountdown(60);
+      setSplitMpesaLoading(false);
+
+      let remaining = 60;
+      splitTimerRef.current = setInterval(() => {
+        if (splitMpesaTerminalRef.current) {
+          stopSplitMpesaPolling();
+          return;
+        }
+
+        remaining -= 1;
+        setSplitMpesaCountdown(remaining);
+        if (remaining <= 0) {
+          splitMpesaTerminalRef.current = 'timeout';
+          stopSplitMpesaPolling();
+          setSplitMpesaStatus('timeout');
+          setSplitMpesaCountdown(0);
+        }
+      }, 1000);
+
+      splitPollRef.current = setInterval(async () => {
+        try {
+          if (splitMpesaTerminalRef.current) return;
+          const { data: s } = await api.get(`/mpesa/status/${checkoutId}`);
+          if (s.status === 'success') {
+            splitMpesaTerminalRef.current = 'success';
+            stopSplitMpesaPolling();
+            setSplitMpesaRef(s.mpesaRef || '');
+            setSplitMpesaStatus('success');
+            setSplitMpesaPaid(true);
+            toast.success('M-Pesa split payment confirmed!');
+          } else if (s.status === 'cancelled') {
+            markSplitMpesaCancelled();
+          } else if (s.status === 'failed') {
+            splitMpesaTerminalRef.current = 'failed';
+            stopSplitMpesaPolling();
+            setSplitMpesaStatus('failed');
+            setSplitMpesaCountdown(0);
+          }
+        } catch {
+          // keep polling
+        }
+      }, 3000);
+    } catch (err) {
+      setSplitMpesaLoading(false);
+      toast.error(err.response?.data?.message || 'M-Pesa STK push failed');
+    }
+  };
+
+  const handleSplitMpesaCancel = () => {
+    markSplitMpesaCancelled();
+    toast.error('Split M-Pesa payment cancelled.');
+  };
+
   const filteredCustomers = customers.filter(c => 
     c.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
     c.phone.includes(customerSearch)
   );
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="flex h-screen bg-canvas overflow-hidden">
       <Sidebar />
+      {isMobile && (
+        <MobilePOSScreen
+          items={items}
+          addItem={addItem}
+          clearCart={clearCart}
+          itemCount={itemCount}
+          grandTotal={grandTotal}
+          products={products}
+          loading={loading}
+          search={search}
+          setSearch={setSearch}
+          searchRef={searchRef}
+          category={category}
+          setCategory={setCategory}
+          handleSearchKeyDown={handleSearchKeyDown}
+          executeBarcodeScan={executeBarcodeScan}
+          lastScanned={lastScanned}
+          setPaymentModal={setPaymentModal}
+          settings={settings}
+          user={user}
+        />
+      )}
+      {!isMobile && (
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top bar with search */}
-        <header className="sticky top-0 z-40 flex items-center justify-between px-lg py-md h-16 bg-surface border-b border-outline-variant shadow-sm">
-          <div className="flex-1 max-w-xl relative group">
-            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">search</span>
-            <input ref={searchRef} type="text" value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              placeholder="Scan Barcode or Search Products..."
-              className="input pl-10 w-full" />
+        <header className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6 py-3 h-16 border-b border-line/70 backdrop-blur-md"
+          style={{ background: 'rgba(var(--color-surface-rgb) / 0.95)' }}>
+          <div className="flex-1 max-w-2xl flex items-center gap-2">
+            <div className="flex-1 relative group">
+              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/40 group-focus-within:text-primary transition-colors" style={{ fontSize: '18px' }}>
+                {search ? 'barcode_scanner' : 'search'}
+              </span>
+              <input ref={searchRef} type="text" value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Scan barcode or enter SKU / Product ID…"
+                className="input pl-10 w-full font-mono text-sm" />
+              {search && (
+                <button onClick={() => { setSearch(''); searchRef.current?.focus(); }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface">
+                  <span className="material-symbols-outlined text-sm">close</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowScannerModal(true)}
+              className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl shrink-0 h-11 border border-line hover:border-primary/40 transition-all active:scale-95 shadow-sm"
+              title="Emulate Barcode Scanner with sound"
+            >
+              <span className="material-symbols-outlined text-primary text-lg">barcode_scanner</span>
+              <span className="hidden sm:inline">Simulate Scanner</span>
+            </button>
           </div>
+
+          {/* Scan feedback banner */}
+          {lastScanned && (
+            <div className={`absolute left-1/2 -translate-x-1/2 top-[4.5rem] z-50 flex items-center gap-[10px] px-[16px] py-[10px] rounded-2xl shadow-overlay animate-scale-in text-[13px] font-semibold
+              ${lastScanned.status === 'added'       ? 'bg-emerald-600 text-white'
+              : lastScanned.status === 'out_of_stock' ? 'bg-amber-500 text-white'
+              : 'bg-error text-white'}`}>
+              <span className="material-symbols-outlined icon-fill" style={{fontSize:'18px'}}>
+                {lastScanned.status === 'added' ? 'check_circle' : lastScanned.status === 'out_of_stock' ? 'inventory_2' : 'error'}
+              </span>
+              <span>
+                {lastScanned.status === 'added'
+                  ? `✓ ${lastScanned.name} added`
+                  : lastScanned.status === 'out_of_stock'
+                  ? `${lastScanned.name} — out of stock`
+                  : `Not found: ${lastScanned.name}`}
+              </span>
+              {lastScanned.status === 'added' && lastScanned.matchedBy && (
+                <span className="text-[11px] opacity-70 font-normal ml-[2px]">via {lastScanned.matchedBy}</span>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-sm ml-lg">
             <span className="hidden lg:block text-body-sm text-on-surface-variant">{user?.name} · {user?.branch}</span>
             <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-sm">{user?.name?.[0]}</div>
           </div>
         </header>
 
-        <div className="flex-1 flex overflow-hidden p-gutter gap-gutter">
+        <div className="flex-1 flex overflow-hidden px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-4 gap-4">
           {/* LEFT: Products */}
-          <section className="flex-[2.5] flex flex-col gap-md overflow-hidden">
+          <section className="flex-[2.5] flex flex-col gap-3 overflow-hidden">
             {/* Category filters + favourites toggle */}
             <div className="flex gap-sm overflow-x-auto pb-1 no-scrollbar items-center">
               <button onClick={() => setShowFavsOnly(v => !v)}
                 title="F3 — Toggle favourites"
                 className={`px-lg py-sm rounded-full text-body-sm whitespace-nowrap font-medium transition-all flex items-center gap-[4px] flex-shrink-0
-                  ${showFavsOnly ? 'bg-amber-500 text-white shadow-md' : 'bg-surface-container-high text-on-surface-variant hover:bg-secondary-container'}`}>
+                  ${showFavsOnly ? 'bg-amber-500 text-white shadow-md' : 'bg-surface-container-high text-on-surface-variant hover:bg-primary hover:text-white'}`}>
                 <span className="material-symbols-outlined icon-fill" style={{fontSize:'14px'}}>star</span>
                 Favourites {favIds.length > 0 && `(${favIds.length})`}
               </button>
               <div className="w-px h-5 bg-black/[0.10] flex-shrink-0" />
-              {CATEGORIES.map(c => (
+              {categories.map(c => (
                 <button key={c} onClick={() => { setCategory(c); setShowFavsOnly(false); }}
-                  className={`px-lg py-sm rounded-full text-body-sm whitespace-nowrap font-medium transition-all ${
-                    category === c && !showFavsOnly ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-high text-on-surface-variant hover:bg-secondary-container'
-                  }`}>
+                className={`px-lg py-sm rounded-full text-body-sm whitespace-nowrap font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  category === c && !showFavsOnly
+                    ? 'bg-primary shadow-md'
+                    : 'bg-surface-container-high text-on-surface-variant hover:bg-primary'
+                }`}
+                style={category === c && !showFavsOnly
+                  ? { backgroundColor: 'var(--color-primary)', color: '#fff' }
+                  : undefined}
+                onMouseEnter={e => {
+                  if (!(category === c && !showFavsOnly)) {
+                    e.currentTarget.style.backgroundColor = 'var(--color-primary)';
+                    e.currentTarget.style.color = '#fff';
+                  }
+                }}
+                onMouseLeave={e => {
+                  if (!(category === c && !showFavsOnly)) {
+                    e.currentTarget.style.backgroundColor = '';
+                    e.currentTarget.style.color = '';
+                  }
+                }}>
                   {c}
                 </button>
               ))}
@@ -395,13 +760,13 @@ export default function Checkout() {
                   <div key={i} className="rounded-xl bg-surface-container-high h-52 animate-pulse" />
                 )) : (showFavsOnly ? products.filter(p => favIds.includes(p._id)) : products).map(p => (
                   <div key={p._id}
-                    onClick={() => { if (p.stock > 0) addItem(p); else toast.error('Out of stock'); }}
+                    onClick={() => { if (p.stock > 0 || !enforceStock) addItem(p); else toast.error('Out of stock'); }}
                     className={`card flex flex-col overflow-hidden cursor-pointer active:scale-95 group relative ${p.stock === 0 ? 'opacity-60' : ''}`}>
                     {/* Star button */}
                     <button
                       onClick={e => { e.stopPropagation(); toggleFav(p._id); }}
                       title={favIds.includes(p._id) ? 'Remove from favourites' : 'Add to favourites'}
-                      className="absolute top-[6px] right-[6px] z-10 w-7 h-7 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-all opacity-0 group-hover:opacity-100">
+                      className="absolute top-[6px] right-[6px] z-10 w-7 h-7 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-all">
                       <span className={`material-symbols-outlined text-sm ${favIds.includes(p._id) ? 'icon-fill text-amber-500' : 'text-on-surface-variant/50'}`}
                         style={{fontSize:'16px'}}>star</span>
                     </button>
@@ -443,9 +808,11 @@ export default function Checkout() {
           </section>
 
           {/* RIGHT: Cart */}
-          <aside className="w-80 xl:w-96 flex-shrink-0 bg-surface-container-lowest rounded-2xl shadow-lg border border-outline-variant flex flex-col overflow-hidden">
+          <aside className="w-80 xl:w-96 flex-shrink-0 flex flex-col overflow-hidden rounded-2xl border border-line shadow-card"
+            style={{ background: 'var(--color-surface)' }}>
             {/* Cart header */}
-            <div className="px-5 py-4 border-b border-outline-variant flex justify-between items-center bg-surface-container-low flex-shrink-0">
+            <div className="px-4 py-3.5 border-b border-line/70 flex justify-between items-center flex-shrink-0"
+              style={{ background: 'var(--color-surface-low)' }}>
               <div>
                 <h2 className="text-title-md font-bold text-primary">Current Cart</h2>
                 <p className="text-xs text-on-surface-variant mt-0.5">{items.length} item{items.length !== 1 ? 's' : ''}</p>
@@ -478,7 +845,7 @@ export default function Checkout() {
                   )}
                 </button>
                 {/* Clear cart */}
-                <button onClick={clearCart} title="Clear cart"
+                <button onClick={() => clearCart()} title="Clear cart"
                   className="p-2 text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-all rounded-lg">
                   <span className="material-symbols-outlined text-xl">delete_sweep</span>
                 </button>
@@ -486,7 +853,8 @@ export default function Checkout() {
             </div>
 
             {/* Customer Search & Loyalty Section */}
-            <div className="px-5 py-3 border-b border-outline-variant bg-surface-container-low flex-shrink-0 flex flex-col gap-sm">
+            <div className="px-4 py-3 border-b border-line/70 flex-shrink-0 flex flex-col gap-2"
+              style={{ background: 'var(--color-surface-low)' }}>
               {!selectedCustomer ? (
                 <div className="relative">
                   <div className="flex gap-xs">
@@ -586,7 +954,7 @@ export default function Checkout() {
                         className="rounded border-outline text-primary focus:ring-primary/20"
                       />
                       <span className="text-[11px] text-on-surface-variant font-medium">
-                        Redeem {Math.min(selectedCustomer.loyaltyPoints, Math.floor(subtotal + vatAmount - discount))} points (Save {fmt(Math.min(selectedCustomer.loyaltyPoints, Math.floor(subtotal + vatAmount - discount)))})
+                        Redeem {Math.min(selectedCustomer.loyaltyPoints, Math.floor(grossBeforePoints))} points (Save {fmt(Math.min(selectedCustomer.loyaltyPoints, Math.floor(grossBeforePoints)))})
                       </span>
                     </label>
                   ) : (
@@ -622,7 +990,7 @@ export default function Checkout() {
                     <h4 className="text-sm font-semibold text-on-surface truncate leading-tight">{item.name}</h4>
                     <div className="flex items-center gap-[6px] mt-0.5">
                       <p className="text-xs text-on-surface-variant font-mono">{fmt(item.price)}</p>
-                      {item.quantity >= item.stock && (
+                      {enforceStock && item.quantity >= item.stock && (
                         <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
                       )}
                     </div>
@@ -637,8 +1005,8 @@ export default function Checkout() {
                     <span className="w-6 text-center text-xs font-bold text-on-surface">{item.quantity}</span>
                     <button
                       onClick={() => updateQty(item._id, item.quantity + 1)}
-                      disabled={item.quantity >= item.stock}
-                      title={item.quantity >= item.stock ? `Max stock: ${item.stock}` : ''}
+                      disabled={enforceStock && item.quantity >= item.stock}
+                      title={enforceStock && item.quantity >= item.stock ? `Max stock: ${item.stock}` : ''}
                       className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-sm font-bold leading-none disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:hover:text-primary">
                       +
                     </button>
@@ -652,7 +1020,7 @@ export default function Checkout() {
             </div>
 
             {/* Footer: totals + payment — fixed, never scrolls */}
-            <div className="flex-shrink-0 border-t border-outline-variant bg-surface-container-low">
+            <div className="flex-shrink-0 border-t border-line/70" style={{ background: 'var(--color-surface-low)' }}>
               {/* Discount input */}
               <div className="px-4 pt-3 pb-2">
                 <div className="relative">
@@ -660,20 +1028,23 @@ export default function Checkout() {
                   <input
                     type="number" min="0" value={discount || ''}
                     onChange={e => setDiscount(Number(e.target.value))}
-                    placeholder="Discount (KES)"
-                    className="input pl-9 text-sm h-9" />
+                    disabled={settings?.allowDiscounts === false}
+                    placeholder={settings?.allowDiscounts === false ? 'Discounts disabled' : 'Discount (KES)'}
+                    className="input pl-9 text-sm h-9 disabled:opacity-50" />
                 </div>
               </div>
 
               {/* Totals — compact, fixed rows */}
               <div className="px-4 pb-2 space-y-[5px]">
+                {settings?.vatEnabled !== false && (
+                  <div className="flex justify-between text-[12px] text-on-surface-variant">
+                    <span>VAT ({vatRate}%)</span>
+                    <span className="font-mono font-medium">{fmt(vatAmount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[12px] text-on-surface-variant">
                   <span>Subtotal</span>
                   <span className="font-mono font-medium">{fmt(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-[12px] text-on-surface-variant">
-                  <span>VAT (16%)</span>
-                  <span className="font-mono font-medium">{fmt(vatAmount)}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-[12px] text-tertiary">
@@ -698,6 +1069,7 @@ export default function Checkout() {
                 <button
                   onClick={() => {
                     if (items.length === 0) return toast.error('Cart is empty');
+                    if (customerRequired && !selectedCustomer) return toast.error('Select or register a customer for this sale.');
                     // auto-select first enabled payment method
                     if (enabledMethods.length > 0) setActivePaymentMethod(enabledMethods[0].id);
                     setPaymentModal(true);
@@ -713,13 +1085,16 @@ export default function Checkout() {
           </aside>
         </div>
       </div>
+      )}
 
       {/* Checkout & Payment Modal */}
       {paymentModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-md overflow-y-auto">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-2xl animate-fade-in flex flex-col overflow-hidden max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="rounded-2xl shadow-overlay w-full max-w-2xl animate-fade-in flex flex-col overflow-hidden max-h-[90vh]"
+            style={{ background: 'var(--color-surface)' }}>
             {/* Modal Header */}
-            <div className="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container-low">
+            <div className="px-5 py-4 border-b border-line/70 flex justify-between items-center"
+              style={{ background: 'var(--color-surface-low)' }}>
               <div className="flex items-center gap-sm">
                 <span className="material-symbols-outlined text-primary text-2xl">shopping_cart_checkout</span>
                 <div>
@@ -731,7 +1106,6 @@ export default function Checkout() {
               </div>
               <button onClick={() => {
                 setPaymentModal(false);
-                setIsSplitPayment(false);
               }} className="text-outline hover:text-primary p-sm">
                 <span className="material-symbols-outlined">close</span>
               </button>
@@ -739,20 +1113,20 @@ export default function Checkout() {
 
             {/* Modal Content - Two Column Layout */}
             <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
-              {/* Left Column: Navigation Tabs — dynamic based on enabled gateways */}
-              <div className="w-full md:w-[160px] flex-shrink-0 bg-surface-container-low border-b md:border-b-0 md:border-r border-outline-variant flex flex-row md:flex-col gap-[4px] overflow-x-auto md:overflow-x-visible no-scrollbar p-[8px]">
+              {/* Left Column: Navigation Tabs */}
+              <div className="w-full md:w-[155px] flex-shrink-0 border-b md:border-b-0 md:border-r border-line/70 flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-x-visible no-scrollbar p-2"
+                style={{ background: 'var(--color-surface-low)' }}>
                 {enabledMethods.map(method => (
                   <button
                     key={method.id}
                     type="button"
                     onClick={() => {
                       setActivePaymentMethod(method.id);
-                      setIsSplitPayment(method.id === 'split');
                     }}
                     className={`flex items-center gap-[8px] px-[12px] py-[10px] rounded-xl text-[13px] font-semibold whitespace-nowrap transition-all w-full flex-shrink-0
                       ${activePaymentMethod === method.id
-                        ? 'bg-primary text-white shadow-sm'
-                        : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                        ? 'bg-primary text-on-primary shadow-sm'
+                        : 'text-on-surface-variant hover:bg-primary hover:text-white'}`}
                   >
                     <span className="material-symbols-outlined flex-shrink-0" style={{
                       fontSize: '18px',
@@ -772,401 +1146,50 @@ export default function Checkout() {
               <div className="flex-1 flex flex-col overflow-hidden min-h-0">
                 {/* Scrollable content area */}
                 <div className="flex-1 overflow-y-auto p-lg">
-                  <div className="space-y-md">
-                  {activePaymentMethod === 'cash' && (
-                    <div className="space-y-md animate-fade-in">
-                      <div className="flex items-center gap-sm text-primary mb-sm">
-                        <span className="material-symbols-outlined">payments</span>
-                        <h4 className="font-bold text-sm uppercase tracking-wide">Cash Sale</h4>
-                      </div>
-                      
-                      <div className="bg-surface-container p-md rounded-xl text-center">
-                        <p className="text-xs text-on-surface-variant uppercase tracking-wider">Amount to Pay</p>
-                        <p className="text-headline-md font-bold text-primary font-mono">{fmt(finalGrandTotal)}</p>
-                      </div>
-
-                      <div>
-                        <label className="label">Cash Tendered / Received</label>
-                        <input
-                          type="number"
-                          placeholder="0.00"
-                          value={cashReceived}
-                          onChange={e => setCashReceived(e.target.value)}
-                          className="input font-mono text-lg h-12 text-center"
-                        />
-                      </div>
-
-                      {Number(cashReceived) > 0 && (
-                        <div className="bg-surface-container-low p-md rounded-xl flex justify-between items-center border border-outline-variant/30 animate-fade-in">
-                          <span className="text-xs font-semibold text-on-surface-variant">Change Due:</span>
-                          <span className="text-title-md font-bold text-success font-mono">
-                            {Number(cashReceived) >= finalGrandTotal
-                              ? fmt(Number(cashReceived) - finalGrandTotal)
-                              : 'Insufficient Cash'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {activePaymentMethod === 'card' && (
-                    <div className="space-y-md animate-fade-in">
-                      <div className="flex items-center gap-sm text-primary mb-sm">
-                        <span className="material-symbols-outlined">credit_card</span>
-                        <h4 className="font-bold text-sm uppercase tracking-wide">Card Transaction</h4>
-                      </div>
-
-                      <div className="bg-surface-container p-md rounded-xl text-center">
-                        <p className="text-xs text-on-surface-variant uppercase tracking-wider">Amount to Charge Card</p>
-                        <p className="text-headline-md font-bold text-primary font-mono">{fmt(finalGrandTotal)}</p>
-                      </div>
-
-                      <p className="text-xs text-on-surface-variant bg-surface-container-low p-md rounded-lg border border-outline-variant/30">
-                        Please insert or tap the customer's card on the PDQ POS terminal, and confirm that the payment has cleared before clicking complete.
-                      </p>
-                    </div>
-                  )}
-
-                  {activePaymentMethod === 'mpesa' && (
-                    <div className="space-y-md animate-fade-in">
-                      <div className="flex items-center gap-sm text-mpesa-green mb-sm">
-                        <span className="material-symbols-outlined">smartphone</span>
-                        <h4 className="font-bold text-sm uppercase tracking-wide">M-Pesa STK Push</h4>
-                      </div>
-
-                      {/* ── Waiting state ── */}
-                      {mpesaStatus === 'waiting' && (
-                        <div className="flex flex-col items-center gap-md py-md animate-fade-in">
-                          {/* Animated phone icon */}
-                          <div className="relative w-20 h-20 flex items-center justify-center">
-                            <div className="absolute inset-0 rounded-full bg-mpesa-green/10 animate-ping" />
-                            <div className="absolute inset-2 rounded-full bg-mpesa-green/20 animate-pulse" />
-                            <div className="w-14 h-14 rounded-full bg-mpesa-green flex items-center justify-center z-10">
-                              <span className="material-symbols-outlined text-white icon-fill text-3xl">smartphone</span>
-                            </div>
-                          </div>
-                          <div className="text-center">
-                            <p className="font-bold text-on-surface text-[15px]">Waiting for payment…</p>
-                            <p className="text-xs text-on-surface-variant mt-1">Check <span className="font-bold font-mono">{mpesaPhone}</span> and enter PIN</p>
-                          </div>
-                          {/* Countdown ring */}
-                          <div className="flex items-center gap-sm">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm
-                              ${mpesaCountdown > 20 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                              {mpesaCountdown}s
-                            </div>
-                            <p className="text-xs text-on-surface-variant">Expires in {mpesaCountdown} seconds</p>
-                          </div>
-                          <button onClick={resetMpesaState}
-                            className="text-xs text-on-surface-variant hover:text-error underline mt-sm">
-                            Cancel and retry
-                          </button>
-                        </div>
-                      )}
-
-                      {/* ── Success state ── */}
-                      {mpesaStatus === 'success' && (
-                        <div className="flex flex-col items-center gap-sm py-md animate-fade-in">
-                          <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-                            <span className="material-symbols-outlined icon-fill text-emerald-600 text-4xl">check_circle</span>
-                          </div>
-                          <p className="font-bold text-emerald-700 text-[15px]">Payment Confirmed!</p>
-                          {mpesaRef && <p className="text-xs font-mono text-on-surface-variant">Ref: {mpesaRef}</p>}
-                        </div>
-                      )}
-
-                      {/* ── Cancelled state ── */}
-                      {mpesaStatus === 'cancelled' && (
-                        <div className="flex flex-col items-center gap-sm py-md animate-fade-in">
-                          <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
-                            <span className="material-symbols-outlined icon-fill text-amber-600 text-4xl">cancel</span>
-                          </div>
-                          <p className="font-bold text-amber-700 text-[15px]">Cancelled by Customer</p>
-                          <p className="text-xs text-on-surface-variant">The customer did not complete the payment.</p>
-                          <button onClick={resetMpesaState} className="btn-secondary text-xs py-sm mt-sm">Try Again</button>
-                        </div>
-                      )}
-
-                      {/* ── Failed / Timeout state ── */}
-                      {(mpesaStatus === 'failed' || mpesaStatus === 'timeout') && (
-                        <div className="flex flex-col items-center gap-sm py-md animate-fade-in">
-                          <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
-                            <span className="material-symbols-outlined icon-fill text-red-600 text-4xl">
-                              {mpesaStatus === 'timeout' ? 'timer_off' : 'error'}
-                            </span>
-                          </div>
-                          <p className="font-bold text-red-700 text-[15px]">
-                            {mpesaStatus === 'timeout' ? 'Request Timed Out' : 'Payment Failed'}
-                          </p>
-                          <p className="text-xs text-on-surface-variant text-center max-w-[220px]">
-                            {mpesaStatus === 'timeout'
-                              ? 'No response received in 60 seconds. Please retry.'
-                              : 'Payment was not completed. Please retry.'}
-                          </p>
-                          <button onClick={resetMpesaState} className="btn-secondary text-xs py-sm mt-sm">Try Again</button>
-                        </div>
-                      )}
-
-                      {/* ── Idle state (enter phone) ── */}
-                      {!mpesaStatus && (
-                        <>
-                          <div className="bg-surface-container p-md rounded-xl text-center">
-                            <p className="text-xs text-on-surface-variant uppercase tracking-wider">Amount to Push</p>
-                            <p className="text-headline-md font-bold text-mpesa-green font-mono">{fmt(finalGrandTotal)}</p>
-                          </div>
-
-                          <div>
-                            <label className="label">Customer M-Pesa Phone Number</label>
-                            <input
-                              type="tel"
-                              value={mpesaPhone}
-                              onChange={e => setMpesaPhone(e.target.value)}
-                              onKeyDown={e => e.key === 'Enter' && handleMpesa()}
-                              placeholder="0712345678"
-                              className="input font-mono h-11 text-center text-lg tracking-widest"
-                            />
-                          </div>
-
-                          <p className="text-xs text-on-surface-variant bg-surface-container-low p-md rounded-lg">
-                            A prompt will be sent to the customer's phone. The sale completes automatically once they enter their PIN.
-                          </p>
-
-                          <button
-                            type="button"
-                            onClick={handleMpesa}
-                            disabled={mpesaLoading || !mpesaPhone}
-                            className="w-full flex items-center justify-center gap-sm py-3 bg-mpesa-green text-white rounded-xl font-bold hover:brightness-110 active:scale-95 transition-all disabled:opacity-50"
-                          >
-                            {mpesaLoading
-                              ? <><span className="material-symbols-outlined animate-spin">progress_activity</span>Sending…</>
-                              : <><span className="material-symbols-outlined">send</span>Send M-Pesa Request</>}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  {activePaymentMethod === 'split' && (
-                    <div className="space-y-md animate-fade-in">
-                      <div className="flex items-center gap-sm text-primary mb-sm">
-                        <span className="material-symbols-outlined">call_split</span>
-                        <h4 className="font-bold text-sm uppercase tracking-wide">Split Payment Breakdown</h4>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-md">
-                        <div>
-                          <label className="text-xs text-on-surface-variant font-medium block mb-unit">Cash Amount</label>
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="0.00"
-                            value={splitCash || ''}
-                            onChange={e => setSplitCash(Number(e.target.value))}
-                            className="input font-mono h-10 text-center"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-on-surface-variant font-medium block mb-unit">Card Amount</label>
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="0.00"
-                            value={splitCard || ''}
-                            onChange={e => setSplitCard(Number(e.target.value))}
-                            className="input font-mono h-10 text-center"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-on-surface-variant font-medium block mb-unit">M-Pesa Amount</label>
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="0.00"
-                            value={splitMpesa || ''}
-                            disabled={splitMpesaPaid}
-                            onChange={e => setSplitMpesa(Number(e.target.value))}
-                            className="input font-mono h-10 text-center disabled:opacity-50"
-                          />
-                        </div>
-                      </div>
-
-                      {splitMpesa > 0 && (
-                        <div className="bg-surface-container p-md rounded-xl space-y-sm border border-outline-variant/30 animate-fade-in">
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-mpesa-green uppercase">M-Pesa STK Push ({fmt(splitMpesa)})</span>
-                            {splitMpesaPaid ? (
-                              <span className="text-xs font-bold text-success flex items-center gap-unit">
-                                <span className="material-symbols-outlined text-[14px]">check_circle</span> Paid
-                              </span>
-                            ) : (
-                              <span className="text-xs font-bold text-error flex items-center gap-unit">
-                                <span className="material-symbols-outlined text-[14px]">pending</span> Pending Push
-                              </span>
-                            )}
-                          </div>
-
-                          {!splitMpesaPaid ? (
-                            <div className="space-y-[10px]">
-                              {/* Waiting state */}
-                              {splitMpesaStatus === 'waiting' && (
-                                <div className="flex flex-col items-center gap-[10px] py-[8px] animate-fade-in">
-                                  <div className="relative w-12 h-12 flex items-center justify-center flex-shrink-0">
-                                    <div className="absolute inset-0 rounded-full bg-mpesa-green/10 animate-ping" />
-                                    <div className="w-10 h-10 rounded-full bg-mpesa-green flex items-center justify-center z-10">
-                                      <span className="material-symbols-outlined text-white icon-fill" style={{fontSize:'18px'}}>smartphone</span>
-                                    </div>
-                                  </div>
-                                  <div className="text-center">
-                                    <p className="text-[13px] font-bold text-on-surface">Waiting for PIN…</p>
-                                    <p className="text-[11px] text-on-surface-variant/60 mt-[2px]">Check {splitMpesaPhone}</p>
-                                  </div>
-                                  <div className={`text-[12px] font-bold px-[10px] py-[4px] rounded-full ${splitMpesaCountdown > 20 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                                    {splitMpesaCountdown}s
-                                  </div>
-                                  <button onClick={() => {
-                                    if (splitPollRef.current)  clearInterval(splitPollRef.current);
-                                    if (splitTimerRef.current) clearInterval(splitTimerRef.current);
-                                    setSplitMpesaStatus(null);
-                                    setSplitMpesaLoading(false);
-                                  }} className="text-[11px] text-on-surface-variant/60 hover:text-error underline">
-                                    Cancel
-                                  </button>
-                                </div>
-                              )}
-
-                              {/* Cancelled / Failed / Timeout */}
-                              {(splitMpesaStatus === 'cancelled' || splitMpesaStatus === 'failed' || splitMpesaStatus === 'timeout') && (
-                                <div className="flex items-center justify-between p-[10px] bg-red-50 border border-red-100 rounded-xl animate-fade-in">
-                                  <div className="flex items-center gap-[8px]">
-                                    <span className="material-symbols-outlined icon-fill text-red-500" style={{fontSize:'18px'}}>
-                                      {splitMpesaStatus === 'cancelled' ? 'cancel' : 'error'}
-                                    </span>
-                                    <span className="text-[12px] font-semibold text-red-700">
-                                      {splitMpesaStatus === 'cancelled' ? 'Cancelled by customer' : splitMpesaStatus === 'timeout' ? 'Timed out' : 'Payment failed'}
-                                    </span>
-                                  </div>
-                                  <button onClick={() => setSplitMpesaStatus(null)}
-                                    className="text-[11px] font-bold text-primary hover:underline">Retry</button>
-                                </div>
-                              )}
-
-                              {/* Idle — show phone input + send button */}
-                              {!splitMpesaStatus && (
-                                <div className="flex gap-sm items-center">
-                                  <input
-                                    type="tel"
-                                    placeholder="0712345678"
-                                    value={splitMpesaPhone}
-                                    onChange={e => setSplitMpesaPhone(e.target.value)}
-                                    className="input flex-1 h-10"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      if (!splitMpesaPhone) return toast.error('Enter phone number');
-                                      setSplitMpesaLoading(true);
-                                      try {
-                                        const { data } = await api.post('/mpesa/stk-push', {
-                                          phone: splitMpesaPhone,
-                                          amount: splitMpesa,
-                                          orderId: `POS-SPLIT-${Date.now()}`,
-                                        });
-                                        const checkoutId = data.checkoutRequestId;
-                                        setSplitMpesaRef(checkoutId);
-                                        setSplitMpesaStatus('waiting');
-                                        setSplitMpesaCountdown(60);
-                                        setSplitMpesaLoading(false);
-
-                                        // Countdown
-                                        let remaining = 60;
-                                        splitTimerRef.current = setInterval(() => {
-                                          remaining -= 1;
-                                          setSplitMpesaCountdown(remaining);
-                                          if (remaining <= 0) {
-                                            clearInterval(splitTimerRef.current);
-                                            clearInterval(splitPollRef.current);
-                                            setSplitMpesaStatus('timeout');
-                                          }
-                                        }, 1000);
-
-                                        // Poll status
-                                        splitPollRef.current = setInterval(async () => {
-                                          try {
-                                            const { data: s } = await api.get(`/mpesa/status/${checkoutId}`);
-                                            if (s.status === 'success') {
-                                              clearInterval(splitPollRef.current);
-                                              clearInterval(splitTimerRef.current);
-                                              setSplitMpesaRef(s.mpesaRef || checkoutId);
-                                              setSplitMpesaStatus('success');
-                                              setSplitMpesaPaid(true);
-                                              toast.success('M-Pesa split payment confirmed!');
-                                            } else if (s.status === 'cancelled') {
-                                              clearInterval(splitPollRef.current);
-                                              clearInterval(splitTimerRef.current);
-                                              setSplitMpesaStatus('cancelled');
-                                            } else if (s.status === 'failed') {
-                                              clearInterval(splitPollRef.current);
-                                              clearInterval(splitTimerRef.current);
-                                              setSplitMpesaStatus('failed');
-                                            }
-                                          } catch { /* keep polling */ }
-                                        }, 3000);
-
-                                      } catch (err) {
-                                        setSplitMpesaLoading(false);
-                                        toast.error(err.response?.data?.message || 'M-Pesa STK push failed');
-                                      }
-                                    }}
-                                    disabled={splitMpesaLoading || !splitMpesaPhone}
-                                    className="px-lg h-10 bg-mpesa-green hover:brightness-110 text-white rounded-xl font-bold flex items-center justify-center disabled:opacity-50 text-xs flex-shrink-0"
-                                  >
-                                    {splitMpesaLoading
-                                      ? <span className="material-symbols-outlined animate-spin text-sm">progress_activity</span>
-                                      : 'Send Push'}
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-[8px] p-[10px] bg-emerald-50 border border-emerald-200/60 rounded-xl animate-fade-in">
-                              <span className="material-symbols-outlined icon-fill text-emerald-600" style={{fontSize:'18px'}}>check_circle</span>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-[12px] font-bold text-emerald-700">Payment Confirmed</p>
-                                <p className="text-[10px] font-mono text-emerald-600/70 truncate">Ref: {splitMpesaRef}</p>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="flex justify-between items-center pt-md border-t border-outline-variant/30 text-xs font-semibold">
-                        <span className="text-on-surface-variant">
-                          Paid: <span className="font-mono font-bold text-on-surface">{fmt(Number(splitCash) + Number(splitCard) + Number(splitMpesa))}</span>
-                        </span>
-                        {Math.abs(finalGrandTotal - (Number(splitCash) + Number(splitCard) + Number(splitMpesa))) > 0.05 ? (
-                          <span className="text-error font-bold flex items-center gap-unit">
-                            <span className="material-symbols-outlined text-[14px]">warning</span>
-                            Remaining: <span className="font-mono">{fmt(finalGrandTotal - (Number(splitCash) + Number(splitCard) + Number(splitMpesa)))}</span>
-                          </span>
-                        ) : (
-                          <span className="text-success font-bold flex items-center gap-unit">
-                            <span className="material-symbols-outlined text-[14px]">check_circle</span> Balanced & Ready
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>{/* end space-y-md */}
+                  <PaymentMethodBody
+                    activePaymentMethod={activePaymentMethod}
+                    finalGrandTotal={finalGrandTotal}
+                    fmt={fmt}
+                    mpesaStatus={mpesaStatus}
+                    mpesaCountdown={mpesaCountdown}
+                    mpesaPhone={mpesaPhone}
+                    setMpesaPhone={setMpesaPhone}
+                    mpesaLoading={mpesaLoading}
+                    handleMpesa={handleMpesa}
+                    resetMpesaState={resetMpesaState}
+                    mpesaRef={mpesaRef}
+                    mpesaSaleError={mpesaSaleError}
+                    onRetryMpesaSale={handleRetryMpesaSale}
+                    completingLoading={completingLoading}
+                    cashReceived={cashReceived}
+                    setCashReceived={setCashReceived}
+                    splitCash={splitCash}
+                    setSplitCash={setSplitCash}
+                    splitCard={splitCard}
+                    setSplitCard={setSplitCard}
+                    splitMpesa={splitMpesa}
+                    setSplitMpesa={setSplitMpesa}
+                    splitMpesaPaid={splitMpesaPaid}
+                    splitMpesaStatus={splitMpesaStatus}
+                    splitMpesaCountdown={splitMpesaCountdown}
+                    splitMpesaPhone={splitMpesaPhone}
+                    setSplitMpesaPhone={setSplitMpesaPhone}
+                    splitMpesaLoading={splitMpesaLoading}
+                    handleSplitMpesa={handleSplitMpesa}
+                    handleSplitMpesaCancel={handleSplitMpesaCancel}
+                    resetSplitMpesaState={resetSplitMpesaState}
+                    splitMpesaRef={splitMpesaRef}
+                  />
                 </div>{/* end scrollable content */}
 
-                {/* Footer — fixed at bottom, never overlaps content */}
+                {/* Footer — fixed at bottom */}
                 {activePaymentMethod !== 'mpesa' && (
-                  <div className="flex-shrink-0 px-lg pb-lg pt-md border-t border-outline-variant/30 flex gap-sm bg-surface-container-lowest">
+                  <div className="flex-shrink-0 px-5 pb-5 pt-3 border-t border-line/60 flex gap-3"
+                    style={{ background: 'var(--color-surface)' }}>
                     <button
                       type="button"
                       onClick={() => {
                         setPaymentModal(false);
-                        setIsSplitPayment(false);
                       }}
                       className="btn-secondary flex-1 justify-center"
                     >
@@ -1183,43 +1206,33 @@ export default function Checkout() {
                           if (splitMpesa > 0 && !splitMpesaPaid) {
                             return toast.error('M-Pesa payment is pending.');
                           }
-                          
+                          const prep = await prepareSale();
+                          if (!prep) return;
+
                           setCompletingLoading(true);
                           try {
                             const splitPayments = [
-                              { method: 'cash', amount: Number(splitCash) },
-                              { method: 'card', amount: Number(splitCard) },
-                              { method: 'mpesa', amount: Number(splitMpesa), ref: splitMpesaRef }
+                              { method: 'cash', amount: round2(Number(splitCash)) },
+                              { method: 'card', amount: round2(Number(splitCard)) },
+                              {
+                                method: 'mpesa',
+                                amount: round2(Number(splitMpesa)),
+                                checkoutRequestId: splitMpesaCheckoutId,
+                              },
                             ].filter(p => p.amount > 0);
 
                             const { data } = await api.post('/sales', {
                               items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
                               paymentMethod: 'split',
-                              discount,
+                              discount: discountAmount,
                               pointsRedeemed: maxPointsToRedeem,
                               customerId: selectedCustomer?._id,
+                              overrideToken: prep.overrideToken,
                               splitPayments,
                             });
-                            toast.success('🎉 Split sale completed successfully!');
-                            clearCart();
-                            
-                            // Reset split states
-                            setIsSplitPayment(false);
-                            setSplitCash(0);
-                            setSplitCard(0);
-                            setSplitMpesa(0);
-                            setSplitMpesaPhone('');
-                            setSplitMpesaPaid(false);
-                            setSplitMpesaRef('');
-                            setCashReceived('');
-                            setActivePaymentMethod('cash');
-                            
-                            setPaymentModal(false);
-                            setSelectedCustomer(null);
-                            setPointsRedemptionApplied(false);
-                            setCompletedSaleData(data);
-                            fetchProducts();
-                            fetchCustomers();
+                            toast.success('Split sale completed');
+                            await clearCart(true);
+                            finishSale(data);
                           } catch (err) {
                             toast.error(err.response?.data?.message || 'Sale failed');
                           } finally {
@@ -1268,8 +1281,9 @@ export default function Checkout() {
 
       {/* Quick Add Customer Modal */}
       {showAddCustomerModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-md">
-          <form onSubmit={handleAddCustomer} className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-sm p-xl animate-fade-in space-y-md">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <form onSubmit={handleAddCustomer} className="rounded-2xl shadow-overlay w-full max-w-sm p-6 animate-fade-in space-y-4"
+            style={{ background: 'var(--color-surface)' }}>
             <div className="flex items-center justify-between">
               <h3 className="text-title-md font-bold text-on-surface">Register Customer</h3>
               <button type="button" onClick={() => setShowAddCustomerModal(false)} className="text-outline hover:text-primary p-sm">
@@ -1296,8 +1310,9 @@ export default function Checkout() {
 
       {/* Held Sales Drawer / Modal */}
       {showHeldSalesDrawer && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-md">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-md p-xl animate-fade-in flex flex-col max-h-[80vh]">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="rounded-2xl shadow-overlay w-full max-w-md p-6 animate-fade-in flex flex-col max-h-[80vh]"
+            style={{ background: 'var(--color-surface)' }}>
             <div className="flex items-center justify-between mb-lg border-b pb-md flex-shrink-0">
               <div className="flex items-center gap-sm">
                 <span className="material-symbols-outlined text-primary text-2xl">bookmark_manager</span>
@@ -1377,163 +1392,182 @@ export default function Checkout() {
 
       {/* Interactive Printable Receipt Modal */}
       {completedSaleData && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-md overflow-y-auto print:p-0">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-md p-lg animate-fade-in flex flex-col my-8 print:my-0 print:shadow-none print:border-0 print:w-full">
-            <div className="flex justify-between items-center mb-md border-b pb-sm print:hidden">
-              <div>
-                <h3 className="text-title-md font-bold text-on-surface">Sale Completed 🎉</h3>
-                <p className="text-[11px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
+        <ReceiptModal
+          completedSaleData={completedSaleData}
+          settings={settings}
+          onClose={() => setCompletedSaleData(null)}
+          onPrint={handlePrint}
+        />
+      )}
+
+      {/* Barcode Scanner Emulation Modal */}
+      {showScannerModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div
+            className="rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-scale-in space-y-5 flex flex-col max-h-[90vh] overflow-hidden"
+            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-line)' }}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-line/70 flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined icon-fill" style={{ fontSize: '20px' }}>barcode_scanner</span>
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-extrabold text-on-surface">Barcode Scanner Simulator</h3>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <p className="text-[11px] font-medium text-emerald-600">Web Audio Synthesizer Beep Active</p>
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-sm">
-                {/* Auto-print toggle */}
-                <label className="flex items-center gap-[5px] text-[11px] text-on-surface-variant/70 cursor-pointer">
-                  <input type="checkbox"
-                    defaultChecked={localStorage.getItem('retailedge_auto_print') === 'true'}
-                    onChange={e => localStorage.setItem('retailedge_auto_print', String(e.target.checked))}
-                    className="rounded accent-primary w-[13px] h-[13px]" />
-                  Auto-print
-                </label>
-                <button onClick={handlePrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-sm font-semibold">
-                  <span className="material-symbols-outlined text-lg">print</span> Print
+              <button
+                type="button"
+                onClick={() => { setShowScannerModal(false); setSimulatedBarcode(''); }}
+                className="btn-icon"
+                aria-label="Close scanner modal"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
+              </button>
+            </div>
+
+            {/* Manual input simulation */}
+            <div className="space-y-3 flex-shrink-0">
+              <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">
+                Simulate Laser Scanner
+              </label>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!simulatedBarcode) return;
+                  await executeBarcodeScan(simulatedBarcode);
+                  setSimulatedBarcode('');
+                }}
+                className="flex gap-2"
+              >
+                <div className="relative flex-1">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" style={{ fontSize: '18px' }}>qr_code_scanner</span>
+                  <input
+                    type="text"
+                    value={simulatedBarcode}
+                    onChange={(e) => setSimulatedBarcode(e.target.value)}
+                    placeholder="Enter or paste barcode / SKU..."
+                    className="input pl-10 text-sm font-mono"
+                    autoFocus
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="btn-primary shrink-0 flex items-center gap-1.5 px-4 font-bold"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>volume_up</span>
+                  Beep & Scan
                 </button>
-                <button onClick={() => setCompletedSaleData(null)} className="text-outline hover:text-primary p-2">
-                  <span className="material-symbols-outlined">close</span>
+              </form>
+
+              {/* Quick test buttons */}
+              <div className="flex items-center gap-2 flex-wrap pt-1">
+                <span className="text-[11px] font-semibold text-on-surface-variant/70">Test Sounds:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const validProduct = products.find(p => p.stock > 0 && (p.barcode || p.sku));
+                    if (validProduct) {
+                      executeBarcodeScan(validProduct.barcode || validProduct.sku);
+                    } else {
+                      playScanSound(true);
+                      toast.success('Two-tone success beep played!');
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>check_circle</span>
+                  Valid Scan Sound
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeBarcodeScan('INVALID-CODE-999')}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition-colors flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>error</span>
+                  Invalid Scan Sound
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const oosProduct = products.find(p => p.stock === 0 && (p.barcode || p.sku));
+                    if (oosProduct) {
+                      executeBarcodeScan(oosProduct.barcode || oosProduct.sku);
+                    } else {
+                      playScanSound(false);
+                      toast.error('Out of stock error buzz played!');
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>inventory_2</span>
+                  Out-of-Stock Sound
                 </button>
               </div>
             </div>
 
-            {/* Receipt container mapped to print styling */}
-            <div id="print-receipt-container" className="bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono text-xs flex flex-col gap-sm print:border-0 print:p-0">
-              <div className="text-center space-y-unit">
-                <h2 className="text-lg font-black tracking-tight uppercase">RetailEdge POS</h2>
-                <p className="text-[10px] text-gray-500 uppercase">{completedSaleData.branch}</p>
-                <p className="text-[10px] text-gray-500">Tel: +254 700 000 000</p>
-              </div>
-              
-              <div className="border-t border-dashed border-black/30 my-xs" />
-              
-              <div className="space-y-unit text-[11px]">
-                <div className="flex justify-between">
-                  <span>Receipt:</span>
-                  <span className="font-bold">{completedSaleData.receiptNumber}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Date:</span>
-                  <span>{new Date(completedSaleData.createdAt).toLocaleString('en-KE')}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Cashier:</span>
-                  <span>{completedSaleData.cashier?.name || completedSaleData.cashierName}</span>
-                </div>
-                {completedSaleData.customer && (
-                  <div className="flex justify-between">
-                    <span>Customer:</span>
-                    <span>{completedSaleData.customer.name}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-t border-dashed border-black/30 my-xs" />
-
-              <table className="w-full text-left text-[11px]">
-                <thead>
-                  <tr className="border-b border-dashed border-black/30">
-                    <th className="pb-unit font-bold">Item</th>
-                    <th className="pb-unit text-center font-bold">Qty</th>
-                    <th className="pb-unit text-right font-bold">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {completedSaleData.items.map(item => (
-                    <tr key={item._id} className="align-top">
-                      <td className="py-unit max-w-[150px] truncate">{item.name}</td>
-                      <td className="py-unit text-center">{item.quantity}</td>
-                      <td className="py-unit text-right font-mono">{fmt(item.subtotal)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="border-t border-dashed border-black/30 my-xs" />
-
-              <div className="space-y-unit text-[11px] font-mono">
-                <div className="flex justify-between">
-                  <span>Subtotal:</span>
-                  <span>{fmt(completedSaleData.subtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>VAT (16%):</span>
-                  <span>{fmt(completedSaleData.vatAmount)}</span>
-                </div>
-                {completedSaleData.discount > 0 && (
-                  <div className="flex justify-between text-red-600 font-bold">
-                    <span>Discount:</span>
-                    <span>- {fmt(completedSaleData.discount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-sm font-black border-t border-dashed border-black/30 pt-unit mt-unit">
-                  <span>GRAND TOTAL:</span>
-                  <span>{fmt(completedSaleData.grandTotal)}</span>
-                </div>
-              </div>
-
-              <div className="border-t border-dashed border-black/30 my-xs" />
-
-              <div className="space-y-unit text-[11px]">
-                <div className="flex justify-between">
-                  <span>Payment Method:</span>
-                  <span className="font-bold uppercase">{completedSaleData.paymentMethod}</span>
-                </div>
-                {completedSaleData.paymentMethod === 'split' && completedSaleData.splitPayments?.length > 0 && (
-                  <div className="pl-md py-xs space-y-unit border-l border-dashed border-black/30">
-                    {completedSaleData.splitPayments.map((p, idx) => (
-                      <div key={idx} className="flex justify-between text-[10px]">
-                        <span className="capitalize">{p.method}:</span>
-                        <span>{fmt(p.amount)} {p.ref ? `(Ref: ${p.ref})` : ''}</span>
+            {/* Quick scan from current inventory */}
+            <div className="flex-1 overflow-y-auto space-y-2 pt-2 border-t border-line/60 pr-1">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant/60 mb-2">
+                Click any product below to simulate immediate scan:
+              </p>
+              {products.length === 0 ? (
+                <div className="text-center py-8 text-on-surface-variant/40 text-xs">No products loaded</div>
+              ) : (
+                products.map((p) => (
+                  <div
+                    key={p._id}
+                    onClick={() => executeBarcodeScan(p.barcode || p.sku || p._id)}
+                    className="flex items-center justify-between p-2.5 rounded-xl border border-line/60 hover:border-primary/50 hover:bg-surface-container-low/60 cursor-pointer transition-all active:scale-[0.98] group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-outline" style={{ fontSize: '18px' }}>inventory_2</span>
                       </div>
-                    ))}
-                  </div>
-                )}
-                {completedSaleData.mpesaRef && (
-                  <div className="flex justify-between">
-                    <span>M-Pesa Ref:</span>
-                    <span className="font-mono text-[10px]">{completedSaleData.mpesaRef}</span>
-                  </div>
-                )}
-              </div>
-
-              {completedSaleData.customer && (
-                <>
-                  <div className="border-t border-dashed border-black/30 my-xs" />
-                  <div className="text-[10px] space-y-unit bg-gray-50 p-sm rounded border border-gray-200 print:bg-transparent print:border-black">
-                    <p className="font-bold text-center uppercase tracking-wider text-[9px] text-gray-600 print:text-black">Loyalty Club Summary</p>
-                    <div className="flex justify-between">
-                      <span>Tier:</span>
-                      <span className="font-bold">{completedSaleData.customer.tier}</span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-on-surface truncate group-hover:text-primary transition-colors">{p.name}</p>
+                        <p className="text-[10px] font-mono text-on-surface-variant/70 mt-0.5 truncate">
+                          Barcode: {p.barcode || p.sku || 'No code'} · Stock: {p.stock}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Current Balance:</span>
-                      <span className="font-bold">{completedSaleData.customer.loyaltyPoints} pts</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-xs font-bold text-primary">{fmt(p.price)}</span>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary text-white shadow-sm flex items-center gap-1"
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>barcode_scanner</span>
+                        Scan
+                      </button>
                     </div>
                   </div>
-                </>
+                ))
               )}
-
-              <div className="border-t border-dashed border-black/30 my-xs" />
-              <div className="text-center py-sm">
-                <p className="text-[10px] font-bold uppercase tracking-wider">Thank you for shopping with us!</p>
-                <div className="font-mono text-[9px] mt-xs text-gray-400 print:text-black">
-                  ||||| | |||| || ||| |||||
-                </div>
-              </div>
             </div>
-            
-            <button onClick={() => setCompletedSaleData(null)} className="btn-primary mt-md justify-center print:hidden">
-              Start New Sale
-            </button>
+
+            {/* Footer */}
+            <div className="pt-2 border-t border-line/60 flex justify-end">
+              <button
+                type="button"
+                onClick={() => { setShowScannerModal(false); setSimulatedBarcode(''); }}
+                className="btn-secondary px-5 py-2 text-xs font-bold"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 }
+
+
+
+

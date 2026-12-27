@@ -1,0 +1,193 @@
+const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
+
+export default function ReceiptModal({
+  completedSaleData,
+  settings,
+  onClose,
+  onPrint,
+}) {
+  if (!completedSaleData) return null;
+  const vatRate = Number(settings?.vatRate ?? completedSaleData.vatRate ?? 0);
+  const showLogo = settings?.receiptShowLogo !== false && settings?.logoUrl;
+  const businessName = settings?.name || 'RetailEdge POS';
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-md overflow-y-auto print:p-0">
+      <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-md p-lg animate-fade-in flex flex-col my-8 print:my-0 print:shadow-none print:border-0 print:w-full">
+        <div className="flex justify-between items-center mb-md border-b pb-sm print:hidden">
+          <div>
+            <h3 className="text-title-md font-bold text-on-surface">Sale Completed 🎉</h3>
+            <p className="text-[11px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
+          </div>
+          <div className="flex items-center gap-sm">
+            <button onClick={onPrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-sm font-semibold">
+              <span className="material-symbols-outlined text-lg">print</span> Print
+            </button>
+            <button onClick={onClose} className="text-outline hover:text-primary p-2" aria-label="Close receipt">
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="print-receipt-container"
+          data-testid="receipt-container"
+          className="bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono text-xs flex flex-col gap-sm print:border-0 print:p-0"
+          style={{
+            fontFamily: settings.receiptFontType || 'Arial',
+            fontSize: { small: '10pt', medium: '12pt', large: '14pt' }[settings.receiptFontSize] || '12pt',
+          }}
+        >
+          <div className="text-center space-y-unit">
+            {showLogo ? (
+              <img src={settings.logoUrl} alt={`${businessName} logo`} className="w-14 h-14 object-contain mx-auto" />
+            ) : null}
+            <h2 className="text-lg font-black tracking-tight uppercase">{businessName}</h2>
+            <p className="text-[10px] text-gray-500 uppercase">{completedSaleData.branch}</p>
+            {settings.receiptPhone && (
+              <p className="text-[10px] text-gray-500" data-testid="receipt-phone">Tel: {settings.receiptPhone}</p>
+            )}
+            {settings.receiptAddress && (
+              <p className="text-[10px] text-gray-500" data-testid="receipt-address">{settings.receiptAddress}</p>
+            )}
+          </div>
+
+          <div className="border-t border-dashed border-black/30 my-xs" />
+
+          <div className="space-y-unit text-[11px]">
+            <div className="flex justify-between">
+              <span>Receipt:</span>
+              <span className="font-bold">{completedSaleData.receiptNumber}</span>
+            </div>
+            {settings.receiptShowDateTime && (
+              <div className="flex justify-between" data-testid="receipt-datetime">
+                <span>Date:</span>
+                <span>
+                  {new Date(completedSaleData.createdAt).toLocaleString('en-KE', {
+                    timeZone: 'Africa/Nairobi',
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  })}
+                </span>
+              </div>
+            )}
+            {settings.receiptShowServedBy && (
+              <div className="flex justify-between" data-testid="receipt-served-by">
+                <span>Cashier:</span>
+                <span>{completedSaleData.cashier?.name || completedSaleData.cashierName}</span>
+              </div>
+            )}
+            {completedSaleData.customer && (
+              <div className="flex justify-between">
+                <span>Customer:</span>
+                <span>{completedSaleData.customer.name}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-dashed border-black/30 my-xs" />
+
+          <table className="w-full text-left text-[11px]">
+            <thead>
+              <tr className="border-b border-dashed border-black/30">
+                <th className="pb-unit font-bold">Item</th>
+                <th className="pb-unit text-center font-bold">Qty</th>
+                <th className="pb-unit text-right font-bold">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {completedSaleData.items.map(item => (
+                <tr key={item._id} className="align-top">
+                  <td className="py-unit max-w-[150px] truncate">{item.name}</td>
+                  <td className="py-unit text-center">{item.quantity}</td>
+                  <td className="py-unit text-right font-mono">{fmt(item.subtotal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="border-t border-dashed border-black/30 my-xs" />
+
+          <div className="space-y-unit text-[11px] font-mono">
+            {settings.receiptShowTaxBreakdown && (
+              <>
+                <div className="flex justify-between" data-testid="receipt-subtotal">
+                  <span>Subtotal:</span>
+                  <span>{fmt(completedSaleData.subtotal)}</span>
+                </div>
+                <div className="flex justify-between" data-testid="receipt-vat">
+                  <span>VAT ({vatRate}%):</span>
+                  <span>{fmt(completedSaleData.vatAmount)}</span>
+                </div>
+              </>
+            )}
+            {completedSaleData.discount > 0 && (
+              <div className="flex justify-between text-red-600 font-bold">
+                <span>Discount:</span>
+                <span>- {fmt(completedSaleData.discount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-sm font-black border-t border-dashed border-black/30 pt-unit mt-unit">
+              <span>GRAND TOTAL:</span>
+              <span>{fmt(completedSaleData.grandTotal)}</span>
+            </div>
+          </div>
+
+          <div className="border-t border-dashed border-black/30 my-xs" />
+
+          <div className="space-y-unit text-[11px]">
+            <div className="flex justify-between">
+              <span>Payment Method:</span>
+              <span className="font-bold uppercase">{completedSaleData.paymentMethod}</span>
+            </div>
+            {completedSaleData.paymentMethod === 'split' && completedSaleData.splitPayments?.length > 0 && (
+              <div className="pl-md py-xs space-y-unit border-l border-dashed border-black/30">
+                {completedSaleData.splitPayments.map((p, idx) => (
+                  <div key={idx} className="flex justify-between text-[10px]">
+                    <span className="capitalize">{p.method}:</span>
+                    <span>{fmt(p.amount)} {p.ref ? `(Ref: ${p.ref})` : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {completedSaleData.mpesaRef && (
+              <div className="flex justify-between">
+                <span>M-Pesa Ref:</span>
+                <span className="font-mono text-[10px]">{completedSaleData.mpesaRef}</span>
+              </div>
+            )}
+          </div>
+
+          {completedSaleData.customer && (
+            <>
+              <div className="border-t border-dashed border-black/30 my-xs" />
+              <div className="text-[10px] space-y-unit bg-gray-50 p-sm rounded border border-gray-200 print:bg-transparent print:border-black">
+                <p className="font-bold text-center uppercase tracking-wider text-[9px] text-gray-600 print:text-black">Loyalty Club Summary</p>
+                <div className="flex justify-between">
+                  <span>Tier:</span>
+                  <span className="font-bold">{completedSaleData.customer.tier}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Current Balance:</span>
+                  <span className="font-bold">{completedSaleData.customer.loyaltyPoints} pts</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="border-t border-dashed border-black/30 my-xs" />
+          <div className="text-center py-sm">
+            <p className="text-[10px] font-bold uppercase tracking-wider">Thank you for shopping with us!</p>
+            <div className="font-mono text-[9px] mt-xs text-gray-400 print:text-black">
+              ||||| | |||| || ||| |||||
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
