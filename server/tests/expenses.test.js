@@ -9,7 +9,7 @@
 
 jest.mock('../middleware/auth', () => ({
   protect: (req, res, next) => {
-    req.user = { _id: 'mockUserId', role: 'admin', name: 'Test Admin' };
+    req.user = { _id: 'mockUserId', role: 'admin', name: 'Test Admin', branch: 'Main' };
     next();
   },
   adminOnly: (req, res, next) => next(),
@@ -124,12 +124,16 @@ describe('DELETE /api/expenses/:id', () => {
       category: 'Utilities',
       amount: 2500,
     };
-    Expense.findByIdAndDelete.mockResolvedValue(mockExpense);
+    Expense.findOneAndDelete.mockResolvedValue(mockExpense);
 
     const res = await request(app).delete('/api/expenses/expenseToDelete');
 
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('message');
-    expect(Expense.findByIdAndDelete).toHaveBeenCalledWith('expenseToDelete');
+    expect(Expense.findOneAndDelete).toHaveBeenCalledWith({
+      _id: 'expenseToDelete',
+      businessId: null,
+      branch: 'Main',
+    });
   });
 });

@@ -24,6 +24,9 @@ jest.mock('../utils/logger', () => ({
 
 jest.mock('../models/User');
 
+const crypto = require('crypto');
+const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
+
 process.env.EMAIL_USER = 'test@example.com';
 process.env.EMAIL_PASS = 'password';
 process.env.EMAIL_FROM = 'RetailEdge POS <test@example.com>';
@@ -62,6 +65,7 @@ function buildUser() {
     isActive: true,
     otp: undefined,
     otpExpires: undefined,
+    trustedDevices: [],
     matchPassword: jest.fn().mockResolvedValue(true),
     save: jest.fn().mockResolvedValue(true),
   };
@@ -132,7 +136,7 @@ describe('auth OTP email delivery', () => {
 
   it('verifies a valid OTP and returns a JWT', async () => {
     const user = buildUser();
-    user.otp = '123456';
+    user.otpHash = hashOtp('123456');
     user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
     User.findOne.mockResolvedValue(user);
 
@@ -142,14 +146,58 @@ describe('auth OTP email delivery', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.token).toBeTruthy();
-    expect(user.otp).toBeUndefined();
+    expect(user.otpHash).toBeUndefined();
     expect(user.otpExpires).toBeUndefined();
     expect(user.save).toHaveBeenCalled();
   });
 
+  it('remembers a device only when requested after a valid OTP', async () => {
+    const user = buildUser();
+    user.otpHash = hashOtp('123456');
+    user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+    User.findOne.mockResolvedValue(user);
+
+    const res = await request(app)
+      .post('/api/auth/verify-otp')
+      .send({ email: user.email, otp: '123456', rememberDevice: true });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['set-cookie']?.[0]).toContain('retailedge_trusted_device=');
+    expect(res.headers['set-cookie']?.[0]).toContain('HttpOnly');
+    expect(user.trustedDevices).toHaveLength(1);
+    const rawDeviceToken = res.headers['set-cookie'][0].split(';')[0].split('=')[1];
+    expect(user.trustedDevices[0].tokenHash).toBe(hashOtp(rawDeviceToken));
+    expect(user.trustedDevices[0].tokenHash).not.toBe(rawDeviceToken);
+    expect(user.trustedDevices[0].expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
+  });
+
+  it('skips email OTP for a valid remembered device after password verification', async () => {
+    const token = 'test-trusted-device-token';
+    const user = buildUser();
+    user.trustedDevices = [{
+      tokenHash: hashOtp(token),
+      expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+      lastUsedAt: new Date(Date.now() - 60 * 1000),
+    }];
+    User.findOne.mockResolvedValue(user);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Cookie', `retailedge_trusted_device=${token}`)
+      .send({ email: user.email, password: 'secret123' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.trustedDevice).toBe(true);
+    expect(res.body.token).toBeTruthy();
+    expect(user.matchPassword).toHaveBeenCalledWith('secret123');
+    expect(verifyMock).not.toHaveBeenCalled();
+    expect(sendMailMock).not.toHaveBeenCalled();
+    expect(user.trustedDevices[0].lastUsedAt.getTime()).toBeGreaterThan(Date.now() - 5000);
+  });
+
   it('rejects an incorrect OTP', async () => {
     const user = buildUser();
-    user.otp = '123456';
+    user.otpHash = hashOtp('123456');
     user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
     User.findOne.mockResolvedValue(user);
 
@@ -159,12 +207,12 @@ describe('auth OTP email delivery', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.message).toMatch(/Incorrect code/i);
-    expect(user.save).not.toHaveBeenCalled();
+    expect(user.save).toHaveBeenCalled();
   });
 
   it('rejects expired OTPs', async () => {
     const user = buildUser();
-    user.otp = '123456';
+    user.otpHash = hashOtp('123456');
     user.otpExpires = new Date(Date.now() - 60 * 1000);
     User.findOne.mockResolvedValue(user);
 

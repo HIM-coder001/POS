@@ -9,7 +9,7 @@
 
 jest.mock('../middleware/auth', () => ({
   protect: (req, res, next) => {
-    req.user = { _id: 'mockUserId', role: 'admin', name: 'Test Admin' };
+    req.user = { _id: 'mockUserId', role: 'admin', name: 'Test Admin', branch: 'Main' };
     next();
   },
   adminOnly: (req, res, next) => next(),
@@ -81,7 +81,7 @@ describe('POST /api/purchases', () => {
 
   it('returns 201 with populated supplier name for a valid payload', async () => {
     // Supplier exists
-    Supplier.findById.mockResolvedValue({ _id: VALID_SUPPLIER_ID, name: 'Unga Mills Ltd' });
+    Supplier.findOne.mockResolvedValue({ _id: VALID_SUPPLIER_ID, name: 'Unga Mills Ltd', branch: 'Main' });
 
     // Mock the instance returned by `new Purchase()`
     // The route calls `await purchase.populate([...])` which mutates the instance
@@ -160,7 +160,7 @@ describe('Property 3 — Purchase round-trip persistence (Req 1.9, 1.10)', () =>
    */
   async function roundTrip(payload) {
     // ── POST setup ────────────────────────────────────────────────────────────
-    Supplier.findById.mockResolvedValue({ _id: payload.supplier, name: 'Test Supplier' });
+    Supplier.findOne.mockResolvedValue({ _id: payload.supplier, name: 'Test Supplier', branch: 'Main' });
 
     // Compute the expected totalCost the same way the pre-save hook does
     const expectedTotalCost = payload.items.reduce(
