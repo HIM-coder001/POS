@@ -132,12 +132,12 @@ export default function Transactions() {
       {/* Filters */}
       <div className="card p-4 grid grid-cols-1 sm:grid-cols-[1fr_220px_auto] gap-3 items-end">
         <div className="min-w-0">
-          <label htmlFor="transactions-search" className="block text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Search</label>
+          <label htmlFor="transactions-search" className="block text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Search</label>
           <SearchInput id="transactions-search" value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Receipt number or customer name" />
         </div>
         <div>
-          <label htmlFor="transactions-date-filter" className="block text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Date</label>
+          <label htmlFor="transactions-date-filter" className="block text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Date</label>
           <input id="transactions-date-filter" type="date" value={date}
             onChange={e => { setDate(e.target.value); resetPagination(); }} className="input h-11" />
         </div>
@@ -172,12 +172,12 @@ export default function Transactions() {
                 const ss = STATUS_STYLE[sale.status] || STATUS_STYLE.completed;
                 return (
                   <tr key={sale._id} className={`table-row ${sale.status === 'refunded' ? 'opacity-60' : ''}`}>
-                    <td className="px-4 py-3 font-mono tabular-nums text-[13px] text-primary font-semibold">{sale.receiptNumber}</td>
-                    <td className="px-4 py-3 text-[14px] font-medium text-on-surface">{sale.customerName || sale.customer?.name || 'Walk-in'}</td>
-                    <td className="px-4 py-3 text-[14px] text-on-surface-variant">{sale.cashierName || sale.cashier?.name || '—'}</td>
+                    <td className="px-4 py-3 font-mono tabular-nums text-[15px] text-primary font-semibold">{sale.receiptNumber}</td>
+                    <td className="px-4 py-3 text-[16px] font-medium text-on-surface">{sale.customerName || sale.customer?.name || 'Walk-in'}</td>
+                    <td className="px-4 py-3 text-[16px] text-on-surface-variant">{sale.cashierName || sale.cashier?.name || '—'}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-[4px] px-2 py-1 rounded-full text-[12px] font-semibold ${ps.bg} ${ps.text}`}>
-                        <span className="material-symbols-outlined icon-fill" style={{ fontSize: '12px' }}>{ps.icon}</span>
+                      <span className={`inline-flex items-center gap-[4px] px-2 py-1 rounded-full text-[14px] font-semibold ${ps.bg} ${ps.text}`}>
+                        <span className="material-symbols-outlined icon-fill" style={{ fontSize: '14px' }}>{ps.icon}</span>
                         {ps.label}
                       </span>
                     </td>
@@ -185,18 +185,18 @@ export default function Transactions() {
                     <td className="px-4 py-3">
                       <StatusBadge tone={ss.tone}>{ss.label}</StatusBadge>
                     </td>
-                    <td className="px-4 py-3 text-[13px] tabular-nums text-on-surface-variant/70">
+                    <td className="px-4 py-3 text-[15px] tabular-nums text-on-surface-variant/70">
                       {new Date(sale.createdAt).toLocaleString('en-KE')}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-[6px] justify-end">
-                        <button onClick={() => setSelectedSale(sale)} className="btn-ghost text-[13px] py-[5px] px-2">
-                          View <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>receipt</span>
+                        <button onClick={() => setSelectedSale(sale)} className="btn-ghost text-[15px] py-[5px] px-2">
+                          View <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>receipt</span>
                         </button>
                         {canRefund && sale.status === 'completed' && (
                           <button onClick={() => { setRefundModal(sale); setRefundReason(''); }}
-                            className="btn-ghost text-[13px] py-[5px] px-2 text-error hover:bg-red-50">
-                            Refund <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>undo</span>
+                            className="btn-ghost text-[15px] py-[5px] px-2 text-error hover:bg-red-50">
+                            Refund <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>undo</span>
                           </button>
                         )}
                       </div>
@@ -230,7 +230,7 @@ export default function Transactions() {
               )}
             </div>
             <div className="flex gap-2">
-              <button onClick={() => window.print()} className="btn-ghost text-[14px] py-2 px-4">
+              <button onClick={() => window.print()} className="btn-ghost text-[16px] py-2 px-4">
                 <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>print</span>Print
               </button>
               <button onClick={() => setSelectedSale(null)} className="btn-icon">
@@ -238,22 +238,22 @@ export default function Transactions() {
               </button>
             </div>
           </div>
-          <div id="print-receipt-container" className="bg-white text-black font-mono tabular-nums text-[13px] space-y-2">
+          <div id="print-receipt-container" className="bg-white text-black font-mono tabular-nums text-[15px] space-y-2">
             <div className="text-center space-y-1">
               {settings?.logoUrl && settings?.receiptShowLogo !== false && (
                 <img src={settings.logoUrl} alt={`${settings?.name || 'Business'} logo`} className="w-12 h-12 object-contain mx-auto" />
               )}
               <h2 className="text-[16px] font-black uppercase">{settings?.name || 'Duka POS'}</h2>
-              <p className="text-[12px] text-gray-500">{selectedSale.branch}</p>
+              <p className="text-[14px] text-gray-500">{selectedSale.branch}</p>
             </div>
             <div className="border-t border-dashed border-black/30" />
-            <div className="space-y-1 text-[12px]">
+            <div className="space-y-1 text-[14px]">
               {[['Receipt', selectedSale.receiptNumber], ['Date', new Date(selectedSale.createdAt).toLocaleString('en-KE')], ['Cashier', selectedSale.cashierName || selectedSale.cashier?.name], ['Customer', selectedSale.customerName || selectedSale.customer?.name || 'Walk-in']].map(([k, v]) => (
                 <div key={k} className="flex justify-between"><span>{k}:</span><span className="font-bold">{v}</span></div>
               ))}
             </div>
             <div className="border-t border-dashed border-black/30" />
-            <table className="w-full text-[12px] tabular-nums">
+            <table className="w-full text-[14px] tabular-nums">
               <thead><tr className="border-b border-dashed border-black/30">
                 <th className="pb-1 font-bold text-left">Item</th>
                 <th className="pb-1 text-center font-bold">Qty</th>
@@ -270,22 +270,22 @@ export default function Transactions() {
               </tbody>
             </table>
             <div className="border-t border-dashed border-black/30" />
-            <div className="space-y-1 text-[12px] tabular-nums">
+            <div className="space-y-1 text-[14px] tabular-nums">
               <div className="flex justify-between"><span>Subtotal:</span><span>{fmt(selectedSale.subtotal)}</span></div>
               <div className="flex justify-between"><span>VAT ({selectedSale.vatRate ?? settings?.vatRate ?? 0}%):</span><span>{fmt(selectedSale.vatAmount)}</span></div>
               {selectedSale.discount > 0 && <div className="flex justify-between text-red-600 font-bold"><span>Discount:</span><span>- {fmt(selectedSale.discount)}</span></div>}
-              <div className="flex justify-between font-black text-[14px] border-t border-dashed border-black/30 pt-1 mt-1">
+              <div className="flex justify-between font-black text-[16px] border-t border-dashed border-black/30 pt-1 mt-1">
                 <span>GRAND TOTAL:</span><span>{fmt(selectedSale.grandTotal)}</span>
               </div>
             </div>
             <div className="border-t border-dashed border-black/30" />
-            <div className="flex justify-between text-[12px]">
+            <div className="flex justify-between text-[14px]">
               <span>Payment:</span><span className="font-bold uppercase">{selectedSale.paymentMethod}</span>
             </div>
             {selectedSale.status === 'refunded' && (
               <div className="border-t border-dashed border-red-300 pt-1 text-red-600 font-bold text-center">
                 *** REFUNDED ***
-                {selectedSale.refundReason && <p className="font-normal text-[12px]">{selectedSale.refundReason}</p>}
+                {selectedSale.refundReason && <p className="font-normal text-[14px]">{selectedSale.refundReason}</p>}
               </div>
             )}
           </div>
@@ -301,7 +301,7 @@ export default function Transactions() {
           <div className="flex justify-between items-start">
             <div>
               <h3 className="text-title-md font-bold text-on-surface">Process Refund</h3>
-              <p className="text-[13px] text-on-surface-variant/60 mt-[2px] tabular-nums">{refundModal.receiptNumber} · {fmt(refundModal.grandTotal)}</p>
+              <p className="text-[15px] text-on-surface-variant/60 mt-[2px] tabular-nums">{refundModal.receiptNumber} · {fmt(refundModal.grandTotal)}</p>
             </div>
             <button onClick={() => setRefundModal(null)} className="btn-icon">
               <span className="material-symbols-outlined">close</span>
@@ -310,7 +310,7 @@ export default function Transactions() {
 
           <div className="bg-amber-50 border border-amber-200/60 rounded-xl p-4 flex items-start gap-2">
             <span className="material-symbols-outlined icon-fill text-amber-500 flex-shrink-0 mt-[1px]" style={{fontSize:'16px'}}>warning</span>
-            <div className="text-[13px] text-amber-800">
+            <div className="text-[15px] text-amber-800">
               <p className="font-bold mb-[2px]">This action cannot be undone.</p>
               <p>Stock will be restored for all <span className="tabular-nums">{refundModal.items?.length}</span> item(s). Loyalty points earned will be deducted.</p>
             </div>
@@ -330,7 +330,7 @@ export default function Transactions() {
           <div className="flex gap-2 pt-2">
             <button onClick={() => setRefundModal(null)} className="btn-secondary flex-1 justify-center">Cancel</button>
             <button onClick={handleRefund} disabled={refunding || !refundReason.trim()}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-[14px] bg-error text-white hover:brightness-110 active:scale-[0.97] transition-all disabled:opacity-40">
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-[16px] bg-error text-white hover:brightness-110 active:scale-[0.97] transition-all disabled:opacity-40">
               {refunding
                 ? <><span className="material-symbols-outlined animate-spin" style={{fontSize:'16px'}}>progress_activity</span>Processing…</>
                 : <><span className="material-symbols-outlined" style={{fontSize:'16px'}}>undo</span>Confirm Refund</>}

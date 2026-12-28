@@ -76,7 +76,7 @@ export default function Register() {
           <div className="flex-1 flex flex-col justify-center">
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 mb-5">
               <BadgeCheck className="h-4 w-4 text-white/70" />
-              <span className="text-[13px] font-semibold text-white/70">Free to get started</span>
+              <span className="text-[15px] font-semibold text-white/70">Free to get started</span>
             </div>
             <h1 className="text-[38px] xl:text-[46px] font-extrabold leading-tight text-white mb-5">
               Your business,<br/>up and running<br/>in minutes.
@@ -102,7 +102,7 @@ export default function Register() {
             </div>
           </div>
 
-          <p className="text-[13px] text-white/40">© 2026 Duka</p>
+          <p className="text-[15px] text-white/40">© 2026 Duka</p>
         </div>
       </div>
 
@@ -119,14 +119,14 @@ export default function Register() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
 
             {/* Back link */}
-            <Link to="/" className="group mb-6 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 transition-colors">
+            <Link to="/" className="group mb-6 flex items-center gap-1.5 text-[15px] font-semibold text-slate-500 hover:text-slate-800 transition-colors">
               <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
               Back to home
             </Link>
 
             <div className="mb-6">
               <h2 className="text-[24px] font-extrabold text-slate-900">Create your workspace</h2>
-              <p className="mt-1 text-[14px] text-slate-500">
+              <p className="mt-1 text-[16px] text-slate-500">
                 Already have an account?{' '}
                 <Link to="/login" className="font-semibold text-emerald-700 hover:underline">Sign in</Link>
               </p>
@@ -136,7 +136,7 @@ export default function Register() {
 
               {/* Business name */}
               <div>
-                <label htmlFor="reg-business" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-business" className="block text-[16px] font-semibold text-slate-800 mb-1.5">
                   Business name
                 </label>
                 <div className="relative">
@@ -156,7 +156,7 @@ export default function Register() {
 
               {/* Full name */}
               <div>
-                <label htmlFor="reg-name" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-name" className="block text-[16px] font-semibold text-slate-800 mb-1.5">
                   Your full name
                 </label>
                 <div className="relative">
@@ -175,7 +175,7 @@ export default function Register() {
 
               {/* Email */}
               <div>
-                <label htmlFor="reg-email" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-email" className="block text-[16px] font-semibold text-slate-800 mb-1.5">
                   Email address
                 </label>
                 <div className="relative">
@@ -195,7 +195,7 @@ export default function Register() {
 
               {/* Password */}
               <div>
-                <label htmlFor="reg-password" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-password" className="block text-[16px] font-semibold text-slate-800 mb-1.5">
                   Password <span className="text-slate-400 font-normal">(min. 8 characters)</span>
                 </label>
                 <div className="relative">
@@ -220,7 +220,7 @@ export default function Register() {
 
               {/* Confirm password */}
               <div>
-                <label htmlFor="reg-confirm" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-confirm" className="block text-[16px] font-semibold text-slate-800 mb-1.5">
                   Confirm password
                 </label>
                 <div className="relative">
@@ -245,7 +245,7 @@ export default function Register() {
 
               {/* Error */}
               {error && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[14px] text-red-700 animate-scale-in">
+                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[16px] text-red-700 animate-scale-in">
                   <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-500" />
                   {error}
                 </div>
@@ -264,7 +264,7 @@ export default function Register() {
               </button>
             </form>
 
-            <p className="mt-5 text-center text-[12px] text-slate-400 leading-5">
+            <p className="mt-5 text-center text-[14px] text-slate-400 leading-5">
               By creating an account you agree to our Terms of Service and Privacy Policy.
             </p>
           </div>

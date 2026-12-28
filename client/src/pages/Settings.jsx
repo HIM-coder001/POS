@@ -54,7 +54,7 @@ const RuleRow = ({ icon, label, description, checked, onChange }) => (
       </div>
       <div>
         <p className="text-[14.5px] font-semibold text-on-surface leading-none">{label}</p>
-        <p className="text-[13px] text-on-surface-variant/60 mt-[4px] leading-snug max-w-lg">{description}</p>
+        <p className="text-[15px] text-on-surface-variant/60 mt-[4px] leading-snug max-w-lg">{description}</p>
       </div>
     </div>
     <Toggle checked={checked} onChange={onChange} />
@@ -67,7 +67,7 @@ const SectionCard = ({ icon, title, subtitle, children }) => (
       <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>{icon}</span>
       <div>
         <h2 className="text-base font-bold tracking-[-0.01em] text-on-surface">{title}</h2>
-        {subtitle && <p className="text-[13px] text-on-surface-variant mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-[15px] text-on-surface-variant mt-1">{subtitle}</p>}
       </div>
     </div>
     <div className="p-4 sm:p-6">{children}</div>
@@ -136,7 +136,7 @@ function RolesSection({ users, fetchUsers }) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-[16px] font-bold text-on-surface">Roles & Permissions</h2>
-          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Manage team members, roles and granular permissions.</p>
+          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">Manage team members, roles and granular permissions.</p>
         </div>
       </div>
 
@@ -156,29 +156,29 @@ function RolesSection({ users, fetchUsers }) {
               {/* Name + desc */}
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-bold text-on-surface">{meta.label}</p>
-                <p className="text-[13px] text-on-surface-variant/55 mt-[1px]">{meta.desc}</p>
+                <p className="text-[15px] text-on-surface-variant/55 mt-[1px]">{meta.desc}</p>
               </div>
               {/* Stats */}
               <div className="flex items-center gap-[16px] flex-shrink-0">
-                <span className="text-[13px] text-on-surface-variant/60">
+                <span className="text-[15px] text-on-surface-variant/60">
                   <span className="font-bold text-on-surface">{count}</span> user{count !== 1 ? 's' : ''}
                 </span>
-                <span className="text-[13px] text-on-surface-variant/60">
+                <span className="text-[15px] text-on-surface-variant/60">
                   <span className="font-bold text-on-surface">{permCount}</span> perm{permCount !== 1 ? 's' : ''}
                 </span>
                 {roleKey !== 'admin' && (
                   <button
                     onClick={() => setEditingRole(editingRole === roleKey ? null : roleKey)}
-                    className={`flex items-center gap-[5px] text-[13px] font-semibold px-[12px] py-[6px] rounded-lg border transition-all
+                    className={`flex items-center gap-[5px] text-[15px] font-semibold px-[12px] py-[6px] rounded-lg border transition-all
                       ${editingRole === roleKey ? 'bg-primary text-on-primary border-primary' : 'border-black/[0.10] text-on-surface hover:bg-surface-container-low'}`}>
-                    <span className="material-symbols-outlined" style={{fontSize:'14px'}}>
+                    <span className="material-symbols-outlined" style={{fontSize: '16px'}}>
                       {editingRole === roleKey ? 'expand_less' : 'edit'}
                     </span>
                     {editingRole === roleKey ? 'Done' : 'Edit'}
                   </button>
                 )}
                 {roleKey === 'admin' && (
-                  <span className="text-[12px] text-on-surface-variant/40 italic">All access</span>
+                  <span className="text-[14px] text-on-surface-variant/40 italic">All access</span>
                 )}
               </div>
             </div>
@@ -195,14 +195,14 @@ function RolesSection({ users, fetchUsers }) {
             </div>
             <div>
               <p className="text-[15px] font-bold text-on-surface">{ROLE_META[editingRole].label} Permissions</p>
-              <p className="text-[12px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Changes are local — Enterprise plan required to persist custom roles.</p>
+              <p className="text-[14px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Changes are local — Enterprise plan required to persist custom roles.</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-[24px] gap-y-[0px]">
             {groups.map(group => (
               <div key={group} className="mb-[14px]">
-                <p className="text-[12px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">{group}</p>
+                <p className="text-[14px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">{group}</p>
                 <div className="space-y-[4px]">
                   {ALL_PERMISSIONS.filter(p => p.group === group).map(p => {
                     const checked = perms[editingRole]?.includes(p.key) ?? false;
@@ -215,7 +215,7 @@ function RolesSection({ users, fetchUsers }) {
                           onChange={() => togglePerm(editingRole, p.key)}
                           className="w-[15px] h-[15px] rounded accent-primary cursor-pointer flex-shrink-0"
                         />
-                        <span className={`text-[14px] ${checked ? 'text-on-surface font-medium' : 'text-on-surface-variant/60'}`}>
+                        <span className={`text-[16px] ${checked ? 'text-on-surface font-medium' : 'text-on-surface-variant/60'}`}>
                           {p.label}
                         </span>
                       </label>
@@ -227,16 +227,16 @@ function RolesSection({ users, fetchUsers }) {
           </div>
 
           <div className="flex items-center justify-between pt-[14px] border-t border-black/[0.05] mt-[4px]">
-            <p className="text-[12px] text-on-surface-variant/40">
+            <p className="text-[14px] text-on-surface-variant/40">
               {perms[editingRole]?.length ?? 0} of {ALL_PERMISSIONS.length} permissions enabled
             </p>
             <div className="flex gap-[8px]">
               <button onClick={() => setPerms(p => ({...p, [editingRole]: []}))}
-                className="text-[13px] text-on-surface-variant/60 hover:text-error px-[10px] py-[5px] rounded-lg hover:bg-red-50">
+                className="text-[15px] text-on-surface-variant/60 hover:text-error px-[10px] py-[5px] rounded-lg hover:bg-red-50">
                 Clear all
               </button>
               <button onClick={() => setPerms(p => ({...p, [editingRole]: ROLE_DEFAULTS[editingRole]}))}
-                className="btn-secondary text-[13px] py-[5px] px-[12px]">
+                className="btn-secondary text-[15px] py-[5px] px-[12px]">
                 Reset to default
               </button>
             </div>
@@ -443,7 +443,7 @@ export default function Settings() {
               <nav className="flex lg:block overflow-x-auto no-scrollbar p-2">
                 {allSections.map(s => (
                   <button key={s.key} onClick={() => setActive(s.key)}
-                    className={`shrink-0 lg:w-full flex items-center gap-2.5 text-left px-3 py-2.5 rounded-xl text-[14px] transition-all duration-150
+                    className={`shrink-0 lg:w-full flex items-center gap-2.5 text-left px-3 py-2.5 rounded-xl text-[16px] transition-all duration-150
                       ${active === s.key
                         ? 'text-primary font-bold bg-primary/[0.07]'
                         : 'text-on-surface-variant hover:bg-primary hover:text-on-primary font-medium'}`}>
@@ -482,7 +482,7 @@ export default function Settings() {
                     <div><label className="label">Industry</label>
                       <select value={biz.industry} onChange={e => sb('industry', e.target.value)} className="input">
                         {INDUSTRIES.map(i => <option key={i}>{i}</option>)}</select>
-                      <p className="text-[12px] text-on-surface-variant/50 mt-[4px]">Industry helps tailor features. Pharmacy unlocks batch & expiry tracking.</p></div>
+                      <p className="text-[14px] text-on-surface-variant/50 mt-[4px]">Industry helps tailor features. Pharmacy unlocks batch & expiry tracking.</p></div>
                     <div><label className="label">KRA Tax PIN</label>
                       <input value={biz.kraPin} onChange={e => sb('kraPin', e.target.value)} className="input font-mono tabular-nums" /></div>
                   </div>
@@ -500,7 +500,7 @@ export default function Settings() {
                     </div>
                     <div className="flex items-start justify-between py-[14px] border-t border-black/[0.05]">
                       <div><p className="text-[14.5px] font-semibold text-on-surface">VAT Enabled</p>
-                        <p className="text-[13px] text-on-surface-variant/60 mt-[3px]">Enable or disable VAT charging for this organisation.</p></div>
+                        <p className="text-[15px] text-on-surface-variant/60 mt-[3px]">Enable or disable VAT charging for this organisation.</p></div>
                       <Toggle checked={biz.vatEnabled} onChange={v => {
                         const nextBiz = { ...biz, vatEnabled: v };
                         setBiz(nextBiz);
@@ -554,7 +554,7 @@ export default function Settings() {
                             : <span className="material-symbols-outlined text-on-surface-variant/40 text-3xl">image</span>}
                         </div>
                         <div className="space-y-[8px]">
-                          <label className={`btn-secondary cursor-pointer text-[13px] py-[7px] ${biz.logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+                          <label className={`btn-secondary cursor-pointer text-[15px] py-[7px] ${biz.logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
                             <span className="material-symbols-outlined" style={{fontSize:'16px'}}>upload</span>
                             {biz.logoUploading ? 'Uploading…' : 'Upload Logo'}
                             <input type="file" accept="image/*" className="hidden"
@@ -582,9 +582,9 @@ export default function Settings() {
                               }} />
                           </label>
                           {biz.logoUrl && !biz.logoUploading && (
-                            <button onClick={() => sb('logoUrl', '')} className="text-[13px] text-error hover:underline block">Remove logo</button>
+                            <button onClick={() => sb('logoUrl', '')} className="text-[15px] text-error hover:underline block">Remove logo</button>
                           )}
-                          <p className="text-[12px] text-on-surface-variant/50">PNG or JPG · Max 5MB · Hosted on Cloudinary</p>
+                          <p className="text-[14px] text-on-surface-variant/50">PNG or JPG · Max 5MB · Hosted on Cloudinary</p>
                         </div>
                       </div>
                     </div>
@@ -594,7 +594,7 @@ export default function Settings() {
                       <label className="label">Display Name</label>
                       <input value={biz.name} onChange={e => sb('name', e.target.value)} className="input"
                         placeholder="Your Business Name" />
-                      <p className="text-[12px] text-on-surface-variant/50 mt-[4px]">Shown on receipts & sidebar</p>
+                      <p className="text-[14px] text-on-surface-variant/50 mt-[4px]">Shown on receipts & sidebar</p>
                     </div>
                     </div>
 
@@ -602,7 +602,7 @@ export default function Settings() {
                       {/* ── Brand Colour ── */}
                       <div>
                         <label className="label">Brand Colour</label>
-                      <p className="text-[13px] text-on-surface-variant/60 mb-[14px]">
+                      <p className="text-[15px] text-on-surface-variant/60 mb-[14px]">
                         Changes apply instantly across the entire interface — buttons, nav, highlights and more.
                       </p>
 
@@ -612,28 +612,28 @@ export default function Settings() {
                           style={{ background: biz.brandColor }}>
                           <div className="flex items-center gap-[8px]">
                             <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
-                              <span className="material-symbols-outlined text-on-primary icon-fill" style={{fontSize:'14px'}}>storefront</span>
+                              <span className="material-symbols-outlined text-on-primary icon-fill" style={{fontSize: '16px'}}>storefront</span>
                             </div>
-                            <span className="text-on-primary font-bold text-[14px]">{biz.name || 'Your Business'}</span>
+                            <span className="text-on-primary font-bold text-[16px]">{biz.name || 'Your Business'}</span>
                           </div>
                           <div className="flex items-center gap-[6px]">
                             <div className="h-[28px] px-[10px] rounded-lg bg-white/20 flex items-center">
-                              <span className="text-on-primary text-[12px] font-semibold">Button</span>
+                              <span className="text-on-primary text-[14px] font-semibold">Button</span>
                             </div>
                             <div className="w-[28px] h-[28px] rounded-lg bg-white/10 flex items-center justify-center">
-                              <span className="material-symbols-outlined text-on-primary" style={{fontSize:'14px'}}>notifications</span>
+                              <span className="material-symbols-outlined text-on-primary" style={{fontSize: '16px'}}>notifications</span>
                             </div>
                           </div>
                         </div>
                         <div className="px-[16px] py-[12px] bg-surface-container-low flex items-center gap-[8px]">
                           <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ background: biz.brandColor }} />
-                          <span className="text-[13px] text-on-surface-variant/70">{resolveColorName(biz.brandColor, COLOR_PRESETS)}</span>
+                          <span className="text-[15px] text-on-surface-variant/70">{resolveColorName(biz.brandColor, COLOR_PRESETS)}</span>
                         </div>
                       </div>
 
                       {/* Colour presets grid */}
                       <div className="mb-[16px]">
-                        <p className="text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Preset Colours</p>
+                        <p className="text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Preset Colours</p>
                         <div className="flex flex-wrap gap-[10px]">
                           {COLOR_PRESETS.map(preset => {
                             const isActive = biz.brandColor.toLowerCase() === preset.hex.toLowerCase();
@@ -657,7 +657,7 @@ export default function Settings() {
                                       style={{fontSize:'16px', display:'flex'}}>check</span>
                                   )}
                                 </div>
-                                <span className="text-[12px] text-on-surface-variant/70 group-hover:text-on-surface transition-colors leading-tight text-center max-w-[48px]">
+                                <span className="text-[14px] text-on-surface-variant/70 group-hover:text-on-surface transition-colors leading-tight text-center max-w-[48px]">
                                   {preset.name}
                                 </span>
                               </button>
@@ -668,7 +668,7 @@ export default function Settings() {
 
                       {/* Custom colour input */}
                       <div>
-                        <p className="text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Custom Colour</p>
+                        <p className="text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Custom Colour</p>
                         <div className="flex items-center gap-[10px]">
                           {/* Native colour picker */}
                           <label className="relative cursor-pointer">
@@ -685,7 +685,7 @@ export default function Settings() {
                           </label>
                           {/* Hex text input */}
                           <div className="relative flex-1 max-w-[160px]">
-                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
+                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[15px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
                             <input
                               value={biz.brandColor.replace('#', '')}
                               onChange={e => {
@@ -694,7 +694,7 @@ export default function Settings() {
                                 sb('brandColorName', resolveColorName(val, COLOR_PRESETS));
                                 if (val.length === 7) setThemeColor(val, resolveColorName(val, COLOR_PRESETS));
                               }}
-                              className="input pl-[28px] font-mono tabular-nums text-[14px] uppercase"
+                              className="input pl-[28px] font-mono tabular-nums text-[16px] uppercase"
                               placeholder="006B4F"
                               maxLength={6}
                             />
@@ -705,7 +705,7 @@ export default function Settings() {
                               sb('brandColorName', 'Duka Green');
                               setThemeColor('#006B4F', 'Duka Green');
                             }}
-                            className="btn-secondary text-[13px] py-[7px] px-[12px]">
+                            className="btn-secondary text-[15px] py-[7px] px-[12px]">
                             Reset
                           </button>
                         </div>
@@ -731,8 +731,8 @@ export default function Settings() {
                             <p className="text-[14.5px] font-semibold text-on-surface">{loc.name}</p>
                             {loc.isMain && <span className="badge badge-blue">Main</span>}
                           </div>
-                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">{loc.address}</p>
-                          <p className="text-[13px] text-on-surface-variant/50">{loc.phone}</p>
+                          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{loc.address}</p>
+                          <p className="text-[15px] text-on-surface-variant/50">{loc.phone}</p>
                         </div>
                         <div className="flex gap-[6px] ">
                           <button onClick={() => { setEditLoc(loc); setLocForm({name:loc.name,address:loc.address,phone:loc.phone}); setShowLocModal(true); }}
@@ -762,7 +762,7 @@ export default function Settings() {
                     )) : users.map(u => (
                       <div key={u._id} className={`flex items-center gap-[14px] p-[14px] rounded-xl border group transition-colors
                         ${u.isActive ? 'border-black/[0.06] hover:bg-black/[0.02]' : 'border-red-100 bg-red-50/40'}`}>
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[14px] flex-shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[16px] flex-shrink-0">
                           {u.name[0]?.toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -771,7 +771,7 @@ export default function Settings() {
                             <span className={`badge ${u.role==='admin'?'badge-red':u.role==='manager'?'badge-blue':'badge-green'}`}>{u.role}</span>
                             {!u.isActive && <span className="badge badge-gray">Inactive</span>}
                           </div>
-                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
+                          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
                         </div>
                         <div className="flex gap-[6px] ">
                           <button onClick={() => openEditUser(u)} className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
@@ -782,7 +782,7 @@ export default function Settings() {
                     {!usersLoading && !users.length && (
                       <div className="text-center py-[32px] text-on-surface-variant/50">
                         <span className="material-symbols-outlined text-4xl block mb-[8px]">group</span>
-                        <p className="text-[14px]">No users yet. Add your first team member.</p>
+                        <p className="text-[16px]">No users yet. Add your first team member.</p>
                       </div>
                     )}
                     <button onClick={openAddUser} className="btn-primary justify-center w-full py-[10px]">
@@ -813,11 +813,11 @@ export default function Settings() {
                             <p className="text-[14.5px] font-semibold text-on-surface">{acc.name}</p>
                             {acc.isDefault && <span className="badge badge-blue">Default</span>}
                           </div>
-                          <p className="text-[13px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
+                          <p className="text-[15px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
                         </div>
                         <div className="flex gap-[6px] ">
                           {!acc.isDefault && <button onClick={() => setPaymentAccounts(pa => pa.map(a => ({...a, isDefault: a.id===acc.id})))}
-                            className="text-[12px] text-primary font-semibold hover:underline px-[8px]">Set default</button>}
+                            className="text-[14px] text-primary font-semibold hover:underline px-[8px]">Set default</button>}
                           <button onClick={() => setPaymentAccounts(pa => pa.filter(a => a.id !== acc.id))}
                             className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>delete</span></button>
                         </div>
@@ -842,7 +842,7 @@ export default function Settings() {
                           </div>
                           <div className="flex-1">
                             <p className="text-[14.5px] font-semibold text-on-surface">{gw.label}</p>
-                            <p className="text-[13px] text-on-surface-variant/60 mt-[1px]">
+                            <p className="text-[15px] text-on-surface-variant/60 mt-[1px]">
                               {gatewayEnabled[gw.key] ? 'Active at checkout' : 'Disabled'}
                             </p>
                           </div>
@@ -851,7 +851,7 @@ export default function Settings() {
                         {/* M-Pesa config expandable */}
                         {gw.key === 'mpesa' && gatewayEnabled.mpesa && (
                           <div className="ml-[52px] mb-[12px] p-[16px] bg-emerald-50/60 border border-emerald-200/40 rounded-xl space-y-[12px]">
-                            <p className="text-[13px] font-bold text-emerald-800 uppercase tracking-wide">M-Pesa Configuration</p>
+                            <p className="text-[15px] font-bold text-emerald-800 uppercase tracking-wide">M-Pesa Configuration</p>
                             <div className="grid grid-cols-2 gap-[12px]">
                               <div><label className="label">Till / Paybill Number</label>
                                 <input value={mpesaForm.tillNumber} onChange={e => setMpesaForm(p=>({...p,tillNumber:e.target.value}))} className="input font-mono tabular-nums" placeholder="123456" /></div>
@@ -881,8 +881,8 @@ export default function Settings() {
                       <div><label className="label">Footer / Thank You Message</label>
                         <textarea rows={3} value={biz.receiptFooter} onChange={e => sb('receiptFooter', e.target.value)} className="input resize-none" /></div>
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
-                        <div><p className="text-[14px] font-semibold text-on-surface">Show Logo on Receipt</p>
-                          <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">Requires a logo to be uploaded in Branding.</p></div>
+                        <div><p className="text-[16px] font-semibold text-on-surface">Show Logo on Receipt</p>
+                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Requires a logo to be uploaded in Branding.</p></div>
                         <Toggle checked={biz.receiptShowLogo} onChange={v => sb('receiptShowLogo', v)} />
                       </div>
 
@@ -921,8 +921,8 @@ export default function Settings() {
                       {/* Show Tax Breakdown */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[14px] font-semibold text-on-surface">Show Tax Breakdown</p>
-                          <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">Display net amount and VAT as separate line items.</p>
+                          <p className="text-[16px] font-semibold text-on-surface">Show Tax Breakdown</p>
+                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Display net amount and VAT as separate line items.</p>
                         </div>
                         <Toggle checked={!!biz.receiptShowTaxBreakdown} onChange={v => sb('receiptShowTaxBreakdown', v)} />
                       </div>
@@ -930,8 +930,8 @@ export default function Settings() {
                       {/* Show Served By */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[14px] font-semibold text-on-surface">Show Served By</p>
-                          <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">Display the cashier's name on the receipt.</p>
+                          <p className="text-[16px] font-semibold text-on-surface">Show Served By</p>
+                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Display the cashier's name on the receipt.</p>
                         </div>
                         <Toggle checked={biz.receiptShowServedBy !== false} onChange={v => sb('receiptShowServedBy', v)} />
                       </div>
@@ -939,8 +939,8 @@ export default function Settings() {
                       {/* Show Date & Time */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[14px] font-semibold text-on-surface">Show Date &amp; Time</p>
-                          <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">Display the sale timestamp on the receipt.</p>
+                          <p className="text-[16px] font-semibold text-on-surface">Show Date &amp; Time</p>
+                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Display the sale timestamp on the receipt.</p>
                         </div>
                         <Toggle checked={biz.receiptShowDateTime !== false} onChange={v => sb('receiptShowDateTime', v)} />
                       </div>
@@ -949,7 +949,7 @@ export default function Settings() {
 
                   {/* Live receipt preview */}
                   <div className="card p-[20px] sticky top-[24px]">
-                    <h4 className="text-[12px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em] mb-[16px]">Live Preview</h4>
+                    <h4 className="text-[14px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em] mb-[16px]">Live Preview</h4>
                     <div 
                       className="max-w-[240px] mx-auto bg-white text-black p-[14px] rounded-lg shadow border border-black/[0.08] space-y-[6px] tabular-nums"
                       style={{ 
@@ -1008,19 +1008,19 @@ export default function Settings() {
                   <div className="space-y-[16px] max-w-sm">
                     <div><label className="label">Receipt Prefix</label>
                       <input value={biz.receiptPrefix} onChange={e => sb('receiptPrefix', e.target.value)} className="input font-mono tabular-nums" placeholder="POS" />
-                      <p className="text-[12px] text-on-surface-variant/50 mt-[5px]">
+                      <p className="text-[14px] text-on-surface-variant/50 mt-[5px]">
                         Receipts will be: <span className="font-mono tabular-nums font-bold">{biz.receiptPrefix}-00042</span>
                       </p>
                     </div>
                     <div><label className="label">Next Receipt Number</label>
                       <input type="number" min="1" value={biz.receiptNextNum} onChange={e => sb('receiptNextNum', Number(e.target.value))} className="input font-mono tabular-nums w-40" />
-                      <p className="text-[12px] text-on-surface-variant/50 mt-[5px]">
+                      <p className="text-[14px] text-on-surface-variant/50 mt-[5px]">
                         Next: <span className="font-mono tabular-nums font-bold">{biz.receiptPrefix}-{String(biz.receiptNextNum).padStart(5,'0')}</span>
                       </p>
                     </div>
                     <div className="p-[12px] bg-amber-50 border border-amber-200/60 rounded-xl flex items-start gap-[8px]">
                       <span className="material-symbols-outlined icon-fill text-amber-500 flex-shrink-0 mt-[1px]" style={{fontSize:'15px'}}>warning</span>
-                      <p className="text-[13px] text-amber-800">Changing the next receipt number may create gaps in your records. Only change this if needed.</p>
+                      <p className="text-[15px] text-amber-800">Changing the next receipt number may create gaps in your records. Only change this if needed.</p>
                     </div>
                   </div>
                 </SectionCard>

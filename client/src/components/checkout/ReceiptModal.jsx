@@ -17,7 +17,7 @@ export default function ReceiptModal({
         <div className="flex justify-between items-center mb-md border-b pb-sm print:hidden">
           <div>
             <h3 className="text-title-md font-bold text-on-surface">Sale Completed 🎉</h3>
-            <p className="text-[12px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
+            <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
           </div>
           <div className="flex items-center gap-sm">
             <button onClick={onPrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-[15px] font-semibold">
@@ -32,7 +32,7 @@ export default function ReceiptModal({
         <div
           id="print-receipt-container"
           data-testid="receipt-container"
-          className="bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono tabular-nums text-[13px] flex flex-col gap-sm print:border-0 print:p-0"
+          className="bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono tabular-nums text-[15px] flex flex-col gap-sm print:border-0 print:p-0"
           style={{
             fontFamily: settings.receiptFontType || 'Arial',
             fontSize: { small: '10pt', medium: '12pt', large: '14pt' }[settings.receiptFontSize] || '12pt',
@@ -43,18 +43,18 @@ export default function ReceiptModal({
               <img src={settings.logoUrl} alt={`${businessName} logo`} className="w-14 h-14 object-contain mx-auto" />
             ) : null}
             <h2 className="text-lg font-black tracking-tight uppercase">{businessName}</h2>
-            <p className="text-[12px] text-gray-500 uppercase">{completedSaleData.branch}</p>
+            <p className="text-[14px] text-gray-500 uppercase">{completedSaleData.branch}</p>
             {settings.receiptPhone && (
-              <p className="text-[12px] text-gray-500" data-testid="receipt-phone">Tel: {settings.receiptPhone}</p>
+              <p className="text-[14px] text-gray-500" data-testid="receipt-phone">Tel: {settings.receiptPhone}</p>
             )}
             {settings.receiptAddress && (
-              <p className="text-[12px] text-gray-500" data-testid="receipt-address">{settings.receiptAddress}</p>
+              <p className="text-[14px] text-gray-500" data-testid="receipt-address">{settings.receiptAddress}</p>
             )}
           </div>
 
           <div className="border-t border-dashed border-black/30 my-xs" />
 
-          <div className="space-y-unit text-[12px]">
+          <div className="space-y-unit text-[14px]">
             <div className="flex justify-between">
               <span>Receipt:</span>
               <span className="font-bold">{completedSaleData.receiptNumber}</span>
@@ -91,7 +91,7 @@ export default function ReceiptModal({
 
           <div className="border-t border-dashed border-black/30 my-xs" />
 
-          <table className="w-full text-left text-[12px]">
+          <table className="w-full text-left text-[14px]">
             <thead>
               <tr className="border-b border-dashed border-black/30">
                 <th className="pb-unit font-bold">Item</th>
@@ -112,7 +112,7 @@ export default function ReceiptModal({
 
           <div className="border-t border-dashed border-black/30 my-xs" />
 
-          <div className="space-y-unit text-[12px] font-mono">
+          <div className="space-y-unit text-[14px] font-mono">
             {settings.receiptShowTaxBreakdown && (
               <>
                 <div className="flex justify-between" data-testid="receipt-subtotal">
@@ -139,7 +139,7 @@ export default function ReceiptModal({
 
           <div className="border-t border-dashed border-black/30 my-xs" />
 
-          <div className="space-y-unit text-[12px]">
+          <div className="space-y-unit text-[14px]">
             <div className="flex justify-between">
               <span>Payment Method:</span>
               <span className="font-bold uppercase">{completedSaleData.paymentMethod}</span>
@@ -147,7 +147,7 @@ export default function ReceiptModal({
             {completedSaleData.paymentMethod === 'split' && completedSaleData.splitPayments?.length > 0 && (
               <div className="pl-md py-xs space-y-unit border-l border-dashed border-black/30">
                 {completedSaleData.splitPayments.map((p, idx) => (
-                  <div key={idx} className="flex justify-between text-[12px]">
+                  <div key={idx} className="flex justify-between text-[14px]">
                     <span className="capitalize">{p.method}:</span>
                     <span>{fmt(p.amount)} {p.ref ? `(Ref: ${p.ref})` : ''}</span>
                   </div>
@@ -157,7 +157,7 @@ export default function ReceiptModal({
             {completedSaleData.mpesaRef && (
               <div className="flex justify-between">
                 <span>M-Pesa Ref:</span>
-                <span className="font-mono text-[12px]">{completedSaleData.mpesaRef}</span>
+                <span className="font-mono text-[14px]">{completedSaleData.mpesaRef}</span>
               </div>
             )}
           </div>
@@ -165,8 +165,8 @@ export default function ReceiptModal({
           {completedSaleData.customer && (
             <>
               <div className="border-t border-dashed border-black/30 my-xs" />
-              <div className="text-[12px] space-y-unit bg-gray-50 p-sm rounded border border-gray-200 print:bg-transparent print:border-black">
-                <p className="font-bold text-center uppercase tracking-wider text-[11px] text-gray-600 print:text-black">Loyalty Club Summary</p>
+              <div className="text-[14px] space-y-unit bg-gray-50 p-sm rounded border border-gray-200 print:bg-transparent print:border-black">
+                <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Loyalty Club Summary</p>
                 <div className="flex justify-between">
                   <span>Tier:</span>
                   <span className="font-bold">{completedSaleData.customer.tier}</span>
@@ -181,8 +181,8 @@ export default function ReceiptModal({
 
           <div className="border-t border-dashed border-black/30 my-xs" />
           <div className="text-center py-sm">
-            <p className="text-[12px] font-bold uppercase tracking-wider">Thank you for shopping with us!</p>
-            <div className="font-mono text-[11px] mt-xs text-gray-400 print:text-black">
+            <p className="text-[14px] font-bold uppercase tracking-wider">Thank you for shopping with us!</p>
+            <div className="font-mono text-[12.5px] mt-xs text-gray-400 print:text-black">
               ||||| | |||| || ||| |||||
             </div>
           </div>

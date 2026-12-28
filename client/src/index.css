@@ -1,6 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -44,7 +41,10 @@
     --color-outline-rgb: 203 213 225;
     --color-warning: #F5B301;
     --color-warning-rgb: 245 179 1;
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    letter-spacing: -0.006em;
     color: var(--color-ink);
     background: var(--color-canvas);
     text-rendering: optimizeLegibility;
@@ -58,8 +58,14 @@
 
   body {
     @apply m-0;
+    font-size: 16px;
+    line-height: 1.55;
     background: var(--color-canvas);
     color: var(--color-ink);
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.022em;
   }
 
   a {
@@ -123,14 +129,14 @@
   /* Shared application UI primitives. Sidebar pages use these classes so controls,
      tables and cards keep a consistent visual language across the product. */
   .card {
-    @apply rounded-xl border;
+    @apply rounded-2xl border;
     background-color: var(--color-surface);
     border-color: var(--color-line);
-    box-shadow: none;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px -8px rgba(16, 24, 40, 0.06);
   }
 
   .input {
-    @apply block w-full min-h-11 rounded-xl border px-3.5 py-2.5 text-sm shadow-inner-sm transition;
+    @apply block w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-[15px] transition;
     background-color: var(--color-surface);
     border-color: var(--color-line);
     color: var(--color-ink);
@@ -141,52 +147,53 @@
   .input:disabled { @apply cursor-not-allowed bg-surface-container-low text-muted/60; }
 
   .label {
-    @apply mb-1.5 block text-xs font-semibold tracking-[0.01em] text-on-surface-variant;
+    @apply mb-1.5 block text-[13.5px] font-semibold tracking-[0.01em] text-on-surface-variant;
   }
 
   .btn-primary,
   .btn-secondary,
   .btn-ghost,
   .btn-icon {
-    @apply inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary {
-    @apply justify-center border border-primary bg-primary text-on-primary;
+    @apply justify-center border border-primary bg-primary font-bold text-on-primary;
     background-color: var(--color-primary);
     border-color: var(--color-primary);
     color: var(--color-on-primary);
+    box-shadow: 0 4px 14px -4px rgb(var(--color-primary-rgb) / 0.45);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--color-primary-dark);
     border-color: var(--color-primary-dark);
     color: var(--color-on-primary);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -6px rgb(var(--color-primary-rgb) / 0.5);
   }
-  .btn-primary:active:not(:disabled) { color: var(--color-on-primary); }
+  .btn-primary:active:not(:disabled) { color: var(--color-on-primary); transform: translateY(0); }
   .btn-secondary {
-    @apply justify-center border hover:border-primary/30 active:bg-primary/[0.08];
+    @apply justify-center border font-semibold hover:border-primary/40 hover:bg-tint hover:text-primary;
     border-color: var(--color-line);
     background-color: var(--color-surface);
     color: var(--color-ink);
   }
   .btn-secondary:hover:not(:disabled) {
-    background-color: var(--color-primary);
-    border-color: var(--color-primary);
-    color: var(--color-on-primary);
+    color: var(--color-primary);
   }
   .btn-ghost {
     @apply justify-center border border-transparent bg-transparent px-3 text-on-surface-variant hover:bg-surface-container-low hover:text-ink;
   }
   .btn-icon {
-    @apply h-10 w-10 min-h-10 justify-center rounded-xl border border-transparent bg-transparent p-0 text-on-surface-variant hover:border-line hover:bg-surface-container-low hover:text-primary;
+    @apply h-11 w-11 min-h-11 justify-center rounded-xl border border-transparent bg-transparent p-0 text-on-surface-variant hover:border-line hover:bg-surface-container-low hover:text-primary;
   }
   .btn-icon:hover:not(:disabled) { color: var(--color-primary); }
 
   .table-head {
-    @apply text-left text-[11px] font-bold uppercase tracking-[0.07em] text-on-surface-variant;
+    @apply text-left text-[12.5px] font-bold uppercase tracking-[0.08em] text-on-surface-variant;
     background-color: var(--color-surface-low);
   }
   .table-row { @apply transition-colors hover:bg-surface-container-low/70; }
-  .badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-none; }
+  .badge { @apply inline-flex items-center rounded-full px-3 py-1 text-[12.5px] font-bold leading-none; }
   .badge-green { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70; }
   .badge-amber { @apply bg-amber-50 text-amber-800 ring-1 ring-amber-200/70; }
   .badge-red { @apply bg-rose-50 text-rose-700 ring-1 ring-rose-200/70; }
@@ -218,7 +225,7 @@
   }
 
   .section-title {
-    @apply text-[15px] font-bold text-on-surface;
+    @apply text-[17px] font-bold text-on-surface;
   }
 
   /* ── Divider ─────────────────────────────────────────────────────── */
@@ -431,6 +438,15 @@
 
 code, pre, .font-mono {
   font-variant-numeric: tabular-nums;
+}
+
+.sidebar-nav-item:hover .sidebar-tip,
+.sidebar-nav-item:focus-visible .sidebar-tip {
+  opacity: 1;
+}
+
+:root[data-theme='dark'] .card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px -12px rgba(0, 0, 0, 0.4);
 }
 
 /* ── Print styles ─────────────────────────────────────────────────────── */

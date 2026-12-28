@@ -99,7 +99,7 @@ export default function MobilePOSScreen({
               <p className="text-[15px] font-extrabold text-on-surface tracking-tight leading-tight truncate">
                 {settings?.name}
               </p>
-              <p className="text-[12px] font-medium text-on-surface-variant/70 truncate">
+              <p className="text-[14px] font-medium text-on-surface-variant/70 truncate">
                 {user?.branch || 'Main Branch'}
               </p>
             </div>
@@ -109,12 +109,12 @@ export default function MobilePOSScreen({
             {isOnline ? (
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                <span className="text-[12px] font-semibold text-on-surface-variant">Online</span>
+                <span className="text-[14px] font-semibold text-on-surface-variant">Online</span>
               </div>
             ) : (
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
-                <span className="text-[12px] font-semibold text-on-surface-variant">Offline</span>
+                <span className="text-[14px] font-semibold text-on-surface-variant">Offline</span>
               </div>
             )}
 
@@ -194,13 +194,13 @@ export default function MobilePOSScreen({
         <div className="flex items-center gap-2">
           <h2 className="text-[15px] font-extrabold text-on-surface tracking-tight">Fast Pick Register</h2>
           <span
-            className="min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[12px] font-bold text-on-primary flex-shrink-0"
+            className="min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[14px] font-bold text-on-primary flex-shrink-0"
             style={{ backgroundColor: 'var(--color-primary)' }}
           >
             {itemCount <= 999 ? String(itemCount) : '999+'}
           </span>
         </div>
-        <p className="text-on-surface-variant text-[13px]">Tap card to increment</p>
+        <p className="text-on-surface-variant text-[15px]">Tap card to increment</p>
       </div>
 
       <div
@@ -244,14 +244,14 @@ export default function MobilePOSScreen({
                     )}
 
                     {(p.unit || p.weight) && (
-                      <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-md text-[12px] font-semibold bg-surface-dim/80 text-white">
+                      <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-md text-[14px] font-semibold bg-surface-dim/80 text-white">
                         {p.unit || p.weight}
                       </span>
                     )}
 
                     {cartEntry && (
                       <span
-                        className="absolute right-1.5 top-1.5 min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[12px] font-bold text-on-primary"
+                        className="absolute right-1.5 top-1.5 min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[14px] font-bold text-on-primary"
                         style={{ backgroundColor: 'var(--color-primary)' }}
                       >
                         {cartEntry.quantity}
@@ -259,21 +259,21 @@ export default function MobilePOSScreen({
                     )}
 
                     {isLowStock && (
-                      <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded-md text-[12px] font-bold text-white bg-error">
+                      <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded-md text-[14px] font-bold text-white bg-error">
                         Low Stock
                       </span>
                     )}
 
                     {isOutOfStock && (
                       <div className="absolute inset-0 flex items-center justify-center bg-surface-dim/80">
-                        <span className="text-[13px] font-bold text-white">Out of Stock</span>
+                        <span className="text-[15px] font-bold text-white">Out of Stock</span>
                       </div>
                     )}
                   </div>
 
                   <div className="p-2.5 flex flex-col gap-1">
                     <p className="text-[15px] font-semibold text-on-surface truncate">{p.name}</p>
-                    <p className="text-on-surface-variant text-[13px]">{p.stock} in stock</p>
+                    <p className="text-on-surface-variant text-[15px]">{p.stock} in stock</p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <p className="text-[15px] font-bold tabular-nums text-on-surface">{fmt(p.price)}</p>
                       <button
@@ -310,12 +310,12 @@ export default function MobilePOSScreen({
             {isOnline ? (
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                <span className="text-[12px] font-semibold text-on-surface-variant">Live</span>
+                <span className="text-[14px] font-semibold text-on-surface-variant">Live</span>
               </div>
             ) : (
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
-                <span className="text-[12px] font-semibold text-on-surface-variant">Offline Cache</span>
+                <span className="text-[14px] font-semibold text-on-surface-variant">Offline Cache</span>
               </div>
             )}
 

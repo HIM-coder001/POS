@@ -234,7 +234,7 @@ export default function Plans() {
                     : 'bg-surface-container text-on-surface-variant hover:bg-primary hover:text-on-primary'
                 }`}
               >
-                Yearly <span className="text-[13px] ml-xs opacity-80">Save 2 months</span>
+                Yearly <span className="text-[15px] ml-xs opacity-80">Save 2 months</span>
               </button>
             </div>
 
@@ -258,7 +258,7 @@ export default function Plans() {
                   >
                     <div className="flex items-center justify-between gap-sm">
                       <h3 className="text-title-md font-bold text-on-surface">{plan.name}</h3>
-                      {isCurrent && <span className="text-[13px] font-bold text-primary">Current</span>}
+                      {isCurrent && <span className="text-[15px] font-bold text-primary">Current</span>}
                     </div>
 
                     <div className="text-headline-sm font-black tabular-nums text-primary">
@@ -309,7 +309,7 @@ export default function Plans() {
 
           <div className="card p-xl space-y-lg">
             <div>
-              <p className="text-[13px] uppercase tracking-[0.18em] text-on-surface-variant/60 font-bold">Payment</p>
+              <p className="text-[15px] uppercase tracking-[0.18em] text-on-surface-variant/60 font-bold">Payment</p>
               <h3 className="text-title-lg font-black text-on-surface mt-xs">
                 Pay to activate {selectedPlan.name}
               </h3>
@@ -362,9 +362,9 @@ export default function Plans() {
                   Check {phoneNumber} and enter your PIN. The request expires in <span className="tabular-nums">{countdown}</span>s.
                 </p>
                 <div className="flex items-center gap-sm">
-                  <button onClick={handleCancelPayment} className="btn-secondary text-[13px] py-sm">Cancel</button>
+                  <button onClick={handleCancelPayment} className="btn-secondary text-[15px] py-sm">Cancel</button>
                 </div>
-                <p className="text-[13px] text-on-surface-variant leading-relaxed">
+                <p className="text-[15px] text-on-surface-variant leading-relaxed">
                   Stopping checks on this screen does not cancel an STK push already sent by Safaricom. Confirm on the customer’s phone before sending another.
                 </p>
               </div>
@@ -401,7 +401,7 @@ export default function Plans() {
             </button>
 
             {!isAdmin && (
-              <p className="text-[13px] text-on-surface-variant">
+              <p className="text-[15px] text-on-surface-variant">
                 Only admins can change plans or send payment prompts.
               </p>
             )}

@@ -86,7 +86,7 @@ export default function Customers() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
                   <h1 className="text-[20px] font-extrabold text-on-surface">Customer Directory</h1>
-                  <p className="text-[14px] text-on-surface-variant/60 mt-0.5 tabular-nums">{total} registered customers</p>
+                  <p className="text-[16px] text-on-surface-variant/60 mt-0.5 tabular-nums">{total} registered customers</p>
                 </div>
               <button onClick={() => setShowAdd(true)} className="btn-primary w-full sm:w-auto min-h-12" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
                 <span className="material-symbols-outlined text-xl">person_add</span>Add Customer
@@ -122,21 +122,21 @@ export default function Customers() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-[14px] font-bold text-on-surface truncate">{c.name}</h3>
-                        <span className={`badge text-[12px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
+                        <h3 className="text-[16px] font-bold text-on-surface truncate">{c.name}</h3>
+                        <span className={`badge text-[14px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
                       </div>
-                      <p className="text-[13px] text-on-surface-variant/60 font-mono tabular-nums mt-0.5">{c.phone}</p>
+                      <p className="text-[15px] text-on-surface-variant/60 font-mono tabular-nums mt-0.5">{c.phone}</p>
                     </div>
                     <div className="text-right flex-shrink-0 hidden sm:block tabular-nums">
-                      <p className="text-[14px] font-bold font-mono tabular-nums text-primary">{fmt(c.totalSpend)}</p>
-                      <p className="text-[12px] text-on-surface-variant/55 tabular-nums">{c.totalVisits} visits</p>
+                      <p className="text-[16px] font-bold font-mono tabular-nums text-primary">{fmt(c.totalSpend)}</p>
+                      <p className="text-[14px] text-on-surface-variant/55 tabular-nums">{c.totalVisits} visits</p>
                     </div>
                   </button>
                 ))}
                 {!loading && !customers.length && !loadError && (
                   <div className="text-center py-16 text-on-surface-variant/30">
                     <span className="material-symbols-outlined text-5xl block mb-2">group_off</span>
-                    <p className="text-[14px]">No customers found</p>
+                    <p className="text-[16px]">No customers found</p>
                   </div>
                 )}
               </div>
@@ -155,7 +155,7 @@ export default function Customers() {
             {!selected ? (
               <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant p-6">
                 <span className="material-symbols-outlined text-6xl mb-4 opacity-20">person</span>
-                <p className="text-[14px] text-center">Select a customer to view their details</p>
+                <p className="text-[16px] text-center">Select a customer to view their details</p>
               </div>
             ) : detailLoading ? (
               <div className="flex-1 flex items-center justify-center"><span className="material-symbols-outlined animate-spin text-primary text-3xl">progress_activity</span></div>
@@ -168,20 +168,20 @@ export default function Customers() {
                     </div>
                     <div>
                       <h2 className="text-[17px] font-bold">{selected.name}</h2>
-                      <p className="text-[13px] text-muted font-mono tabular-nums">{selected.phone}</p>
+                      <p className="text-[15px] text-muted font-mono tabular-nums">{selected.phone}</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-3 tabular-nums">
                     <div className="text-center bg-surface border border-line rounded-lg p-3">
-                      <p className="text-[12px] text-muted">Loyalty</p>
+                      <p className="text-[14px] text-muted">Loyalty</p>
                       <p className="text-lg font-bold text-primary tabular-nums">{Number(selected.loyaltyPoints || 0).toLocaleString()}</p>
                     </div>
                     <div className="text-center bg-surface border border-line rounded-lg p-3">
-                      <p className="text-[12px] text-muted">Total Spend</p>
+                      <p className="text-[14px] text-muted">Total Spend</p>
                       <p className="text-base font-bold text-primary tabular-nums truncate" title={fmt(selected.totalSpend)}>{fmt(selected.totalSpend)}</p>
                     </div>
                     <div className="text-center bg-surface border border-line rounded-lg p-3">
-                      <p className="text-[12px] text-muted">Visits</p>
+                      <p className="text-[14px] text-muted">Visits</p>
                       <p className="text-lg font-bold text-primary tabular-nums">{selected.totalVisits || 0}</p>
                     </div>
                   </div>
@@ -192,37 +192,37 @@ export default function Customers() {
                     <span className={`px-4 py-1 text-[15px] font-bold rounded-full ${TIERS[selected.tier]}`}>
                       {selected.tier} Member
                     </span>
-                    <span className="text-[13px] text-on-surface-variant">
+                    <span className="text-[15px] text-on-surface-variant">
                       {selected.lastPurchase ? `Last: ${new Date(selected.lastPurchase).toLocaleDateString('en-KE')}` : 'No purchases'}
                     </span>
                   </div>
                   {/* Contact */}
                   {selected.email && (
-                    <div className="flex items-center gap-2 text-[14px] text-on-surface-variant">
+                    <div className="flex items-center gap-2 text-[16px] text-on-surface-variant">
                       <span className="material-symbols-outlined text-[15px]">email</span>{selected.email}
                     </div>
                   )}
                   {selected.creditBalance != null && (
-                    <div className="flex items-center justify-between rounded-lg bg-surface-container px-4 py-3 text-[14px]">
+                    <div className="flex items-center justify-between rounded-lg bg-surface-container px-4 py-3 text-[16px]">
                       <span className="text-on-surface-variant">Credit Balance</span>
                       <span className="font-mono font-bold tabular-nums text-primary">{fmt(selected.creditBalance)}</span>
                     </div>
                   )}
                   {/* Purchase History */}
                   <div>
-                    <h4 className="text-[14px] font-bold text-on-surface mb-4">Recent Purchases</h4>
+                    <h4 className="text-[16px] font-bold text-on-surface mb-4">Recent Purchases</h4>
                     <div className="space-y-2">
                       {(selected.purchaseHistory || []).slice(-5).reverse().map((h, i) => (
                         <div key={i} className="flex justify-between items-center p-4 bg-surface-container rounded-lg">
                           <div>
-                            <p className="text-[14px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
-                            <p className="text-[13px] text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
+                            <p className="text-[16px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
+                            <p className="text-[15px] text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
                           </div>
                           <span className="font-mono tabular-nums text-[15px] font-bold text-primary">{fmt(h.amount)}</span>
                         </div>
                       ))}
                       {!selected.purchaseHistory?.length && (
-                        <p className="text-[13px] text-on-surface-variant py-4 text-center">No purchase history</p>
+                        <p className="text-[15px] text-on-surface-variant py-4 text-center">No purchase history</p>
                       )}
                     </div>
                   </div>
