@@ -1,31 +1,104 @@
 import axios from 'axios';
 
+const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
 });
 
-// Attach JWT token to every request
+const NO_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/verify-otp',
+  '/auth/resend-otp',
+  '/auth/signup',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-manager',
+  '/auth/forget-device',
+];
+
+const PUBLIC_PATHS = ['/', '/login', '/register'];
+
+let refreshPromise = null;
+
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('duka_user') || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function storeRefreshedUser(data) {
+  const prev = readStoredUser();
+  if (!prev && !data?.token) return;
+  const next = { ...(prev || {}), ...data, token: data?.token || prev?.token };
+  localStorage.setItem('duka_user', JSON.stringify(next));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('duka:user-updated', { detail: next }));
+  }
+  return next;
+}
+
+export function refreshAccessToken() {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post(`${baseURL}/auth/refresh`, {}, { withCredentials: true, headers: { 'Content-Type': 'application/json' } })
+      .then(({ data }) => {
+        if (!data?.token) throw new Error('Refresh response missing token');
+        storeRefreshedUser(data);
+        return data.token;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+function clearSessionAndRedirect() {
+  localStorage.removeItem('duka_user');
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('duka:user-updated', { detail: null }));
+    if (!PUBLIC_PATHS.includes(window.location.pathname)) {
+      window.location.href = '/login';
+    }
+  }
+}
+
 api.interceptors.request.use((config) => {
-  const user = JSON.parse(localStorage.getItem('duka_user') || 'null');
-  if (user?.token) config.headers.Authorization = `Bearer ${user.token}`;
+  const user = readStoredUser();
+  if (user?.token) {
+    config.headers = config.headers || {};
+    if (!config.headers.Authorization) config.headers.Authorization = `Bearer ${user.token}`;
+  }
   return config;
 });
 
-// Handle 401 globally — redirect to login on expired/invalid token
 api.interceptors.response.use(
   (res) => res,
-  (error) => {
-    const isLoginFlow = ['/auth/login', '/auth/verify-otp', '/auth/resend-otp']
-      .some((path) => error.config?.url?.includes(path));
-    if (error.response?.status === 401 && !isLoginFlow) {
-      localStorage.removeItem('duka_user');
-      // Only redirect if not already on the login page — prevents redirect loops
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+  async (error) => {
+    const config = error.config;
+    const url = config?.url || '';
+    const isAuthFlow = NO_REFRESH_PATHS.some((path) => url.includes(path));
+
+    if (error.response?.status === 401 && !isAuthFlow && config && !config._retry && !config.skipAuthRefresh) {
+      config._retry = true;
+      try {
+        const token = await refreshAccessToken();
+        config.headers = config.headers || {};
+        config.headers.Authorization = `Bearer ${token}`;
+        return api(config);
+      } catch {
+        clearSessionAndRedirect();
+        return Promise.reject(error);
       }
     }
+
     return Promise.reject(error);
   }
 );

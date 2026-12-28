@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -16,6 +16,19 @@ function readStoredUser() {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => readStoredUser());
+
+  useEffect(() => {
+    const handleUserUpdated = (event) => {
+      if (event.type === 'storage' && event.key !== 'duka_user') return;
+      setUser(event.detail !== undefined ? event.detail : readStoredUser());
+    };
+    window.addEventListener('duka:user-updated', handleUserUpdated);
+    window.addEventListener('storage', handleUserUpdated);
+    return () => {
+      window.removeEventListener('duka:user-updated', handleUserUpdated);
+      window.removeEventListener('storage', handleUserUpdated);
+    };
+  }, []);
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
@@ -39,7 +52,12 @@ export const AuthProvider = ({ children }) => {
     await api.post('/auth/resend-otp', { email });
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout', {}, { skipAuthRefresh: true });
+    } catch {
+      // Clear local session even if the server session already expired.
+    }
     localStorage.removeItem('duka_user');
     setUser(null);
     toast.success('Logged out successfully');
