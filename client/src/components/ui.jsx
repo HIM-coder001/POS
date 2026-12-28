@@ -1,8 +1,132 @@
 /**
  * Shared micro-components used across all pages.
  */
+import { TrendingDown, TrendingUp } from 'lucide-react';
 import Sidebar from './Sidebar';
 import TopNav  from './TopNav';
+
+const TREND_FLAT = 'bg-surface-low text-muted';
+const TREND_UP = 'bg-tint text-primary';
+const TREND_DOWN = 'bg-red-50 text-red-700';
+
+function formatTrend(value) {
+  const rounded = Math.round(Number(value) * 10) / 10;
+  return `${rounded > 0 ? '+' : ''}${rounded}%`;
+}
+
+// ── KPI card ──────────────────────────────────────────────────────────────────
+export function KpiCard({
+  label,
+  value,
+  icon,
+  trend,
+  trendLabel = 'vs yesterday',
+  hint,
+  loading = false,
+  onClick,
+  tone = 'default',
+  children,
+  className = '',
+}) {
+  const interactive = typeof onClick === 'function';
+  const Wrapper = interactive ? 'button' : 'div';
+  const iconTone = tone === 'warning'
+    ? 'bg-amber-50 text-amber-700'
+    : tone === 'success'
+      ? 'bg-tint text-primary'
+      : 'bg-tint text-primary';
+  const showTrend = trend !== undefined;
+
+  return (
+    <Wrapper
+      {...(interactive ? { type: 'button', onClick } : {})}
+      className={`group flex w-full flex-col rounded-xl border border-line bg-surface p-4 sm:p-5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-all duration-150 ${
+        interactive
+          ? 'hover:border-primary/30 hover:shadow-[0_4px_12px_rgba(16,24,40,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
+          : ''
+      } ${className}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+            {tone === 'warning' && <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent" />}
+            <span className="truncate">{label}</span>
+          </p>
+
+          {loading ? (
+            <div className="mt-2.5 animate-pulse space-y-2">
+              <div className="h-7 w-32 max-w-full rounded-md bg-surface-container" />
+              <div className="h-3 w-20 rounded bg-surface-container" />
+            </div>
+          ) : (
+            <p className="mt-2 truncate text-[22px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[26px]">
+              {value}
+            </p>
+          )}
+        </div>
+
+        {icon && (
+          <div className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${iconTone}`}>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{icon}</span>
+          </div>
+        )}
+      </div>
+
+      {!loading && (
+        <div className="mt-3 min-h-[22px]">
+          {children ?? (
+            showTrend ? (
+              trend == null ? (
+                <p className="text-[11.5px] text-muted">No prior data</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                    trend > 0 ? TREND_UP : trend < 0 ? TREND_DOWN : TREND_FLAT
+                  }`}>
+                    {trend > 0 && <TrendingUp className="h-3 w-3" aria-hidden="true" />}
+                    {trend < 0 && <TrendingDown className="h-3 w-3" aria-hidden="true" />}
+                    {formatTrend(trend)}
+                  </span>
+                  <span className="text-[11.5px] text-muted">{trendLabel}</span>
+                </div>
+              )
+            ) : hint ? (
+              <p className="text-[11.5px] text-muted">{hint}</p>
+            ) : null
+          )}
+        </div>
+      )}
+    </Wrapper>
+  );
+}
+
+// ── Status badge ──────────────────────────────────────────────────────────────
+const STATUS_TONES = {
+  success: { pill: 'bg-tint text-primary ring-primary/15', dot: 'bg-primary' },
+  warning: { pill: 'bg-amber-50 text-amber-800 ring-amber-500/20', dot: 'bg-accent' },
+  danger: { pill: 'bg-red-50 text-red-700 ring-red-500/15', dot: 'bg-red-500' },
+  info: { pill: 'bg-blue-50 text-blue-700 ring-blue-500/15', dot: 'bg-blue-500' },
+  neutral: { pill: 'bg-surface-low text-muted ring-line', dot: 'bg-slate-400' },
+};
+
+export function StatusBadge({ tone = 'neutral', children, dot = true, className = '' }) {
+  const config = STATUS_TONES[tone] ?? STATUS_TONES.neutral;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-bold leading-5 ring-1 ring-inset ${config.pill} ${className}`}>
+      {dot && <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${config.dot}`} />}
+      {children}
+    </span>
+  );
+}
+
+// ── Skeleton card ─────────────────────────────────────────────────────────────
+export function SkeletonCard({ className = '', children }) {
+  return (
+    <div aria-hidden="true" className={`animate-pulse rounded-xl bg-surface-container/70 ${className}`}>
+      {children}
+    </div>
+  );
+}
 
 // ── Page layout shell ─────────────────────────────────────────────────────────
 export function PageLayout({ title, subtitle, children }) {
@@ -49,12 +173,12 @@ export function Modal({ open, onClose, title, width = 'max-w-lg', children }) {
 // ── Empty state ───────────────────────────────────────────────────────────────
 export function EmptyState({ icon = 'search_off', title, message, action }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center gap-3 px-4">
-      <div className="w-14 h-14 rounded-2xl bg-surface-container-low flex items-center justify-center">
-        <span className="material-symbols-outlined text-on-surface-variant/30" style={{ fontSize: '28px' }}>{icon}</span>
+    <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-12 text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-tint">
+        <span className="material-symbols-outlined text-primary/70" style={{ fontSize: '24px' }}>{icon}</span>
       </div>
-      {title   && <p className="text-[14px] font-bold text-on-surface">{title}</p>}
-      {message && <p className="text-[13px] text-on-surface-variant/65 max-w-xs leading-relaxed">{message}</p>}
+      {title   && <p className="text-[13.5px] font-bold text-ink">{title}</p>}
+      {message && <p className="max-w-xs text-[12.5px] leading-relaxed text-muted">{message}</p>}
       {action}
     </div>
   );
@@ -66,8 +190,8 @@ export function SkeletonRows({ count = 5, cols = 5 }) {
     <tr key={i}>
       {Array(cols).fill(0).map((_, j) => (
         <td key={j} className="px-4 py-3.5">
-          <div className={`h-3.5 bg-black/[0.06] rounded-lg animate-pulse ${
-            j === 0 ? 'w-32' : j === cols - 1 ? 'w-16' : 'w-24'
+          <div className={`h-3.5 rounded-md bg-surface-container animate-pulse ${
+            j === 0 ? 'w-28' : j === cols - 1 ? 'w-12' : 'w-20'
           }`} />
         </td>
       ))}

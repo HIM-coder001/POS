@@ -3,6 +3,17 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 
+/** Canonical Duka palette — single source of truth for default brand styling. */
+export const DUKA_PALETTE = {
+  primary: '#006B4F',
+  primaryDark: '#004D38',
+  tint: '#E6F2EE',
+  accent: '#F5B301',
+  ink: '#101828',
+  white: '#FFFFFF',
+  border: '#E2E8F0',
+};
+
 // ── Colour math helpers ───────────────────────────────────────────────────────
 
 /** Parse a #rrggbb or #rgb hex string to [r, g, b] 0-255 */
@@ -48,7 +59,7 @@ function safeReadJson(key) {
   }
 }
 
-function normalizeHex(hex, fallback = '#006B4F') {
+function normalizeHex(hex, fallback = DUKA_PALETTE.primary) {
   if (typeof hex !== 'string') return fallback;
   const value = hex.trim();
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback;
@@ -62,18 +73,22 @@ export function getBrandThemeStyle(brandColor) {
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
   const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const isDefaultBrand = brandColor.toLowerCase() === DUKA_PALETTE.primary.toLowerCase();
 
   const vars = {
     '--color-primary': brandColor,
     '--color-primary-rgb': `${r}, ${g}, ${b}`,
-    '--color-on-primary': luminance > 0.45 ? '#17201E' : '#ffffff',
+    '--color-on-primary': luminance > 0.45 ? DUKA_PALETTE.ink : '#ffffff',
   };
-  const primaryContainer = adjustLightness(brandColor, -0.15);
+  const primaryContainer = isDefaultBrand
+    ? DUKA_PALETTE.primaryDark
+    : adjustLightness(brandColor, -0.25);
   const onPrimaryContainer = adjustLightness(brandColor, 0.65);
   const [pcr, pcg, pcb] = hexToRgb(primaryContainer);
   const [opcr, opcg, opcb] = hexToRgb(onPrimaryContainer);
   vars['--color-primary-container'] = primaryContainer;
   vars['--color-primary-container-rgb'] = `${pcr}, ${pcg}, ${pcb}`;
+  vars['--color-primary-dark'] = primaryContainer;
   vars['--color-on-primary-container'] = onPrimaryContainer;
   vars['--color-on-primary-container-rgb'] = `${opcr}, ${opcg}, ${opcb}`;
   vars['--color-primary-fixed'] = adjustLightness(brandColor, 0.80);
@@ -104,6 +119,7 @@ export function resolveColorName(hex, presets) {
 
 // ── Preset palette ────────────────────────────────────────────────────────────
 export const COLOR_PRESETS = [
+  { name: 'Duka Green',    hex: '#006B4F', group: 'Greens'  },
   { name: 'Emerald Green', hex: '#16A34A', group: 'Greens'  },
   { name: 'Deep Emerald',  hex: '#15803D', group: 'Greens'  },
   { name: 'Navy Blue',     hex: '#0F172A', group: 'Blues'   },
