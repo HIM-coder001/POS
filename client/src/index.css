@@ -172,12 +172,13 @@
   }
   .btn-primary:active:not(:disabled) { color: var(--color-on-primary); transform: translateY(0); }
   .btn-secondary {
-    @apply justify-center border font-semibold hover:border-primary/40 hover:bg-tint hover:text-primary;
+    @apply justify-center border font-semibold hover:border-primary/40 hover:text-primary;
     border-color: var(--color-line);
     background-color: var(--color-surface);
     color: var(--color-ink);
   }
   .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-tint);
     color: var(--color-primary);
   }
   .btn-ghost {

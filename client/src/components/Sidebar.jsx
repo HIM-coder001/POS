@@ -192,8 +192,8 @@ export default function Sidebar() {
     color: 'var(--color-primary)',
   };
 
-  const linkBase = `sidebar-nav-item group relative flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3.5 px-3'} py-2.5 min-h-[52px] mx-3 w-[calc(100%-24px)] text-[15px] font-semibold rounded-2xl border border-transparent transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`;
-  const linkInactive = `${linkBase} text-ink/80 hover:bg-surface-container/70 hover:text-ink`;
+  const linkBase = `sidebar-nav-item group relative flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3.5 px-3'} py-2.5 min-h-[52px] mx-3 w-[calc(100%-24px)] text-[15px] rounded-2xl border border-transparent transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`;
+  const linkInactive = `${linkBase} font-semibold text-ink/80 hover:bg-surface-container/70 hover:text-ink`;
   const linkActive = `${linkBase} font-bold`;
 
   const renderTooltip = (label) => <SidebarTooltip label={label} visible={collapsed} />;
