@@ -15,7 +15,7 @@ import { round2, stkAmount } from '../lib/money';
 
 export const CATEGORIES = ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'];
 export const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
-const FAV_KEY = 'retailedge_fav_products';
+const FAV_KEY = 'duka_fav_products';
 const loadFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } };
 const saveFavs = (ids) => localStorage.setItem(FAV_KEY, JSON.stringify(ids));
 export default function Checkout() {
@@ -334,7 +334,7 @@ export default function Checkout() {
     setCompletedSaleData(data);
     fetchProducts();
     fetchCustomers();
-    if (localStorage.getItem('retailedge_auto_print') === 'true') {
+    if (localStorage.getItem('duka_auto_print') === 'true') {
       setTimeout(() => window.print(), 600);
     }
   };

@@ -29,7 +29,7 @@ const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest(
 
 process.env.EMAIL_USER = 'test@example.com';
 process.env.EMAIL_PASS = 'password';
-process.env.EMAIL_FROM = 'RetailEdge POS <test@example.com>';
+process.env.EMAIL_FROM = 'Duka POS <test@example.com>';
 process.env.JWT_SECRET = 'test-jwt-secret';
 
 const request = require('supertest');
@@ -162,7 +162,7 @@ describe('auth OTP email delivery', () => {
       .send({ email: user.email, otp: '123456', rememberDevice: true });
 
     expect(res.status).toBe(200);
-    expect(res.headers['set-cookie']?.[0]).toContain('retailedge_trusted_device=');
+    expect(res.headers['set-cookie']?.[0]).toContain('duka_trusted_device=');
     expect(res.headers['set-cookie']?.[0]).toContain('HttpOnly');
     expect(user.trustedDevices).toHaveLength(1);
     const rawDeviceToken = res.headers['set-cookie'][0].split(';')[0].split('=')[1];
@@ -183,7 +183,7 @@ describe('auth OTP email delivery', () => {
 
     const res = await request(app)
       .post('/api/auth/login')
-      .set('Cookie', `retailedge_trusted_device=${token}`)
+      .set('Cookie', `duka_trusted_device=${token}`)
       .send({ email: user.email, password: 'secret123' });
 
     expect(res.status).toBe(200);

@@ -5,9 +5,9 @@ const User = require('../models/User');
 const connectDB = require('../config/db');
 
 const seedEmails = [
-  'admin@retailedge.co.ke',
-  'manager@retailedge.co.ke',
-  'cashier@retailedge.co.ke',
+  'admin@duka.co.ke',
+  'manager@duka.co.ke',
+  'cashier@duka.co.ke',
   'josekamaemaina2005@gmail.com',
 ];
 

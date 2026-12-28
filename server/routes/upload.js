@@ -10,7 +10,7 @@ const { businessIdOf } = require('../utils/tenant');
 router.post('/image', protect, async (req, res) => {
   try {
     const { data, url } = req.body;
-    const folder = `retailedge/${businessIdOf(req.user) || 'legacy'}`;
+    const folder = `duka/${businessIdOf(req.user) || 'legacy'}`;
 
     let result;
 

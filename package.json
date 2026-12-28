@@ -1,7 +1,7 @@
 {
-  "name": "retailedge-pos",
+  "name": "duka-pos",
   "version": "1.0.0",
-  "description": "RetailEdge POS - Full Stack MERN Application",
+  "description": "Duka POS - Full Stack MERN Application",
   "scripts": {
     "dev": "concurrently \"npm run server\" \"npm run client\"",
     "server": "cd server && npm run dev",

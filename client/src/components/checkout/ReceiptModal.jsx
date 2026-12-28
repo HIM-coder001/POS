@@ -9,7 +9,7 @@ export default function ReceiptModal({
   if (!completedSaleData) return null;
   const vatRate = Number(settings?.vatRate ?? completedSaleData.vatRate ?? 0);
   const showLogo = settings?.receiptShowLogo !== false && settings?.logoUrl;
-  const businessName = settings?.name || 'RetailEdge POS';
+  const businessName = settings?.name || 'Duka POS';
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-md overflow-y-auto print:p-0">

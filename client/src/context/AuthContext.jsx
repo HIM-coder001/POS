@@ -8,7 +8,7 @@ const AuthContext = createContext(null);
 
 function readStoredUser() {
   try {
-    return JSON.parse(localStorage.getItem('retailedge_user')) || null;
+    return JSON.parse(localStorage.getItem('duka_user')) || null;
   } catch {
     return null;
   }
@@ -24,7 +24,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const completeLogin = useCallback((data) => {
-    localStorage.setItem('retailedge_user', JSON.stringify(data));
+    localStorage.setItem('duka_user', JSON.stringify(data));
     setUser(data);
     toast.success(`Welcome back, ${data.name || 'there'}!`);
     return data;
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('retailedge_user');
+    localStorage.removeItem('duka_user');
     setUser(null);
     toast.success('Logged out successfully');
   }, []);
@@ -48,7 +48,7 @@ export const AuthProvider = ({ children }) => {
   const updateUser = useCallback((updates) => {
     setUser((current) => {
       const next = { ...current, ...updates };
-      localStorage.setItem('retailedge_user', JSON.stringify(next));
+      localStorage.setItem('duka_user', JSON.stringify(next));
       return next;
     });
   }, []);

@@ -6,7 +6,7 @@ import api from '../services/api';
 const SettingsContext = createContext(null);
 
 const DEFAULTS = {
-  name: 'RetailEdge POS',
+  name: 'Duka POS',
   logoUrl: '',
   vatEnabled: true,
   vatRate: 16,
@@ -48,7 +48,7 @@ export const SettingsProvider = ({ children }) => {
   const [loaded,   setLoaded]   = useState(false);
 
   const loadSettings = useCallback(() => {
-    const user = safeReadJson('retailedge_user');
+    const user = safeReadJson('duka_user');
     if (!user?.token) {
       setLoaded(true);
       return;

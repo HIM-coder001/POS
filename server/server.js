@@ -92,7 +92,7 @@ app.use('/api/', generalLimiter);
 
 // ── Health check (unauthenticated) ────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', message: 'RetailEdge POS API running', timestamp: new Date() });
+  res.json({ status: 'OK', message: 'Duka POS API running', timestamp: new Date() });
 });
 
 // ── Routes ────────────────────────────────────────────────────────────────────
@@ -130,5 +130,5 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  logger.info(`🚀 RetailEdge POS Server running on http://localhost:${PORT} [${getNodeEnv()}]`);
+  logger.info(`🚀 Duka POS Server running on http://localhost:${PORT} [${getNodeEnv()}]`);
 });

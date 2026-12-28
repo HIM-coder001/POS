@@ -495,7 +495,7 @@ export default function Finance() {
 
   const loadLocalReconciliationLogs = () => {
     try {
-      const logs = JSON.parse(localStorage.getItem('retailedge_reconciliations') || '[]');
+      const logs = JSON.parse(localStorage.getItem('duka_reconciliations') || '[]');
       setReconciliationLog(logs);
     } catch {
       setReconciliationLog([]);
@@ -509,7 +509,7 @@ export default function Finance() {
 
   const saveReconciliationLog = (log) => {
     const updated = [log, ...reconciliationLog];
-    localStorage.setItem('retailedge_reconciliations', JSON.stringify(updated));
+    localStorage.setItem('duka_reconciliations', JSON.stringify(updated));
     setReconciliationLog(updated);
     setActualCash('');
     
@@ -673,7 +673,7 @@ export default function Finance() {
                         <input 
                           type="email" 
                           required 
-                          placeholder="manager@retailedge.com" 
+                          placeholder="manager@duka.com" 
                           value={managerEmail}
                           onChange={e => setManagerEmail(e.target.value)}
                           className="input h-9 text-xs" 

@@ -28,7 +28,7 @@ const seed = async () => {
     await User.create([
       {
         name: 'Maina Kamau',
-        email: 'admin@retailedge.co.ke',
+        email: 'admin@duka.co.ke',
         password: 'admin1234',
         role: 'admin',
         branch: 'Nairobi Main Branch',
@@ -36,7 +36,7 @@ const seed = async () => {
       },
       {
         name: 'Grace Wangari',
-        email: 'manager@retailedge.co.ke',
+        email: 'manager@duka.co.ke',
         password: 'manager1234',
         role: 'manager',
         branch: 'Nairobi Main Branch',
@@ -44,7 +44,7 @@ const seed = async () => {
       },
       {
         name: 'Brian Otieno',
-        email: 'cashier@retailedge.co.ke',
+        email: 'cashier@duka.co.ke',
         password: 'cashier1234',
         role: 'cashier',
         branch: 'Nairobi Main Branch',
@@ -89,9 +89,9 @@ const seed = async () => {
     ]);
 
     console.log('Database seeded successfully!');
-    console.log('Admin login:   admin@retailedge.co.ke   / admin1234');
-    console.log('Manager login: manager@retailedge.co.ke / manager1234');
-    console.log('Cashier login: cashier@retailedge.co.ke / cashier1234');
+    console.log('Admin login:   admin@duka.co.ke   / admin1234');
+    console.log('Manager login: manager@duka.co.ke / manager1234');
+    console.log('Cashier login: cashier@duka.co.ke / cashier1234');
     console.log('Manager login: josekamaemaina2005@gmail.com / shipman88');
   } finally {
     await mongoose.disconnect();

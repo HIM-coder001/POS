@@ -35,7 +35,7 @@ export default function Profile() {
       try {
         const { data } = await api.post('/upload/image', {
           data: ev.target.result,
-          folder: 'retailedge/avatars',
+          folder: 'duka/avatars',
         });
         setAvatar(data.url);
         toast.success('Photo updated!');
@@ -60,8 +60,8 @@ export default function Profile() {
       if (form.password) payload.password = form.password;
       if (avatar !== user?.avatar) payload.avatar = avatar;
       const { data } = await api.put('/auth/profile', payload);
-      const local = JSON.parse(localStorage.getItem('retailedge_user') || '{}');
-      localStorage.setItem('retailedge_user', JSON.stringify({ ...local, ...data }));
+      const local = JSON.parse(localStorage.getItem('duka_user') || '{}');
+      localStorage.setItem('duka_user', JSON.stringify({ ...local, ...data }));
       toast.success('Profile updated successfully!');
       // clear password fields
       setForm(p => ({ ...p, password: '', confirmPassword: '' }));

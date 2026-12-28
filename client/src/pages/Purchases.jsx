@@ -119,7 +119,7 @@ export default function Purchases() {
       });
       const { data } = await api.post('/upload/image', {
         data: dataUrl,
-        folder: 'retailedge/purchases',
+        folder: 'duka/purchases',
       });
       setForm((p) => ({
         ...p,

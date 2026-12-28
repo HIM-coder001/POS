@@ -8,7 +8,7 @@ const api = axios.create({
 
 // Attach JWT token to every request
 api.interceptors.request.use((config) => {
-  const user = JSON.parse(localStorage.getItem('retailedge_user') || 'null');
+  const user = JSON.parse(localStorage.getItem('duka_user') || 'null');
   if (user?.token) config.headers.Authorization = `Bearer ${user.token}`;
   return config;
 });
@@ -20,7 +20,7 @@ api.interceptors.response.use(
     const isLoginFlow = ['/auth/login', '/auth/verify-otp', '/auth/resend-otp']
       .some((path) => error.config?.url?.includes(path));
     if (error.response?.status === 401 && !isLoginFlow) {
-      localStorage.removeItem('retailedge_user');
+      localStorage.removeItem('duka_user');
       // Only redirect if not already on the login page — prevents redirect loops
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';

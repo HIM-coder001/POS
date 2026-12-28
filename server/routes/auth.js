@@ -16,7 +16,7 @@ const { businessFilter, businessIdOf } = require('../utils/tenant');
 
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
 const generateOtp = () => String(crypto.randomInt(100000, 1000000));
-const TRUSTED_DEVICE_COOKIE = 'retailedge_trusted_device';
+const TRUSTED_DEVICE_COOKIE = 'duka_trusted_device';
 const TRUSTED_DEVICE_DAYS = 30;
 const TRUSTED_DEVICE_MS = TRUSTED_DEVICE_DAYS * 24 * 60 * 60 * 1000;
 
@@ -93,14 +93,14 @@ const sendOTP = async (email, otp, name) => {
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM || process.env.EMAIL_USER,
     to:      email,
-    subject: 'RetailEdge POS — Your Login Code',
+    subject: 'Duka POS — Your Login Code',
     html: `
       <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;padding:32px;background:#f8f9fa;border-radius:16px;">
         <div style="text-align:center;margin-bottom:24px;">
           <div style="width:56px;height:56px;background:#00236f;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;">
             <span style="color:white;font-size:28px;">🏪</span>
           </div>
-          <h1 style="color:#191c1e;font-size:22px;margin:0;">RetailEdge POS</h1>
+          <h1 style="color:#191c1e;font-size:22px;margin:0;">Duka POS</h1>
         </div>
         <div style="background:white;border-radius:12px;padding:28px;box-shadow:0 1px 3px rgba(0,0,0,0.07);">
           <p style="color:#444651;margin-top:0;">Hi <strong>${name}</strong>,</p>
@@ -112,7 +112,7 @@ const sendOTP = async (email, otp, name) => {
           <hr style="border:none;border-top:1px solid #e0e3e5;margin:20px 0;" />
           <p style="color:#9ca3af;font-size:12px;margin:0;">If you didn't request this, you can safely ignore this email.</p>
         </div>
-        <p style="text-align:center;color:#9ca3af;font-size:12px;margin-top:16px;">© ${new Date().getFullYear()} RetailEdge POS</p>
+        <p style="text-align:center;color:#9ca3af;font-size:12px;margin-top:16px;">© ${new Date().getFullYear()} Duka POS</p>
       </div>`,
   });
 };
@@ -122,11 +122,11 @@ const sendPasswordReset = async (email, name, resetUrl) => {
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM || process.env.EMAIL_USER,
     to:      email,
-    subject: 'RetailEdge POS — Password Reset Request',
+    subject: 'Duka POS — Password Reset Request',
     html: `
       <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;padding:32px;background:#f8f9fa;border-radius:16px;">
         <div style="text-align:center;margin-bottom:24px;">
-          <h1 style="color:#191c1e;font-size:22px;margin:0;">RetailEdge POS</h1>
+          <h1 style="color:#191c1e;font-size:22px;margin:0;">Duka POS</h1>
         </div>
         <div style="background:white;border-radius:12px;padding:28px;box-shadow:0 1px 3px rgba(0,0,0,0.07);">
           <p style="color:#444651;margin-top:0;">Hi <strong>${name}</strong>,</p>

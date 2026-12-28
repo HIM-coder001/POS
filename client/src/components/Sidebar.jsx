@@ -92,14 +92,14 @@ export default function Sidebar() {
   const navigate               = useNavigate();
   const location               = useLocation();
 
-  const [bizName,       setBizName]       = useState('RetailEdge POS');
+  const [bizName,       setBizName]       = useState('Duka POS');
   const [purchasesOpen, setPurchasesOpen] = useState(false);
   const [moreOpen,      setMoreOpen]      = useState(false); // bottom-bar "More" sheet
 
   useEffect(() => {
     if (!user) return;
     api.get('/settings')
-      .then(({ data }) => setBizName(data?.name || settings?.name || 'RetailEdge POS'))
+      .then(({ data }) => setBizName(data?.name || settings?.name || 'Duka POS'))
       .catch(() => {});
   }, [user, settings?.name]);
 

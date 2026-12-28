@@ -125,8 +125,8 @@ export const COLOR_PRESETS = [
 // ── Context ───────────────────────────────────────────────────────────────────
 const ThemeContext = createContext(null);
 
-const STORAGE_KEY = 'retailedge_brand_color';
-const MODE_STORAGE_KEY = 'retailedge_theme_mode';
+const STORAGE_KEY = 'duka_brand_color';
+const MODE_STORAGE_KEY = 'duka_theme_mode';
 
 export const ThemeProvider = ({ children }) => {
   const [brandColor, setBrandColor] = useState(() => {
@@ -134,7 +134,7 @@ export const ThemeProvider = ({ children }) => {
     const previousDefault = stored?.toLowerCase() === '#16a34a' || stored?.toLowerCase() === '#00236f';
     return previousDefault ? '#006B4F' : normalizeHex(stored);
   });
-  const [brandColorName, setBrandColorName] = useState('RetailEdge Green');
+  const [brandColorName, setBrandColorName] = useState('Duka Green');
   const [mode, setMode] = useState(() => localStorage.getItem(MODE_STORAGE_KEY) || 'light');
 
   // Keep theme tokens on the document root so every authenticated page and shared
@@ -155,7 +155,7 @@ export const ThemeProvider = ({ children }) => {
 
   // Load persisted color from settings API on startup — only if authenticated
   useEffect(() => {
-    const user = safeReadJson('retailedge_user');
+    const user = safeReadJson('duka_user');
     if (!user?.token) return; // not logged in — skip, use localStorage default
     api.get('/settings')
       .then(({ data }) => {

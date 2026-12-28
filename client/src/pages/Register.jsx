@@ -71,7 +71,7 @@ export default function Register() {
             <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm">
               <Store className="h-6 w-6 text-emerald-700" />
             </div>
-            <span className="text-[17px] font-bold text-white">RetailEdge POS</span>
+            <span className="text-[17px] font-bold text-white">Duka POS</span>
           </div>
 
           {/* Center content */}
@@ -104,7 +104,7 @@ export default function Register() {
             </div>
           </div>
 
-          <p className="text-xs text-white/40">© 2026 RetailEdge</p>
+          <p className="text-xs text-white/40">© 2026 Duka</p>
         </div>
       </div>
 
@@ -117,7 +117,7 @@ export default function Register() {
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-emerald-700">
               <Store className="h-5 w-5 text-white" />
             </div>
-            <span className="text-base font-bold text-slate-900">RetailEdge POS</span>
+            <span className="text-base font-bold text-slate-900">Duka POS</span>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">

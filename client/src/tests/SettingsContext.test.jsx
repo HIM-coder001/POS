@@ -38,7 +38,7 @@ function SettingsConsumer() {
 describe('SettingsContext', () => {
   beforeEach(() => {
     // Provide a fake user token so loadSettings does not early-return
-    localStorage.setItem('retailedge_user', JSON.stringify({ token: 'test-token' }));
+    localStorage.setItem('duka_user', JSON.stringify({ token: 'test-token' }));
     vi.clearAllMocks();
   });
 

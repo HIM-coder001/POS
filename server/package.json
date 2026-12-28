@@ -1,7 +1,7 @@
 {
-  "name": "retailedge-server",
+  "name": "duka-server",
   "version": "1.0.0",
-  "description": "RetailEdge POS Backend API",
+  "description": "Duka POS Backend API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

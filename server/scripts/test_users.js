@@ -19,7 +19,7 @@ const test = async () => {
     await mongoose.connect(mongoUri);
     console.log('Connected to DB:', mongoose.connection.name);
 
-    const user = await User.findOne({ email: 'admin@retailedge.co.ke' });
+    const user = await User.findOne({ email: 'admin@duka.co.ke' });
     if (!user) {
       console.log('User not found!');
       return;

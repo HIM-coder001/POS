@@ -782,7 +782,7 @@ vi.mock('../context/CartContext', () => ({
 }));
 
 vi.mock('../context/ThemeContext', () => ({
-  useTheme: () => ({ brandColor: '#006B4F', brandColorName: 'RetailEdge Green', setThemeColor: vi.fn(), COLOR_PRESETS: [], mode: 'light', toggleMode: vi.fn() }),
+  useTheme: () => ({ brandColor: '#006B4F', brandColorName: 'Duka Green', setThemeColor: vi.fn(), COLOR_PRESETS: [], mode: 'light', toggleMode: vi.fn() }),
   ThemeProvider: ({ children }) => children,
 }));
 

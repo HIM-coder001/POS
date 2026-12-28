@@ -8,8 +8,8 @@ import { requestManagerOverride } from '../lib/managerOverride';
 import { round2 } from '../lib/money';
 
 const CartContext = createContext(null);
-const CART_KEY        = 'retailedge_cart';
-const HELD_SALES_KEY  = 'retailedge_held_sales';
+const CART_KEY        = 'duka_cart';
+const HELD_SALES_KEY  = 'duka_held_sales';
 
 /** Safely read from localStorage — returns fallback on parse error */
 const readLS = (key, fallback) => {

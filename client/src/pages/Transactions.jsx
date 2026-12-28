@@ -186,7 +186,7 @@ export default function Transactions() {
               {settings?.logoUrl && settings?.receiptShowLogo !== false && (
                 <img src={settings.logoUrl} alt={`${settings?.name || 'Business'} logo`} className="w-12 h-12 object-contain mx-auto" />
               )}
-              <h2 className="text-[15px] font-black uppercase">{settings?.name || 'RetailEdge POS'}</h2>
+              <h2 className="text-[15px] font-black uppercase">{settings?.name || 'Duka POS'}</h2>
               <p className="text-[10px] text-gray-500">{selectedSale.branch}</p>
             </div>
             <div className="border-t border-dashed border-black/30" />

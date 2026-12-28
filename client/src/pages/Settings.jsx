@@ -568,7 +568,7 @@ export default function Settings() {
                                   try {
                                     const { data } = await api.post('/upload/image', {
                                       data: ev.target.result,
-                                      folder: 'retailedge/logos',
+                                      folder: 'duka/logos',
                                     });
                                     sb('logoUrl', data.url);
                                     sb('logoUploading', false);

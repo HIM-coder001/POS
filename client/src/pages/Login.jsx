@@ -47,7 +47,7 @@ function RoleScreen({ onSelect }) {
         <div className="mb-3 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white shadow-sm">
           <Store className="h-7 w-7" />
         </div>
-        <h1 className="text-xl font-bold text-on-surface">RetailEdge POS</h1>
+        <h1 className="text-xl font-bold text-on-surface">Duka POS</h1>
         <p className="mt-1 text-sm text-on-surface-variant">Select your role to sign in</p>
       </header>
       <div className="relative z-10 grid w-full max-w-[680px] gap-4 sm:grid-cols-2">
@@ -81,7 +81,7 @@ function RoleScreen({ onSelect }) {
           </button>
         ))}
       </div>
-      <p className="relative z-10 mt-7 text-center text-xs text-on-surface-variant/50">© 2026 RetailEdge</p>
+      <p className="relative z-10 mt-7 text-center text-xs text-on-surface-variant/50">© 2026 Duka</p>
     </main>
   );
 }
@@ -104,7 +104,7 @@ function LoginShell({ children, step, role }) {
           {/* Logo */}
           <div className="flex items-center gap-[12px]">
             <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm"><Store className="h-6 w-6 text-[var(--color-primary)]" /></div>
-            <span className="text-[17px] font-bold text-white">RetailEdge POS</span>
+            <span className="text-[17px] font-bold text-white">Duka POS</span>
           </div>
 
           {/* Center */}
@@ -145,7 +145,7 @@ function LoginShell({ children, step, role }) {
             </div>
           </div>
 
-          <p className="text-xs text-white/55">© 2026 RetailEdge</p>
+          <p className="text-xs text-white/55">© 2026 Duka</p>
         </div>
       </div>
 
@@ -156,7 +156,7 @@ function LoginShell({ children, step, role }) {
           {/* Mobile logo */}
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[var(--color-primary)]"><Store className="h-5 w-5 text-white" /></div>
-            <span className="text-base font-bold text-ink">RetailEdge POS</span>
+            <span className="text-base font-bold text-ink">Duka POS</span>
           </div>
 
           {/* Step dots */}
@@ -214,7 +214,7 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
           {isAdmin ? 'Admin / Manager access' : 'Staff access'}
         </div>
         <h2 className="text-2xl font-bold text-ink">{isAdmin ? 'Admin sign in' : 'Staff sign in'}</h2>
-        <p className="mt-1 text-sm text-muted">Use your RetailEdge account to continue.</p>
+        <p className="mt-1 text-sm text-muted">Use your Duka account to continue.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -268,9 +268,9 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
             <div className="text-[11px]">
               <p className="mb-1.5 font-bold text-ink">Demo credentials</p>
               {isAdmin ? (
-                <div><p className="font-mono text-muted">admin@retailedge.co.ke</p><p className="font-mono text-muted">admin1234</p></div>
+                <div><p className="font-mono text-muted">admin@duka.co.ke</p><p className="font-mono text-muted">admin1234</p></div>
               ) : (
-                <div><p className="font-mono text-muted">cashier@retailedge.co.ke</p><p className="font-mono text-muted">cashier1234</p></div>
+                <div><p className="font-mono text-muted">cashier@duka.co.ke</p><p className="font-mono text-muted">cashier1234</p></div>
               )}
             </div>
           </div>
@@ -446,7 +446,7 @@ function ForgotPasswordStep({ onBack }) {
               <Mail className="absolute left-[14px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-on-surface-variant/50" />
               <input id="recovery-email" type="email" required autoFocus autoComplete="email"
                 value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="email@retailedge.co.ke"
+                placeholder="email@duka.co.ke"
                 className="block w-full rounded-md border border-line bg-white py-3 pl-10 pr-3.5 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
             </div>
           </div>
