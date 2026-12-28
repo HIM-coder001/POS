@@ -269,7 +269,7 @@ export default function Inventory() {
                     <span className="material-symbols-outlined icon-fill text-red-600" style={{fontSize:'20px'}}>remove_shopping_cart</span>
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-on-surface-variant/60 uppercase tracking-wider">Out of Stock</p>
+                    <p className="text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-wider">Out of Stock</p>
                     <p className="text-[22px] font-extrabold text-red-600">{reorderQueue.outOfStock}</p>
                   </div>
                 </div>
@@ -278,7 +278,7 @@ export default function Inventory() {
                     <span className="material-symbols-outlined icon-fill text-amber-600" style={{fontSize:'20px'}}>trending_down</span>
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-on-surface-variant/60 uppercase tracking-wider">Low Stock</p>
+                    <p className="text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-wider">Low Stock</p>
                     <p className="text-[22px] font-extrabold text-amber-600">{reorderQueue.lowStock}</p>
                   </div>
                 </div>
@@ -287,7 +287,7 @@ export default function Inventory() {
                     <span className="material-symbols-outlined icon-fill text-primary" style={{fontSize:'20px'}}>checklist</span>
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-on-surface-variant/60 uppercase tracking-wider">Selected</p>
+                    <p className="text-[12px] font-semibold text-on-surface-variant/60 uppercase tracking-wider">Selected</p>
                     <p className="text-[22px] font-extrabold text-primary">{reorderSelected.size}</p>
                   </div>
                 </div>
@@ -296,13 +296,13 @@ export default function Inventory() {
               {/* Action bar */}
               <div className="flex items-center justify-between flex-wrap gap-sm">
                 <div className="flex items-center gap-sm">
-                  <span className="text-[13px] font-medium text-on-surface-variant">
+                  <span className="text-[14px] font-medium text-on-surface-variant">
                     {reorderQueue.total} products need restocking
                   </span>
                 </div>
                 <div className="flex flex-col xs:flex-row gap-sm w-full md:w-auto">
                   <button onClick={fetchReorderQueue} disabled={reorderLoading}
-                    className="btn-secondary text-[13px] py-[7px]">
+                    className="btn-secondary text-[14px] py-[7px]">
                     <span className="material-symbols-outlined" style={{fontSize:'16px'}}>refresh</span>
                     Refresh
                   </button>
@@ -328,8 +328,8 @@ export default function Inventory() {
                     <div className="w-16 h-16 rounded-2xl bg-emerald-50 flex items-center justify-center">
                       <span className="material-symbols-outlined icon-fill text-emerald-600" style={{fontSize:'32px'}}>check_circle</span>
                     </div>
-                    <p className="text-[15px] font-bold text-on-surface">All stocked up!</p>
-                    <p className="text-[13px] text-on-surface-variant/60">No products are out of stock or below reorder level.</p>
+                    <p className="text-[16px] font-bold text-on-surface">All stocked up!</p>
+                    <p className="text-[14px] text-on-surface-variant/60">No products are out of stock or below reorder level.</p>
                   </div>
                 ) : (
                   <table className="w-full text-left">
@@ -367,19 +367,19 @@ export default function Inventory() {
                                   : <span className="material-symbols-outlined text-on-surface-variant/30" style={{fontSize:'16px'}}>inventory_2</span>}
                               </div>
                               <div className="min-w-0">
-                                <p className="text-[13px] font-semibold text-on-surface truncate">{p.name}</p>
-                                <p className="text-[11px] text-on-surface-variant/50 font-mono">{p.sku}</p>
+                                <p className="text-[14px] font-semibold text-on-surface truncate">{p.name}</p>
+                                <p className="text-[12px] text-on-surface-variant/50 font-mono">{p.sku}</p>
                               </div>
                             </div>
                           </td>
                           <td className="px-md py-md"><span className="badge-blue">{p.category}</span></td>
                           <td className="px-md py-md text-right">
-                            <span className={`font-mono font-bold text-[14px] ${p.stock === 0 ? 'text-red-600' : 'text-amber-600'}`}>
+                            <span className={`font-mono font-bold text-[15px] ${p.stock === 0 ? 'text-red-600' : 'text-amber-600'}`}>
                               {p.stock}
                             </span>
                           </td>
-                          <td className="px-md py-md text-right font-mono text-[13px] text-on-surface-variant/60">{p.reorderLevel}</td>
-                          <td className="px-md py-md text-right text-[12px] text-on-surface-variant">
+                          <td className="px-md py-md text-right font-mono text-[14px] text-on-surface-variant/60">{p.reorderLevel}</td>
+                          <td className="px-md py-md text-right text-[13px] text-on-surface-variant">
                             {p.supplier?.name || <span className="text-outline italic">No supplier</span>}
                           </td>
                           <td className="px-md py-md text-right">
@@ -388,7 +388,7 @@ export default function Inventory() {
                               min="1"
                               value={reorderQty[p._id] ?? p.reorderLevel * 2}
                               onChange={e => setReorderQty(prev => ({ ...prev, [p._id]: Number(e.target.value) }))}
-                              className="w-20 text-right px-sm py-unit rounded-lg border border-outline-variant/60 bg-white text-[13px] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                              className="w-20 text-right px-sm py-unit rounded-lg border border-outline-variant/60 bg-white text-[14px] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                             />
                           </td>
                           <td className="px-md py-md">
@@ -407,7 +407,7 @@ export default function Inventory() {
               {reorderQueue.items.length > 0 && (
                 <div className="flex items-start gap-md p-md rounded-xl bg-blue-50 border border-blue-200/60">
                   <span className="material-symbols-outlined icon-fill text-blue-600 flex-shrink-0 mt-[1px]" style={{fontSize:'18px'}}>info</span>
-                  <p className="text-[12px] text-blue-800 leading-relaxed">
+                  <p className="text-[13px] text-blue-800 leading-relaxed">
                     <strong>Auto-Reorder</strong> creates purchase orders and immediately adds the specified quantities to stock.
                     Each item defaults to <strong>2× its reorder level</strong>. Adjust quantities before confirming.
                     All movements are logged in the Stock Movements tab.
@@ -423,12 +423,12 @@ export default function Inventory() {
               <div className="flex gap-[8px] flex-wrap">
                 {[['','All Types'],['sale','Sales'],['purchase','Purchases'],['adjustment','Adjustments'],['refund','Refunds']].map(([v,l])=>(
                   <button key={v} onClick={()=>{setMovType(v);setMovPage(1);}}
-                    className={`px-[14px] py-[7px] rounded-xl text-[12.5px] font-semibold transition-all
-                    ${movType===v ? 'bg-primary text-white shadow-sm' : 'bg-surface border border-line text-on-surface-variant hover:bg-primary hover:text-white'}`}>
+                    className={`px-[14px] py-[7px] rounded-xl text-[13.5px] font-semibold transition-all
+                    ${movType===v ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface border border-line text-on-surface-variant hover:bg-primary hover:text-on-primary'}`}>
                     {l}
                   </button>
                 ))}
-                <span className="ml-auto text-[12px] text-on-surface-variant/60 self-center">{movTotal} records</span>
+                <span className="ml-auto text-[13px] text-on-surface-variant/60 self-center">{movTotal} records</span>
               </div>
 
               <div className="card overflow-hidden">
@@ -449,38 +449,38 @@ export default function Inventory() {
                         <div className="h-5 bg-surface-container-high rounded animate-pulse" />
                       </td></tr>
                     )) : movements.length === 0 ? (
-                      <tr><td colSpan={8} className="px-md py-[48px] text-center text-on-surface-variant/40 text-[13px]">
+                      <tr><td colSpan={8} className="px-md py-[48px] text-center text-on-surface-variant/40 text-[14px]">
                         No stock movements recorded yet
                       </td></tr>
                     ) : movements.map((m,i)=>{
                       const mt = MOVEMENT_TYPE[m.type] || MOVEMENT_TYPE.adjustment;
                       return (
                         <tr key={i} className="table-row">
-                          <td className="px-md py-md text-[12px] text-on-surface-variant/60 whitespace-nowrap">{fmtDT(m.createdAt)}</td>
+                          <td className="px-md py-md text-[13px] text-on-surface-variant/60 whitespace-nowrap">{fmtDT(m.createdAt)}</td>
                           <td className="px-md py-md">
-                            <p className="text-[13px] font-medium text-on-surface">{m.productName || m.product?.name}</p>
-                            <p className="text-[11px] font-mono text-on-surface-variant/50">{m.product?.sku}</p>
+                            <p className="text-[14px] font-medium text-on-surface">{m.productName || m.product?.name}</p>
+                            <p className="text-[12px] font-mono text-on-surface-variant/50">{m.product?.sku}</p>
                           </td>
                           <td className="px-md py-md">
-                            <span className={`inline-flex items-center gap-[4px] px-sm py-unit rounded-full text-[11px] font-semibold ${mt.bg} ${mt.text}`}>
+                            <span className={`inline-flex items-center gap-[4px] px-sm py-unit rounded-full text-[12px] font-semibold ${mt.bg} ${mt.text}`}>
                               <span className="material-symbols-outlined icon-fill" style={{fontSize:'12px'}}>{mt.icon}</span>
                               {mt.label}
                             </span>
                           </td>
-                          <td className={`px-md py-md text-right font-mono font-bold text-[13px] ${m.quantity > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                          <td className={`px-md py-md text-right font-mono font-bold text-[14px] ${m.quantity > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                             {m.quantity > 0 ? '+' : ''}{m.quantity}
                           </td>
-                          <td className="px-md py-md text-right font-mono text-[13px] text-on-surface-variant/60">{m.balanceBefore ?? '—'}</td>
-                          <td className="px-md py-md text-right font-mono font-bold text-[13px]">{m.balanceAfter ?? '—'}</td>
-                          <td className="px-md py-md font-mono text-[11px] text-on-surface-variant/60">{m.reference || '—'}</td>
-                          <td className="px-md py-md text-[12px] text-on-surface-variant">{m.performedByName || '—'}</td>
+                          <td className="px-md py-md text-right font-mono text-[14px] text-on-surface-variant/60">{m.balanceBefore ?? '—'}</td>
+                          <td className="px-md py-md text-right font-mono font-bold text-[14px]">{m.balanceAfter ?? '—'}</td>
+                          <td className="px-md py-md font-mono text-[12px] text-on-surface-variant/60">{m.reference || '—'}</td>
+                          <td className="px-md py-md text-[13px] text-on-surface-variant">{m.performedByName || '—'}</td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
                 {movPages > 1 && (
-                  <div className="flex items-center justify-between px-md py-[10px] border-t border-black/[0.05] bg-[#fafafa] text-[12px]">
+                  <div className="flex items-center justify-between px-md py-[10px] border-t border-black/[0.05] bg-[#fafafa] text-[13px]">
                     <span className="text-on-surface-variant/60">Page {movPage} of {movPages} · {movTotal} total</span>
                     <div className="flex gap-[6px]">
                       <button disabled={movPage<=1} onClick={()=>setMovPage(p=>p-1)} className="px-[12px] py-[5px] rounded-lg border border-black/[0.08] bg-white disabled:opacity-40">Prev</button>
@@ -502,7 +502,7 @@ export default function Inventory() {
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${s.color}`}>
                   <span className="material-symbols-outlined">{s.icon}</span>
                 </div>
-                <p className="text-xs text-on-surface-variant uppercase tracking-wider">{s.label}</p>
+                <p className="text-[13px] text-on-surface-variant uppercase tracking-wider">{s.label}</p>
                 <p className="text-currency font-bold font-mono text-primary">{s.value}</p>
               </div>
             ))}
@@ -521,13 +521,13 @@ export default function Inventory() {
             <div className="flex gap-sm flex-wrap">
               {[['', 'All'], ['ok', 'In Stock'], ['low', 'Low Stock'], ['out', 'Out of Stock']].map(([v, l]) => (
                 <button key={v} onClick={() => { setStatusFilter(v); setPage(1); }}
-                  className={`min-h-11 px-4 rounded-xl text-[12.5px] font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40
-                    ${statusFilter === v ? 'bg-primary shadow-sm' : 'bg-surface-container-high border border-line text-on-surface-variant hover:bg-primary hover:text-white'}`}
-                  style={statusFilter === v ? { backgroundColor: 'var(--color-primary)', color: '#fff' } : undefined}
+                  className={`min-h-11 px-4 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40
+                    ${statusFilter === v ? 'bg-primary shadow-sm' : 'bg-surface-container-high border border-line text-on-surface-variant hover:bg-primary hover:text-on-primary'}`}
+                  style={statusFilter === v ? { backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' } : undefined}
                   onMouseEnter={e => {
                     if (statusFilter !== v) {
                       e.currentTarget.style.backgroundColor = 'var(--color-primary)';
-                      e.currentTarget.style.color = '#fff';
+                      e.currentTarget.style.color = 'var(--color-on-primary)';
                     }
                   }}
                   onMouseLeave={e => {
@@ -555,7 +555,7 @@ export default function Inventory() {
                   {loading ? Array(5).fill(0).map((_, i) => (
                     <tr key={i}><td colSpan={6} className="px-md py-lg"><div className="h-8 bg-surface-container-high rounded animate-pulse" /></td></tr>
                   )) : products.length === 0 ? (
-                    <tr><td colSpan={6} className="px-md py-[48px] text-center text-on-surface-variant/40 text-[13px]">
+                    <tr><td colSpan={6} className="px-md py-[48px] text-center text-on-surface-variant/40 text-[14px]">
                       No products found
                     </td></tr>
                   ) : products.map(p => (
@@ -565,18 +565,18 @@ export default function Inventory() {
                           <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center flex-shrink-0 overflow-hidden border border-black/[0.05]">
                             {p.image
                               ? <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
-                              : <span className="material-symbols-outlined text-on-surface-variant/30 text-sm">inventory_2</span>}
+                              : <span className="material-symbols-outlined text-on-surface-variant/30 text-[15px]">inventory_2</span>}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[13px] font-semibold text-on-surface truncate">{p.name}</p>
-                            <p className="text-[11px] text-on-surface-variant/50 font-mono">{p.sku}</p>
+                            <p className="text-[14px] font-semibold text-on-surface truncate">{p.name}</p>
+                            <p className="text-[12px] text-on-surface-variant/50 font-mono">{p.sku}</p>
                           </div>
                         </div>
                       </td>
                       <td className="px-md py-md"><span className="badge-blue">{p.category}</span></td>
                       <td className="px-md py-md">
                         <div className="w-32">
-                          <div className="flex justify-between mb-unit text-xs">
+                          <div className="flex justify-between mb-unit text-[13px]">
                             <span className="font-mono font-bold">{p.stock}</span>
                             <span className="text-outline">/ {p.reorderLevel * 3}</span>
                           </div>
@@ -591,15 +591,15 @@ export default function Inventory() {
                       <td className="px-md py-md text-body-sm text-on-surface-variant">
                         {p.supplier?.name || '—'}
                         {p.supplier?.reliabilityScore && (
-                          <span className={`ml-sm text-xs font-bold ${p.supplier.reliabilityScore >= 80 ? 'text-on-tertiary-container' : p.supplier.reliabilityScore >= 60 ? 'text-yellow-600' : 'text-error'}`}>
+                          <span className={`ml-sm text-[13px] font-bold ${p.supplier.reliabilityScore >= 80 ? 'text-on-tertiary-container' : p.supplier.reliabilityScore >= 60 ? 'text-yellow-600' : 'text-error'}`}>
                             {p.supplier.reliabilityScore}%
                           </span>
                         )}
                       </td>
                       <td className="px-md py-md">
                         <button onClick={() => { setAdjustModal(p); setAdjustVal(0); }}
-                          className="btn-ghost text-xs">
-                          <span className="material-symbols-outlined text-sm">tune</span>Adjust
+                          className="btn-ghost text-[13px]">
+                          <span className="material-symbols-outlined text-[15px]">tune</span>Adjust
                         </button>
                       </td>
                     </tr>
@@ -610,7 +610,7 @@ export default function Inventory() {
           </div>
 
           {pages > 1 && (
-            <div className="flex items-center justify-between px-[20px] py-[10px] bg-white rounded-2xl border border-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.07)] text-[12px]">
+            <div className="flex items-center justify-between px-[20px] py-[10px] bg-white rounded-2xl border border-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.07)] text-[13px]">
               <span className="text-on-surface-variant/60">Showing {products.length} of {total} products</span>
               <div className="flex gap-[6px]">
                 <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
@@ -646,7 +646,7 @@ export default function Inventory() {
                 onChange={e => setAdjustVal(Number(e.target.value))}
                 className="input font-mono text-center text-lg" placeholder="e.g. +10 or -5" />
             </div>
-            <div className="bg-surface-container-low px-md py-sm rounded-xl flex justify-between text-[13px]">
+            <div className="bg-surface-container-low px-md py-sm rounded-xl flex justify-between text-[14px]">
               <span className="text-on-surface-variant">New stock level:</span>
               <span className="font-bold font-mono text-primary">{Math.max(0, adjustModal.stock + (adjustVal||0))}</span>
             </div>
@@ -692,7 +692,7 @@ export default function Inventory() {
               const prod = poProducts.find(p => p._id === poProductId);
               if (!prod) return null;
               return (
-                <div className="bg-surface-container-low p-md rounded-xl space-y-xs text-xs border border-outline-variant/30">
+                <div className="bg-surface-container-low p-md rounded-xl space-y-xs text-[13px] border border-outline-variant/30">
                   <div className="flex justify-between">
                     <span className="text-on-surface-variant font-medium">SKU:</span>
                     <span className="font-mono text-on-surface font-semibold">{prod.sku}</span>

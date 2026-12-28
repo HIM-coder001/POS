@@ -89,17 +89,17 @@ export default function MobilePOSScreen({
               />
             ) : (
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-on-primary font-bold text-[15px] flex-shrink-0"
                 style={{ backgroundColor: 'var(--color-primary)' }}
               >
                 {settings?.name?.[0]?.toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-[14px] font-extrabold text-on-surface tracking-tight leading-tight truncate">
+              <p className="text-[15px] font-extrabold text-on-surface tracking-tight leading-tight truncate">
                 {settings?.name}
               </p>
-              <p className="text-[11px] font-medium text-on-surface-variant/70 truncate">
+              <p className="text-[12px] font-medium text-on-surface-variant/70 truncate">
                 {user?.branch || 'Main Branch'}
               </p>
             </div>
@@ -109,12 +109,12 @@ export default function MobilePOSScreen({
             {isOnline ? (
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                <span className="text-[11px] font-semibold text-on-surface-variant">Online</span>
+                <span className="text-[12px] font-semibold text-on-surface-variant">Online</span>
               </div>
             ) : (
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
-                <span className="text-[11px] font-semibold text-on-surface-variant">Offline</span>
+                <span className="text-[12px] font-semibold text-on-surface-variant">Offline</span>
               </div>
             )}
 
@@ -122,7 +122,7 @@ export default function MobilePOSScreen({
               type="button"
               aria-label="Go to profile"
               onClick={() => navigate('/profile')}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-on-primary font-bold text-[15px] flex-shrink-0"
               style={{ backgroundColor: 'var(--color-primary)' }}
             >
               {user?.name?.[0]?.toUpperCase()}
@@ -148,7 +148,7 @@ export default function MobilePOSScreen({
             onKeyDown={handleSearchKeyDown}
             aria-label="Search products or scan barcode"
             placeholder="Scan barcode or search products…"
-            className="input pl-10 pr-10 w-full text-sm"
+            className="input pl-10 pr-10 w-full text-[15px]"
           />
           {search !== '' && (
             <button
@@ -160,7 +160,7 @@ export default function MobilePOSScreen({
               }}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
             >
-              <span className="material-symbols-outlined text-sm">close</span>
+              <span className="material-symbols-outlined text-[15px]">close</span>
             </button>
           )}
         </div>
@@ -179,10 +179,10 @@ export default function MobilePOSScreen({
               onClick={() => {
                 if (!isActive) setCategory(c);
               }}
-              className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all flex-shrink-0 ${
+              className={`px-4 py-1.5 rounded-full text-[15px] font-semibold whitespace-nowrap transition-all flex-shrink-0 ${
                 isActive ? '' : 'bg-surface-container-high text-on-surface-variant'
               }`}
-              style={isActive ? { backgroundColor: 'var(--color-primary)', color: '#fff' } : undefined}
+              style={isActive ? { backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' } : undefined}
             >
               {c}
             </button>
@@ -192,15 +192,15 @@ export default function MobilePOSScreen({
 
       <div className="flex items-center justify-between px-4 pt-1 pb-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-extrabold text-on-surface tracking-tight">Fast Pick Register</h2>
+          <h2 className="text-[15px] font-extrabold text-on-surface tracking-tight">Fast Pick Register</h2>
           <span
-            className="min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0"
+            className="min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[12px] font-bold text-on-primary flex-shrink-0"
             style={{ backgroundColor: 'var(--color-primary)' }}
           >
             {itemCount <= 999 ? String(itemCount) : '999+'}
           </span>
         </div>
-        <p className="text-on-surface-variant text-xs">Tap card to increment</p>
+        <p className="text-on-surface-variant text-[13px]">Tap card to increment</p>
       </div>
 
       <div
@@ -217,7 +217,7 @@ export default function MobilePOSScreen({
               <span className="material-symbols-outlined" style={{ fontSize: '40px' }}>
                 search_off
               </span>
-              <p className="text-sm font-medium">No products found</p>
+              <p className="text-[15px] font-medium">No products found</p>
             </div>
           ) : (
             products.map((p) => {
@@ -244,14 +244,14 @@ export default function MobilePOSScreen({
                     )}
 
                     {(p.unit || p.weight) && (
-                      <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-surface-dim/80 text-white">
+                      <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-md text-[12px] font-semibold bg-surface-dim/80 text-white">
                         {p.unit || p.weight}
                       </span>
                     )}
 
                     {cartEntry && (
                       <span
-                        className="absolute right-1.5 top-1.5 min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[11px] font-bold text-white"
+                        className="absolute right-1.5 top-1.5 min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[12px] font-bold text-on-primary"
                         style={{ backgroundColor: 'var(--color-primary)' }}
                       >
                         {cartEntry.quantity}
@@ -259,23 +259,23 @@ export default function MobilePOSScreen({
                     )}
 
                     {isLowStock && (
-                      <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold text-white bg-error">
+                      <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded-md text-[12px] font-bold text-white bg-error">
                         Low Stock
                       </span>
                     )}
 
                     {isOutOfStock && (
                       <div className="absolute inset-0 flex items-center justify-center bg-surface-dim/80">
-                        <span className="text-[12px] font-bold text-white">Out of Stock</span>
+                        <span className="text-[13px] font-bold text-white">Out of Stock</span>
                       </div>
                     )}
                   </div>
 
                   <div className="p-2.5 flex flex-col gap-1">
-                    <p className="text-sm font-semibold text-on-surface truncate">{p.name}</p>
-                    <p className="text-on-surface-variant text-xs">{p.stock} in stock</p>
+                    <p className="text-[15px] font-semibold text-on-surface truncate">{p.name}</p>
+                    <p className="text-on-surface-variant text-[13px]">{p.stock} in stock</p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <p className="text-sm font-bold text-on-surface">{fmt(p.price)}</p>
+                      <p className="text-[15px] font-bold text-on-surface">{fmt(p.price)}</p>
                       <button
                         type="button"
                         aria-label={`Add ${p.name} to cart`}
@@ -310,12 +310,12 @@ export default function MobilePOSScreen({
             {isOnline ? (
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                <span className="text-[11px] font-semibold text-on-surface-variant">Live</span>
+                <span className="text-[12px] font-semibold text-on-surface-variant">Live</span>
               </div>
             ) : (
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
-                <span className="text-[11px] font-semibold text-on-surface-variant">Offline Cache</span>
+                <span className="text-[12px] font-semibold text-on-surface-variant">Offline Cache</span>
               </div>
             )}
 
@@ -323,8 +323,8 @@ export default function MobilePOSScreen({
               <span className="material-symbols-outlined text-on-surface-variant" style={{ fontSize: '18px' }}>
                 shopping_bag
               </span>
-              <span className="text-sm font-bold text-on-surface">{itemCount}</span>
-              <span className="text-sm font-extrabold text-on-surface truncate">{fmt(grandTotal)}</span>
+              <span className="text-[15px] font-bold text-on-surface">{itemCount}</span>
+              <span className="text-[15px] font-extrabold text-on-surface truncate">{fmt(grandTotal)}</span>
             </div>
           </div>
 
@@ -336,7 +336,7 @@ export default function MobilePOSScreen({
               onClick={() => {
                 if (items.length !== 0) clearCart();
               }}
-              className={`px-3 py-2 rounded-xl text-sm font-semibold bg-surface-container-high text-on-surface-variant ${
+              className={`px-3 py-2 rounded-xl text-[15px] font-semibold bg-surface-container-high text-on-surface-variant ${
                 items.length === 0 ? 'opacity-50 pointer-events-none' : ''
               }`}
             >
@@ -349,7 +349,7 @@ export default function MobilePOSScreen({
               onClick={() => {
                 if (items.length !== 0) setPaymentModal(true);
               }}
-              className={`px-4 py-2 rounded-xl text-sm font-bold text-white ${
+              className={`px-4 py-2 rounded-xl text-[15px] font-bold text-on-primary ${
                 items.length === 0 ? 'opacity-50 pointer-events-none' : ''
               }`}
               style={items.length === 0 ? undefined : { backgroundColor: 'var(--color-primary)' }}

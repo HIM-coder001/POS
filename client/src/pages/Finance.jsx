@@ -228,7 +228,7 @@ function PurchasesTab() {
               ) : (
                 purchases.map((p) => (
                   <tr key={p._id} className="table-row">
-                    <td className="px-lg py-md font-sans text-[12px] text-on-surface-variant">
+                    <td className="px-lg py-md font-sans text-[13px] text-on-surface-variant">
                       {p.purchaseDate
                         ? new Date(p.purchaseDate).toLocaleDateString('en-KE', {
                             year: 'numeric',
@@ -274,7 +274,7 @@ function PurchasesTab() {
                 <button
                   type="button"
                   onClick={fetchSuppliers}
-                  className="btn-secondary text-xs py-unit px-sm"
+                  className="btn-secondary text-[13px] py-unit px-sm"
                 >
                   Retry
                 </button>
@@ -298,7 +298,7 @@ function PurchasesTab() {
               </select>
             )}
             {fieldErrors.supplier && (
-              <p className="text-xs text-error mt-unit">{fieldErrors.supplier}</p>
+              <p className="text-[13px] text-error mt-unit">{fieldErrors.supplier}</p>
             )}
           </div>
 
@@ -359,7 +359,7 @@ function PurchasesTab() {
               ))}
             </div>
             {fieldErrors.items && (
-              <p className="text-xs text-error mt-unit">{fieldErrors.items}</p>
+              <p className="text-[13px] text-error mt-unit">{fieldErrors.items}</p>
             )}
             <button
               type="button"
@@ -384,7 +384,7 @@ function PurchasesTab() {
               onBlur={() => handleBlur('purchaseDate')}
             />
             {fieldErrors.purchaseDate && (
-              <p className="text-xs text-error mt-unit">{fieldErrors.purchaseDate}</p>
+              <p className="text-[13px] text-error mt-unit">{fieldErrors.purchaseDate}</p>
             )}
           </div>
 
@@ -588,7 +588,7 @@ export default function Finance() {
       <div className="flex gap-1 border-b border-line/70 -mb-1">
         {['reconciliation','purchases'].map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px capitalize
+            className={`px-4 py-2.5 text-[14px] font-semibold transition-colors border-b-2 -mb-px capitalize
               ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}>
             {tab === 'reconciliation' ? 'Reconciliation' : 'Purchases'}
           </button>
@@ -608,20 +608,20 @@ export default function Finance() {
               {/* Financial KPI Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="card p-5">
-                  <p className="text-[11px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Expected Cash</p>
+                  <p className="text-[12px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Expected Cash</p>
                   <h3 className="text-[28px] font-extrabold text-emerald-600 mt-2">{fmt(stats.cashSales)}</h3>
-                  <p className="text-[11px] text-on-surface-variant/55 mt-1">Based on cash transactions today.</p>
+                  <p className="text-[12px] text-on-surface-variant/55 mt-1">Based on cash transactions today.</p>
                 </div>
                 <div className="card p-5">
-                  <p className="text-[11px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Total Sales</p>
+                  <p className="text-[12px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Total Sales</p>
                   <h3 className="text-[28px] font-extrabold text-primary mt-2">{fmt(stats.totalSales)}</h3>
-                  <p className="text-[11px] text-on-surface-variant/55 mt-1">Cash + M-Pesa + Card combined.</p>
+                  <p className="text-[12px] text-on-surface-variant/55 mt-1">Cash + M-Pesa + Card combined.</p>
                 </div>
               </div>
 
               {/* Payment Audit Breakdown */}
               <div className="card p-5">
-                <h3 className="text-[15px] font-bold text-on-surface mb-4">Payment Methods Breakdown</h3>
+                <h3 className="text-[16px] font-bold text-on-surface mb-4">Payment Methods Breakdown</h3>
                 <div className="space-y-3.5">
                   {[
                     { icon: 'payments',    color: 'text-blue-600',    label: 'Cash Drawer',  value: stats.cashSales  },
@@ -629,11 +629,11 @@ export default function Finance() {
                     { icon: 'credit_card', color: 'text-violet-600',  label: 'Card Total',   value: stats.cardSales  },
                   ].map(row => (
                     <div key={row.label} className="flex items-center justify-between py-2.5 border-b border-line/50 last:border-0">
-                      <span className="text-[13px] font-semibold text-on-surface flex items-center gap-2.5">
+                      <span className="text-[14px] font-semibold text-on-surface flex items-center gap-2.5">
                         <span className={`material-symbols-outlined icon-fill ${row.color}`} style={{ fontSize: '18px' }}>{row.icon}</span>
                         {row.label}
                       </span>
-                      <span className="font-mono font-bold text-[13px] text-on-surface">{fmt(row.value)}</span>
+                      <span className="font-mono font-bold text-[14px] text-on-surface">{fmt(row.value)}</span>
                     </div>
                   ))}
                 </div>
@@ -649,10 +649,10 @@ export default function Finance() {
                       <span className="material-symbols-outlined text-3xl font-bold">lock</span>
                       <h3 className="text-title-md font-bold text-on-surface">Manager Override Required</h3>
                     </div>
-                    <p className="text-xs text-on-surface-variant">
+                    <p className="text-[13px] text-on-surface-variant">
                       A variance of <strong>{fmt(pendingLog?.variance)}</strong> was detected. A manager must authorize this discrepancy to proceed.
                     </p>
-                    <div className="p-sm bg-error-container/10 border border-error-container text-on-surface text-xs space-y-unit rounded-lg">
+                    <div className="p-sm bg-error-container/10 border border-error-container text-on-surface text-[13px] space-y-unit rounded-lg">
                       <div className="flex justify-between">
                         <span>Expected Cash:</span>
                         <span className="font-bold">{fmt(pendingLog?.expected)}</span>
@@ -669,25 +669,25 @@ export default function Finance() {
                     
                     <form onSubmit={handleManagerUnlock} className="space-y-sm pt-sm">
                       <div>
-                        <label className="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider block mb-unit">Manager Email</label>
+                        <label className="text-[12px] text-on-surface-variant font-mono uppercase tracking-wider block mb-unit">Manager Email</label>
                         <input 
                           type="email" 
                           required 
                           placeholder="manager@duka.com" 
                           value={managerEmail}
                           onChange={e => setManagerEmail(e.target.value)}
-                          className="input h-9 text-xs" 
+                          className="input h-9 text-[13px]" 
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider block mb-unit">Manager Password</label>
+                        <label className="text-[12px] text-on-surface-variant font-mono uppercase tracking-wider block mb-unit">Manager Password</label>
                         <input 
                           type="password" 
                           required 
                           placeholder="••••••••" 
                           value={managerPassword}
                           onChange={e => setManagerPassword(e.target.value)}
-                          className="input h-9 text-xs" 
+                          className="input h-9 text-[13px]" 
                         />
                       </div>
                       <div className="flex gap-xs pt-xs">
@@ -700,15 +700,15 @@ export default function Finance() {
                             setManagerPassword('');
                             toast.error('Reconciliation canceled');
                           }}
-                          className="btn-secondary text-[11px] py-xs justify-center flex-1">
+                          className="btn-secondary text-[12px] py-xs justify-center flex-1">
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={verifyingManager}
-                          className="btn-primary text-[11px] py-xs bg-error text-on-error hover:bg-error/90 justify-center flex-1">
+                          className="btn-primary text-[12px] py-xs bg-error text-on-error hover:bg-error/90 justify-center flex-1">
                           {verifyingManager ? (
-                            <span className="material-symbols-outlined animate-spin text-xs">progress_activity</span>
+                            <span className="material-symbols-outlined animate-spin text-[13px]">progress_activity</span>
                           ) : (
                             'Authorize'
                           )}
@@ -720,7 +720,7 @@ export default function Finance() {
               )}
               <div>
                 <h3 className="text-title-md font-bold text-on-surface mb-md">Close Register Drawer</h3>
-                <p className="text-xs text-on-surface-variant mb-lg">Verify the physical cash currency present in the cash drawer to audit for variance discrepancies.</p>
+                <p className="text-[13px] text-on-surface-variant mb-lg">Verify the physical cash currency present in the cash drawer to audit for variance discrepancies.</p>
                 
                 <form onSubmit={handleReconcile} className="space-y-md">
                   <div>
@@ -729,7 +729,7 @@ export default function Finance() {
                       onChange={e => setActualCash(e.target.value)}
                       placeholder="e.g. 15400" className="input" />
                   </div>
-                  <div className="p-md bg-surface-container rounded-lg space-y-unit text-xs">
+                  <div className="p-md bg-surface-container rounded-lg space-y-unit text-[13px]">
                     <div className="flex justify-between">
                       <span>Expected Cash:</span>
                       <span className="font-bold">{fmt(stats.cashSales)}</span>
@@ -755,7 +755,7 @@ export default function Finance() {
         {/* Closing Audit Logs */}
         <div className="card overflow-hidden">
           <div className="px-5 py-4 border-b border-line/70">
-            <h3 className="text-[15px] font-bold text-on-surface">Register Closing Logs</h3>
+            <h3 className="text-[16px] font-bold text-on-surface">Register Closing Logs</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -772,13 +772,13 @@ export default function Finance() {
               <tbody className="divide-y divide-black/[0.04] font-mono text-body-sm">
                 {reconciliationLog.map(log => (
                   <tr key={log.id} className="table-row">
-                    <td className="px-lg py-md font-sans text-[12px]">{log.date}</td>
+                    <td className="px-lg py-md font-sans text-[13px]">{log.date}</td>
                     <td className="px-lg py-md">{fmt(log.expected)}</td>
                     <td className="px-lg py-md">{fmt(log.actual)}</td>
                     <td className={`px-lg py-md font-bold ${log.variance === 0 ? 'text-emerald-600' : log.variance > 0 ? 'text-emerald-600' : 'text-error'}`}>
                       {fmt(log.variance)}
                     </td>
-                    <td className="px-lg py-md font-sans text-[12px] text-on-surface-variant">{log.auditedBy || 'System/Self'}</td>
+                    <td className="px-lg py-md font-sans text-[13px] text-on-surface-variant">{log.auditedBy || 'System/Self'}</td>
                     <td className="px-lg py-md text-right">
                       <span className={`badge ${log.status === 'Balanced' || log.status === 'Surplus' ? 'badge-green' : 'badge-red'}`}>
                         {log.status}

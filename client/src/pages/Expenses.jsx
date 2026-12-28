@@ -138,7 +138,7 @@ export default function Expenses() {
           </div>
           <button
             onClick={fetchExpenses}
-            className="btn-secondary text-sm py-xs px-md"
+            className="btn-secondary text-[15px] py-xs px-md"
           >
             Retry
           </button>
@@ -234,7 +234,7 @@ export default function Expenses() {
               placeholder="e.g. Utilities"
             />
             {fieldErrors.category && (
-              <p className="text-xs text-error mt-unit">{fieldErrors.category}</p>
+              <p className="text-[13px] text-error mt-unit">{fieldErrors.category}</p>
             )}
           </div>
 
@@ -268,7 +268,7 @@ export default function Expenses() {
               placeholder="0.00"
             />
             {fieldErrors.amount && (
-              <p className="text-xs text-error mt-unit">{fieldErrors.amount}</p>
+              <p className="text-[13px] text-error mt-unit">{fieldErrors.amount}</p>
             )}
           </div>
 
@@ -285,7 +285,7 @@ export default function Expenses() {
               onBlur={() => handleBlur('date')}
             />
             {fieldErrors.date && (
-              <p className="text-xs text-error mt-unit">{fieldErrors.date}</p>
+              <p className="text-[13px] text-error mt-unit">{fieldErrors.date}</p>
             )}
           </div>
 

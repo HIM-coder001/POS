@@ -170,7 +170,7 @@ const ThemeContext = createContext(null);
 const STORAGE_KEY = 'duka_brand_color';
 const MODE_STORAGE_KEY = 'duka_theme_mode';
 
-const PUBLIC_ROUTES = ['/', '/login', '/register'];
+const PUBLIC_ROUTES = ['/', '/login', '/register', '/onboarding'];
 
 export const ThemeProvider = ({ children }) => {
   const { pathname } = useLocation();
@@ -186,7 +186,7 @@ export const ThemeProvider = ({ children }) => {
 
   // Keep theme tokens on the document root so every authenticated page and shared
   // component receives the branding color selected in Settings. Public marketing
-  // and auth screens always use the light tokens for reliable contrast.
+  // / auth / setup screens always use the light tokens for reliable contrast.
   useEffect(() => {
     Object.assign(document.documentElement.style, getBrandThemeStyle(brandColor, resolvedMode));
   }, [brandColor, resolvedMode]);

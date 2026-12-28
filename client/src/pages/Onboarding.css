@@ -21,7 +21,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -51,7 +51,7 @@
 .setup-aside-copy .landing-kicker,
 .setup-page .landing-kicker {
   color: var(--color-primary, #006b4f);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -71,7 +71,7 @@
 .setup-aside-copy p {
   max-width: 360px;
   color: rgb(255 255 255 / 74%);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.65;
 }
 
@@ -82,7 +82,7 @@
   border-top: 1px solid rgb(255 255 255 / 18%);
   padding-top: 16px;
   color: rgb(255 255 255 / 64%);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -113,7 +113,7 @@
   align-items: center;
   gap: 8px;
   color: #7d8a85;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
@@ -173,7 +173,7 @@
   max-width: 550px;
   margin: 0 0 26px;
   color: #66736f;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.65;
 }
 
@@ -213,12 +213,12 @@
 
 .setup-type-grid button strong {
   color: #17201e;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .setup-type-grid button small {
   color: #66736f;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -242,7 +242,7 @@
   flex-direction: column;
   gap: 7px;
   color: #34443e;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -259,7 +259,7 @@
   background: white;
   color: #17201e;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
 }
 
@@ -278,7 +278,7 @@
   border-radius: 6px;
   background: #f1f8f4;
   color: #3d5b4e;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -306,7 +306,7 @@
 
 .setup-toggle-list small {
   color: #66736f;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -339,7 +339,7 @@
   border-radius: 6px;
   background: #f1f8f4;
   color: #315344;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .setup-ready svg {
@@ -376,7 +376,7 @@
   border-radius: 6px;
   background: white;
   color: #34443e;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   transition: background-color 160ms ease, border-color 160ms ease;
 }
@@ -455,7 +455,7 @@
   }
 
   .setup-aside-copy p {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .setup-progress {

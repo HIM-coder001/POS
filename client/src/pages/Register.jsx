@@ -76,7 +76,7 @@ export default function Register() {
           <div className="flex-1 flex flex-col justify-center">
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 mb-5">
               <BadgeCheck className="h-4 w-4 text-white/70" />
-              <span className="text-[12px] font-semibold text-white/70">Free to get started</span>
+              <span className="text-[13px] font-semibold text-white/70">Free to get started</span>
             </div>
             <h1 className="text-[38px] xl:text-[46px] font-extrabold leading-tight text-white mb-5">
               Your business,<br/>up and running<br/>in minutes.
@@ -96,13 +96,13 @@ export default function Register() {
                   <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-white/10">
                     <span className="material-symbols-outlined icon-fill text-emerald-300" style={{ fontSize: '16px' }}>{icon}</span>
                   </div>
-                  <span className="text-sm font-medium text-white/80">{text}</span>
+                  <span className="text-[15px] font-medium text-white/80">{text}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <p className="text-xs text-white/40">© 2026 Duka</p>
+          <p className="text-[13px] text-white/40">© 2026 Duka</p>
         </div>
       </div>
 
@@ -119,14 +119,14 @@ export default function Register() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
 
             {/* Back link */}
-            <Link to="/" className="group mb-6 flex items-center gap-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 transition-colors">
+            <Link to="/" className="group mb-6 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 transition-colors">
               <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
               Back to home
             </Link>
 
             <div className="mb-6">
               <h2 className="text-[24px] font-extrabold text-slate-900">Create your workspace</h2>
-              <p className="mt-1 text-[13px] text-slate-500">
+              <p className="mt-1 text-[14px] text-slate-500">
                 Already have an account?{' '}
                 <Link to="/login" className="font-semibold text-emerald-700 hover:underline">Sign in</Link>
               </p>
@@ -136,7 +136,7 @@ export default function Register() {
 
               {/* Business name */}
               <div>
-                <label htmlFor="reg-business" className="block text-[13px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-business" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
                   Business name
                 </label>
                 <div className="relative">
@@ -149,14 +149,14 @@ export default function Register() {
                     value={form.businessName}
                     onChange={e => set('businessName', e.target.value)}
                     placeholder="e.g. Mama Pima Store"
-                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-[15px] text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
                   />
                 </div>
               </div>
 
               {/* Full name */}
               <div>
-                <label htmlFor="reg-name" className="block text-[13px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-name" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
                   Your full name
                 </label>
                 <div className="relative">
@@ -168,14 +168,14 @@ export default function Register() {
                     value={form.name}
                     onChange={e => set('name', e.target.value)}
                     placeholder="e.g. Grace Wanjiru"
-                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-[15px] text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
                   />
                 </div>
               </div>
 
               {/* Email */}
               <div>
-                <label htmlFor="reg-email" className="block text-[13px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-email" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
                   Email address
                 </label>
                 <div className="relative">
@@ -188,14 +188,14 @@ export default function Register() {
                     value={form.email}
                     onChange={e => set('email', e.target.value)}
                     placeholder="you@business.co.ke"
-                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-[15px] text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
                   />
                 </div>
               </div>
 
               {/* Password */}
               <div>
-                <label htmlFor="reg-password" className="block text-[13px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-password" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
                   Password <span className="text-slate-400 font-normal">(min. 8 characters)</span>
                 </label>
                 <div className="relative">
@@ -208,7 +208,7 @@ export default function Register() {
                     value={form.password}
                     onChange={e => set('password', e.target.value)}
                     placeholder="Create a strong password"
-                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-[15px] text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
                   />
                   <button type="button" onClick={() => setShowPwd(v => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
@@ -220,7 +220,7 @@ export default function Register() {
 
               {/* Confirm password */}
               <div>
-                <label htmlFor="reg-confirm" className="block text-[13px] font-semibold text-slate-800 mb-1.5">
+                <label htmlFor="reg-confirm" className="block text-[14px] font-semibold text-slate-800 mb-1.5">
                   Confirm password
                 </label>
                 <div className="relative">
@@ -233,7 +233,7 @@ export default function Register() {
                     value={form.confirmPassword}
                     onChange={e => set('confirmPassword', e.target.value)}
                     placeholder="Repeat your password"
-                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    className="block h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-[15px] text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
                   />
                   <button type="button" onClick={() => setShowConfirm(v => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
@@ -245,7 +245,7 @@ export default function Register() {
 
               {/* Error */}
               {error && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-700 animate-scale-in">
+                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[14px] text-red-700 animate-scale-in">
                   <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-500" />
                   {error}
                 </div>
@@ -256,7 +256,7 @@ export default function Register() {
                 type="submit"
                 disabled={loading}
                 aria-busy={loading}
-                className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-[15px] font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
               >
                 {loading
                   ? <><LoaderCircle className="h-[18px] w-[18px] animate-spin" />Creating workspace…</>
@@ -264,7 +264,7 @@ export default function Register() {
               </button>
             </form>
 
-            <p className="mt-5 text-center text-[11px] text-slate-400 leading-5">
+            <p className="mt-5 text-center text-[12px] text-slate-400 leading-5">
               By creating an account you agree to our Terms of Service and Privacy Policy.
             </p>
           </div>

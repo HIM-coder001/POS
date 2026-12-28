@@ -45,7 +45,7 @@ function RoleScreen({ onSelect }) {
       <header className="relative z-10 mb-7 flex flex-col items-center text-center sm:mb-9">
         <img src="/logo-mark.svg" alt="" className="mb-3 h-[56px] w-[56px]" />
         <h1 className="text-xl font-bold text-on-surface">Duka POS</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">Select your role to sign in</p>
+        <p className="mt-1 text-[15px] text-on-surface-variant">Select your role to sign in</p>
       </header>
       <div className="relative z-10 grid w-full max-w-[680px] gap-4 sm:grid-cols-2">
         {roles.map((role) => (
@@ -64,21 +64,21 @@ function RoleScreen({ onSelect }) {
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{background: role.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,107,79,0.08)'}}>
               <role.icon className={`h-6 w-6 ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`} />
             </div>
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em]" style={{color: role.dark ? 'rgba(255,255,255,0.58)' : 'rgba(0,0,0,0.45)'}}>{role.sub}</p>
+            <p className="mb-1.5 text-[12px] font-bold uppercase tracking-[0.12em]" style={{color: role.dark ? 'rgba(255,255,255,0.58)' : 'rgba(0,0,0,0.45)'}}>{role.sub}</p>
             <h2 className="text-2xl font-bold" style={{color: role.dark ? '#ffffff' : '#17201E'}}>{role.label}</h2>
-            <p className="mt-2 max-w-[250px] text-sm leading-6" style={{color: role.dark ? 'rgba(255,255,255,0.72)' : '#66736F'}}>{role.desc}</p>
+            <p className="mt-2 max-w-[250px] text-[15px] leading-6" style={{color: role.dark ? 'rgba(255,255,255,0.72)' : '#66736F'}}>{role.desc}</p>
             <ul className="mt-5 flex flex-wrap justify-center gap-1.5">
               {role.perms.map((permission) => (
-                <li key={permission} className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{background: role.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,107,79,0.08)', color: role.dark ? 'rgba(255,255,255,0.78)' : '#004D3A'}}>{permission}</li>
+                <li key={permission} className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{background: role.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,107,79,0.08)', color: role.dark ? 'rgba(255,255,255,0.78)' : '#004D3A'}}>{permission}</li>
               ))}
             </ul>
-            <span className={`mt-auto inline-flex items-center gap-2 pt-5 text-sm font-bold ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`}>
+            <span className={`mt-auto inline-flex items-center gap-2 pt-5 text-[15px] font-bold ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`}>
               Continue as {role.label}<ArrowRight className={`h-4 w-4 transition-transform group-hover:translate-x-1 ${hovered === role.id ? 'translate-x-1' : ''}`} />
             </span>
           </button>
         ))}
       </div>
-      <p className="relative z-10 mt-7 text-center text-xs text-on-surface-variant/50">© 2026 Duka</p>
+      <p className="relative z-10 mt-7 text-center text-[13px] text-on-surface-variant/50">© 2026 Duka</p>
     </main>
   );
 }
@@ -108,7 +108,7 @@ function LoginShell({ children, step, role }) {
           <div className="flex-1 flex flex-col justify-center">
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 mb-5">
               {isAdmin ? <ShieldCheck className="h-4 w-4 text-white/70" /> : <ShoppingCart className="h-4 w-4 text-white/70" />}
-              <span className="text-[12px] font-semibold text-white/70">
+              <span className="text-[13px] font-semibold text-white/70">
                 {isAdmin ? 'Admin / Manager Portal' : 'Cashier / Staff Portal'}
               </span>
             </div>
@@ -136,13 +136,13 @@ function LoginShell({ children, step, role }) {
                   <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-white/10">
                     <f.icon className="h-4 w-4 text-mint" />
                   </div>
-                  <span className="text-sm font-medium text-white/80">{f.text}</span>
+                  <span className="text-[15px] font-medium text-white/80">{f.text}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <p className="text-xs text-white/55">© 2026 Duka</p>
+          <p className="text-[13px] text-white/55">© 2026 Duka</p>
         </div>
       </div>
 
@@ -200,36 +200,36 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
 
   return (
     <div className="animate-fade-in">
-      <button onClick={onBack} className="group mb-6 flex items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-ink">
+      <button onClick={onBack} className="group mb-6 flex items-center gap-1.5 text-[13px] font-semibold text-muted transition-colors hover:text-ink">
         <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
         Change role
       </button>
 
       <div className="mb-6">
-        <div className="mb-2 inline-flex items-center gap-2 rounded-md bg-mint px-2.5 py-1.5 text-xs font-semibold text-primary">
+        <div className="mb-2 inline-flex items-center gap-2 rounded-md bg-mint px-2.5 py-1.5 text-[13px] font-semibold text-primary">
           {isAdmin ? <ShieldCheck className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
           {isAdmin ? 'Admin / Manager access' : 'Staff access'}
         </div>
         <h2 className="text-2xl font-bold text-ink">{isAdmin ? 'Admin sign in' : 'Staff sign in'}</h2>
-        <p className="mt-1 text-sm text-muted">Use your Duka account to continue.</p>
+        <p className="mt-1 text-[15px] text-muted">Use your Duka account to continue.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-ink">Email address</label>
+          <label htmlFor="login-email" className="mb-1.5 block text-[15px] font-semibold text-ink">Email address</label>
           <div className="relative w-full">
             <Mail className="absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted" />
             <input id="login-email" type="email" required autoFocus autoComplete="email"
               value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))}
               placeholder={isAdmin ? 'admin@business.co.ke' : 'cashier@branch.co.ke'}
-              className="block h-12 min-w-0 w-full rounded-md border border-line bg-white px-10 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
+              className="block h-12 min-w-0 w-full rounded-md border border-line bg-white px-10 text-[15px] text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
           </div>
         </div>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-3">
-            <label htmlFor="login-password" className="block text-sm font-semibold text-ink">Password</label>
-            <button type="button" onClick={onForgotPassword} className="text-xs font-semibold text-[var(--color-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            <label htmlFor="login-password" className="block text-[15px] font-semibold text-ink">Password</label>
+            <button type="button" onClick={onForgotPassword} className="text-[13px] font-semibold text-[var(--color-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               Forgot password?
             </button>
           </div>
@@ -238,7 +238,7 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
             <input id="login-password" type={showPwd ? 'text' : 'password'} required autoComplete="current-password"
               value={form.password} onChange={e => setForm(p => ({...p, password: e.target.value}))}
               placeholder="Enter your password"
-              className="block h-12 min-w-0 w-full rounded-md border border-line bg-white pl-10 pr-11 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
+              className="block h-12 min-w-0 w-full rounded-md border border-line bg-white pl-10 pr-11 text-[15px] text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
             <button type="button" onClick={() => setShowPwd(v => !v)} aria-label={showPwd ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               {showPwd ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
@@ -247,13 +247,13 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
         </div>
 
         {error && (
-          <div className="flex items-start gap-[10px] rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 animate-scale-in">
+          <div className="flex items-start gap-[10px] rounded-md border border-red-200 bg-red-50 p-3 text-[15px] text-red-700 animate-scale-in">
             <CircleAlert className="mt-[1px] h-4 w-4 flex-shrink-0 text-red-500" />{error}
           </div>
         )}
 
         <button type="submit" disabled={loading} aria-busy={loading}
-          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
+          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
           {loading ? <><LoaderCircle className="h-[18px] w-[18px] animate-spin" />Verifying…</> : <>Continue <ArrowRight className="h-[18px] w-[18px]" /></>}
         </button>
       </form>
@@ -262,7 +262,7 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
         <div className="mt-5 rounded-md border border-line bg-canvas p-3.5">
           <div className="flex items-start gap-2">
             <Info className="mt-[1px] h-[14px] w-[14px] flex-shrink-0 text-primary" />
-            <div className="text-[11px]">
+            <div className="text-[12px]">
               <p className="mb-1.5 font-bold text-ink">Demo credentials</p>
               {isAdmin ? (
                 <div><p className="font-mono text-muted">admin@duka.co.ke</p><p className="font-mono text-muted">admin1234</p></div>
@@ -326,7 +326,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
 
   return (
     <div className="animate-fade-in">
-      <button onClick={onBack} className="flex items-center gap-[6px] text-[12px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
+      <button onClick={onBack} className="flex items-center gap-[6px] text-[13px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
         <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
         Back
       </button>
@@ -339,11 +339,11 @@ function OtpStep({ otpData, onBack, onVerified }) {
           </div>
         </div>
         <h2 className="text-[22px] font-black text-on-surface mb-[4px]">Check your email</h2>
-        <p className="text-[13px] text-on-surface-variant/55">
+        <p className="text-[14px] text-on-surface-variant/55">
           Code sent to <span className="font-semibold text-on-surface">{otpData?.email}</span>
         </p>
         {otpData?.devOtp && (
-          <span className="mt-[8px] text-[11px] font-mono font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-[12px] py-[4px]">
+          <span className="mt-[8px] text-[12px] font-mono font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-[12px] py-[4px]">
             Dev: {otpData.devOtp}
           </span>
         )}
@@ -351,7 +351,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
 
       <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-left">
         <input type="checkbox" checked={rememberDevice} onChange={e => setRememberDevice(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
-        <span><span className="block text-[12px] font-bold text-on-surface">Remember this device for 30 days</span><span className="mt-1 block text-[11px] leading-4 text-on-surface-variant">Only choose this on your personal device, never a shared checkout terminal.</span></span>
+        <span><span className="block text-[13px] font-bold text-on-surface">Remember this device for 30 days</span><span className="mt-1 block text-[12px] leading-4 text-on-surface-variant">Only choose this on your personal device, never a shared checkout terminal.</span></span>
       </label>
 
       <div className="flex gap-[8px] justify-center mb-[20px]" onPaste={handlePaste}>
@@ -371,22 +371,22 @@ function OtpStep({ otpData, onBack, onVerified }) {
       </div>
 
       {error && (
-        <div className="flex items-center gap-[8px] p-[11px] bg-red-50 border border-red-200 rounded-xl text-[13px] text-red-700 mb-[14px] animate-scale-in">
+        <div className="flex items-center gap-[8px] p-[11px] bg-red-50 border border-red-200 rounded-xl text-[14px] text-red-700 mb-[14px] animate-scale-in">
           <CircleAlert className="h-4 w-4 flex-shrink-0 text-red-500" />{error}
         </div>
       )}
 
       <button onClick={handleVerify} disabled={loading||otp.join('').length<6} aria-busy={loading}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
         {loading
           ? <><LoaderCircle className="h-[18px] w-[18px] animate-spin" />Verifying…</>
           : <>Verify & Sign In <BadgeCheck className="h-[18px] w-[18px]" /></>}
       </button>
 
       <div className="flex items-center justify-between mt-[14px]">
-        <p className="text-[12px] text-on-surface-variant/40">{canResend?'':'Expires in '+countdown+'s'}</p>
+        <p className="text-[13px] text-on-surface-variant/40">{canResend?'':'Expires in '+countdown+'s'}</p>
         <button onClick={canResend?handleResend:undefined} disabled={!canResend}
-          className={`text-[12px] font-semibold flex items-center gap-[4px] ${canResend?'text-primary hover:underline':'text-on-surface-variant/30 cursor-not-allowed'}`}>
+          className={`text-[13px] font-semibold flex items-center gap-[4px] ${canResend?'text-primary hover:underline':'text-on-surface-variant/30 cursor-not-allowed'}`}>
           <RefreshCw className="h-[14px] w-[14px]" />
           {canResend?'Resend code':'Resend in '+countdown+'s'}
         </button>
@@ -417,18 +417,18 @@ function ForgotPasswordStep({ onBack }) {
 
   return (
     <div className="animate-fade-in">
-      <button onClick={onBack} className="flex items-center gap-[6px] text-[12px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
+      <button onClick={onBack} className="flex items-center gap-[6px] text-[13px] font-semibold text-on-surface-variant/60 hover:text-on-surface mb-[24px] transition-colors group">
         <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
         Back to login
       </button>
 
       <h2 className="text-[26px] font-black text-on-surface mb-[4px]">Reset Password</h2>
-      <p className="text-[13px] text-on-surface-variant/55 mb-[28px]">
+      <p className="text-[14px] text-on-surface-variant/55 mb-[28px]">
         Enter your email address and we'll send you a link to reset your password.
       </p>
 
       {success ? (
-        <div className="p-[16px] bg-emerald-50 border border-emerald-200 rounded-xl text-[13px] text-emerald-800 space-y-[8px] animate-scale-in">
+        <div className="p-[16px] bg-emerald-50 border border-emerald-200 rounded-xl text-[14px] text-emerald-800 space-y-[8px] animate-scale-in">
           <div className="flex items-center gap-[8px]">
             <CircleCheck className="h-[18px] w-[18px] text-emerald-600" />
             <span className="font-bold">Email Sent</span>
@@ -438,25 +438,25 @@ function ForgotPasswordStep({ onBack }) {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-[14px]">
           <div>
-            <label htmlFor="recovery-email" className="mb-1.5 block text-sm font-semibold text-ink">Email address</label>
+            <label htmlFor="recovery-email" className="mb-1.5 block text-[15px] font-semibold text-ink">Email address</label>
             <div className="relative">
               <Mail className="absolute left-[14px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-on-surface-variant/50" />
               <input id="recovery-email" type="email" required autoFocus autoComplete="email"
                 value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="email@duka.co.ke"
-                className="block w-full rounded-md border border-line bg-white py-3 pl-10 pr-3.5 text-sm text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
+                className="block w-full rounded-md border border-line bg-white py-3 pl-10 pr-3.5 text-[15px] text-ink shadow-sm outline-none placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/20" />
             </div>
           </div>
 
           {error && (
-            <div className="flex items-start gap-[10px] p-[12px] bg-red-50 border border-red-200 rounded-xl text-[13px] text-red-700 animate-scale-in">
+            <div className="flex items-start gap-[10px] p-[12px] bg-red-50 border border-red-200 rounded-xl text-[14px] text-red-700 animate-scale-in">
               <CircleAlert className="mt-[1px] h-4 w-4 flex-shrink-0 text-red-500" />
               {error}
             </div>
           )}
 
           <button type="submit" disabled={loading} aria-busy={loading}
-            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
             {loading ? 'Sending...' : 'Send Reset Link'}
           </button>
         </form>

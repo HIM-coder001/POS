@@ -73,9 +73,9 @@ export default function Customers() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
                   <h1 className="text-[20px] font-extrabold text-on-surface">Customer Directory</h1>
-                  <p className="text-[13px] text-on-surface-variant/60 mt-0.5">{total} registered customers</p>
+                  <p className="text-[14px] text-on-surface-variant/60 mt-0.5">{total} registered customers</p>
                 </div>
-              <button onClick={() => setShowAdd(true)} className="btn-primary w-full sm:w-auto min-h-12" style={{ backgroundColor: 'var(--color-primary)', color: '#fff' }}>
+              <button onClick={() => setShowAdd(true)} className="btn-primary w-full sm:w-auto min-h-12" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
                 <span className="material-symbols-outlined text-xl">person_add</span>Add Customer
               </button>
             </div>
@@ -101,27 +101,27 @@ export default function Customers() {
                   <button key={c._id} onClick={() => viewCustomer(c._id)}
                     className={`w-full card p-4 flex items-center gap-3 text-left transition-all hover:shadow-card-hover ${
                       selected?._id === c._id ? 'ring-2 ring-primary/30' : ''}`}>
-                    <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold text-[15px] flex-shrink-0"
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center text-on-primary font-bold text-[16px] flex-shrink-0"
                       style={{ background: 'var(--color-primary)' }}>
                       {c.name?.[0]}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-[13px] font-bold text-on-surface truncate">{c.name}</h3>
-                        <span className={`badge text-[10px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
+                        <h3 className="text-[14px] font-bold text-on-surface truncate">{c.name}</h3>
+                        <span className={`badge text-[12px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
                       </div>
-                      <p className="text-[12px] text-on-surface-variant/60 font-mono mt-0.5">{c.phone}</p>
+                      <p className="text-[13px] text-on-surface-variant/60 font-mono mt-0.5">{c.phone}</p>
                     </div>
                     <div className="text-right flex-shrink-0 hidden sm:block">
-                      <p className="text-[13px] font-bold font-mono text-primary">{fmt(c.totalSpend)}</p>
-                      <p className="text-[11px] text-on-surface-variant/55">{c.totalVisits} visits</p>
+                      <p className="text-[14px] font-bold font-mono text-primary">{fmt(c.totalSpend)}</p>
+                      <p className="text-[12px] text-on-surface-variant/55">{c.totalVisits} visits</p>
                     </div>
                   </button>
                 ))}
                 {!loading && !customers.length && (
                   <div className="text-center py-16 text-on-surface-variant/30">
                     <span className="material-symbols-outlined text-5xl block mb-2">group_off</span>
-                    <p className="text-[13px]">No customers found</p>
+                    <p className="text-[14px]">No customers found</p>
                   </div>
                 )}
               </div>
@@ -133,7 +133,7 @@ export default function Customers() {
             {!selected ? (
               <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant p-6">
                 <span className="material-symbols-outlined text-6xl mb-4 opacity-20">person</span>
-                <p className="text-[13px] text-center">Select a customer to view their details</p>
+                <p className="text-[14px] text-center">Select a customer to view their details</p>
               </div>
             ) : detailLoading ? (
               <div className="flex-1 flex items-center justify-center"><span className="material-symbols-outlined animate-spin text-primary text-3xl">progress_activity</span></div>
@@ -147,20 +147,20 @@ export default function Customers() {
                     </div>
                     <div>
                       <h2 className="text-[17px] font-bold">{selected.name}</h2>
-                      <p className="text-xs opacity-80 font-mono">{selected.phone}</p>
+                      <p className="text-[13px] opacity-80 font-mono">{selected.phone}</p>
                     </div>
                   </div>
                   <div className="relative z-10 grid grid-cols-3 gap-4">
                     <div className="text-center bg-white/10 rounded-lg p-4">
-                      <p className="text-xs opacity-70">Loyalty</p>
+                      <p className="text-[13px] opacity-70">Loyalty</p>
                       <p className="text-lg font-bold">{selected.loyaltyPoints?.toLocaleString()}</p>
                     </div>
                     <div className="text-center bg-white/10 rounded-lg p-4">
-                      <p className="text-xs opacity-70">Total Spend</p>
+                      <p className="text-[13px] opacity-70">Total Spend</p>
                       <p className="text-lg font-bold">{(selected.totalSpend / 1000).toFixed(0)}K</p>
                     </div>
                     <div className="text-center bg-white/10 rounded-lg p-4">
-                      <p className="text-xs opacity-70">Visits</p>
+                      <p className="text-[13px] opacity-70">Visits</p>
                       <p className="text-lg font-bold">{selected.totalVisits}</p>
                     </div>
                   </div>
@@ -168,34 +168,34 @@ export default function Customers() {
                 <div className="p-6 space-y-6">
                   {/* Tier badge */}
                   <div className="flex items-center gap-2">
-                    <span className={`px-4 py-1 text-sm font-bold rounded-full ${TIERS[selected.tier]}`}>
+                    <span className={`px-4 py-1 text-[15px] font-bold rounded-full ${TIERS[selected.tier]}`}>
                       {selected.tier} Member
                     </span>
-                    <span className="text-xs text-on-surface-variant">
+                    <span className="text-[13px] text-on-surface-variant">
                       {selected.lastPurchase ? `Last: ${new Date(selected.lastPurchase).toLocaleDateString('en-KE')}` : 'No purchases'}
                     </span>
                   </div>
                   {/* Contact */}
                   {selected.email && (
-                    <div className="flex items-center gap-2 text-[13px] text-on-surface-variant">
-                      <span className="material-symbols-outlined text-sm">email</span>{selected.email}
+                    <div className="flex items-center gap-2 text-[14px] text-on-surface-variant">
+                      <span className="material-symbols-outlined text-[15px]">email</span>{selected.email}
                     </div>
                   )}
                   {/* Purchase History */}
                   <div>
-                    <h4 className="text-[13px] font-bold text-on-surface mb-4">Recent Purchases</h4>
+                    <h4 className="text-[14px] font-bold text-on-surface mb-4">Recent Purchases</h4>
                     <div className="space-y-2">
                       {(selected.purchaseHistory || []).slice(-5).reverse().map((h, i) => (
                         <div key={i} className="flex justify-between items-center p-4 bg-surface-container rounded-lg">
                           <div>
-                            <p className="text-[13px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
-                            <p className="text-xs text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
+                            <p className="text-[14px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
+                            <p className="text-[13px] text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
                           </div>
-                          <span className="font-mono text-sm font-bold text-primary">{fmt(h.amount)}</span>
+                          <span className="font-mono text-[15px] font-bold text-primary">{fmt(h.amount)}</span>
                         </div>
                       ))}
                       {!selected.purchaseHistory?.length && (
-                        <p className="text-xs text-on-surface-variant py-4 text-center">No purchase history</p>
+                        <p className="text-[13px] text-on-surface-variant py-4 text-center">No purchase history</p>
                       )}
                     </div>
                   </div>
