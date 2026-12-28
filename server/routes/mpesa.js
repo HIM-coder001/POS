@@ -1,56 +1,73 @@
 const express = require('express');
-const router  = express.Router();
-const axios   = require('axios');
+const crypto = require('crypto');
+const { z } = require('zod');
+const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
-const { mpesaLimiter } = require('../middleware/rateLimiter');
+const { mpesaLimiter, stkQueryLimiter } = require('../middleware/rateLimiter');
+const { validateBody, validateParams } = require('../middleware/zodValidate');
+const { requiredNumber } = require('../validators/common');
 const MpesaCallback = require('../models/MpesaCallback');
+const daraja = require('../services/daraja');
+const { applyStkQueryResult, mapStkQueryResult } = require('../services/reconciler');
 const logger = require('../utils/logger');
 const { tenantFilter, businessIdOf, businessFilter } = require('../utils/tenant');
+const { round2 } = require('../utils/money');
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+const CALLBACK_ACK = { ResultCode: 0, ResultDesc: 'Accepted' };
+const DEFAULT_BRANCH = 'Nairobi Main Branch';
+const STK_MAX_AMOUNT = 1_000_000;
 
-const getMpesaToken = async () => {
-  const isSandbox = process.env.MPESA_ENV === 'sandbox';
-  const url = isSandbox
-    ? 'https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials'
-    : 'https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials';
+// In-process dedupe for concurrent requests sharing an idempotency key. The unique
+// partial index on (businessId, idempotencyKey) covers cross-process races.
+const inflightStkPushes = new Map();
 
-  const auth = Buffer.from(
-    `${process.env.MPESA_CONSUMER_KEY}:${process.env.MPESA_CONSUMER_SECRET}`
-  ).toString('base64');
-
-  const { data } = await axios.get(url, {
-    headers: { Authorization: `Basic ${auth}` },
-    timeout: 10000,
-  });
-  if (!data.access_token) throw new Error('Empty token from Safaricom OAuth');
-  return data.access_token;
-};
-
-const getTimestamp = () => {
-  const eat = new Date(Date.now() + 3 * 3600 * 1000);
-  return eat.toISOString().replace(/[-T:.Z]/g, '').slice(0, 14);
-};
-
-const getPassword = (shortcode, passkey, timestamp) =>
-  Buffer.from(`${shortcode}${passkey}${timestamp}`).toString('base64');
+const sendCallbackAck = (res) => res.status(200).json({ ...CALLBACK_ACK });
 
 const formatPhone = (phone) => {
-  let p = String(phone).replace(/\D/g, '');
-  if (p.startsWith('0'))    p = '254' + p.slice(1);
-  if (p.startsWith('+'))    p = p.slice(1);
-  if (!p.startsWith('254')) p = '254' + p;
-  return p;
+  const digits = String(phone || '').replace(/\D/g, '');
+  const normalized = digits.startsWith('0')
+    ? `254${digits.slice(1)}`
+    : digits.startsWith('254')
+      ? digits
+      : `254${digits}`;
+  return normalized;
 };
 
-const validateEnv = () => {
-  const required = ['MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_SHORTCODE', 'MPESA_PASSKEY', 'MPESA_CALLBACK_URL'];
-  const missing  = required.filter(k => !process.env[k]);
-  if (missing.length) throw new Error(`M-Pesa not configured. Missing: ${missing.join(', ')}`);
-  if (process.env.MPESA_ENV !== 'sandbox' && process.env.MPESA_CALLBACK_URL?.includes('yourdomain')) {
-    throw new Error('MPESA_CALLBACK_URL must be a real HTTPS URL in production.');
-  }
-};
+const isValidKenyanPhone = (value) => /^254[1-9]\d{8}$/.test(formatPhone(value));
+
+const emptyToUndefined = (value) =>
+  value === '' || value === undefined || value === null ? undefined : value;
+
+const stkPushSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .min(9, 'Phone number is too short')
+    .max(16, 'Phone number is too long')
+    .refine(isValidKenyanPhone, 'Enter a valid Kenyan phone number'),
+  amount: requiredNumber({ min: 1, max: STK_MAX_AMOUNT, message: 'Enter a valid amount' }),
+  orderId: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).max(100).optional()
+  ),
+  idempotencyKey: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).max(128).optional()
+  ),
+}).strip();
+
+const checkoutIdParamSchema = z.object({
+  checkoutRequestId: z.string().trim().min(1).max(100),
+}).strip();
+
+const queryBodySchema = z.object({
+  checkoutRequestId: z
+    .string()
+    .trim()
+    .min(5, 'Invalid checkoutRequestId')
+    .max(100, 'Invalid checkoutRequestId')
+    .regex(/^[A-Za-z0-9_.-]+$/, 'Invalid checkoutRequestId'),
+}).strip();
 
 const classifyPurpose = (orderId) => {
   const value = String(orderId || '').trim().toUpperCase();
@@ -61,7 +78,11 @@ const classifyPurpose = (orderId) => {
 
 const parseCallbackMeta = (CallbackMetadata) => {
   const meta = {};
-  (CallbackMetadata?.Item || []).forEach(item => { meta[item.Name] = item.Value; });
+  if (Array.isArray(CallbackMetadata?.Item)) {
+    for (const item of CallbackMetadata.Item) {
+      if (item && typeof item.Name === 'string') meta[item.Name] = item.Value;
+    }
+  }
   return meta;
 };
 
@@ -69,259 +90,467 @@ const normalizeIp = (ip) => String(ip || '').replace(/^::ffff:/, '');
 
 const isAllowedCallbackSource = (req) => {
   const allowlist = (process.env.MPESA_CALLBACK_IP_ALLOWLIST || '')
-    .split(',').map(ip => normalizeIp(ip.trim())).filter(Boolean);
-  if (allowlist.length === 0) return true; // not configured — accept (Safaricom has no stable IP list)
+    .split(',')
+    .map((ip) => normalizeIp(ip.trim()))
+    .filter(Boolean);
+  if (allowlist.length === 0) return true;
   return allowlist.includes(normalizeIp(req.ip));
 };
 
+const timingSafeTokenEqual = (provided, expected) => {
+  if (typeof provided !== 'string' || !provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+};
+
+const isSamePhone = (storedPhone, normalizedPhone) => {
+  if (!storedPhone) return true; // legacy rows did not persist the STK phone
+  const storedDigits = String(storedPhone).replace(/\D/g, '').slice(-9);
+  const requestDigits = String(normalizedPhone).replace(/\D/g, '').slice(-9);
+  return storedDigits === requestDigits;
+};
+
+const isMatchingIdempotentPayment = (doc, stkAmount, normalizedPhone) =>
+  Number(doc?.requestedAmount) === stkAmount && isSamePhone(doc?.phone, normalizedPhone);
+
+const buildReplayEnvelope = (doc) => ({
+  success: true,
+  checkoutRequestId: doc.checkoutRequestId,
+  merchantRequestId: doc.merchantRequestId,
+  message:
+    doc.status === 'pending'
+      ? 'Payment request already in progress'
+      : 'Payment request already processed',
+  idempotentReplay: true,
+  status: doc.status,
+});
+
+const idempotencyConflict = () => ({
+  status: 409,
+  body: { message: 'Idempotency key already used for a different payment request' },
+});
+
 // ── POST /api/mpesa/stk-push ──────────────────────────────────────────────────
-router.post('/stk-push', protect, mpesaLimiter, async (req, res) => {
-  try {
-    validateEnv();
+router.post('/stk-push', protect, mpesaLimiter, validateBody(stkPushSchema), async (req, res) => {
+  const stkAmount = Math.max(1, Math.ceil(round2(Number(req.body.amount))));
+  const normalizedPhone = formatPhone(req.body.phone);
+  const orderId = req.body.orderId;
+  const businessId = businessIdOf(req.user);
+  const key = String(req.get('idempotency-key') || req.body.idempotencyKey || '').trim();
 
-    const { phone, amount, orderId } = req.body;
-    if (!phone || !amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-      return res.status(400).json({ message: 'A valid phone and positive amount are required' });
+  if (key.length > 128) {
+    return res.status(422).json({ message: 'Idempotency key must be 128 characters or fewer' });
+  }
+
+  const runPush = async () => {
+    if (key) {
+      const existing = await MpesaCallback.findOne({ businessId, idempotencyKey: key });
+      if (existing) {
+        if (!isMatchingIdempotentPayment(existing, stkAmount, normalizedPhone)) {
+          return idempotencyConflict();
+        }
+        return { status: 200, body: buildReplayEnvelope(existing) };
+      }
     }
 
-    const formattedPhone = formatPhone(phone);
-    const roundedAmount  = Math.max(1, Math.ceil(Number(amount)));
-    const token          = await getMpesaToken();
-    const timestamp      = getTimestamp();
-    const shortcode      = process.env.MPESA_SHORTCODE;
-    const password       = getPassword(shortcode, process.env.MPESA_PASSKEY, timestamp);
-    const baseUrl        = process.env.MPESA_ENV === 'sandbox'
-      ? 'https://sandbox.safaricom.co.ke'
-      : 'https://api.safaricom.co.ke';
-
-    const isTill          = /^[89]/.test(String(shortcode));
-    const transactionType = isTill ? 'CustomerBuyGoodsOnline' : 'CustomerPayBillOnline';
-
-    const payload = {
-      BusinessShortCode: shortcode,
-      Password:          password,
-      Timestamp:         timestamp,
-      TransactionType:   transactionType,
-      Amount:            roundedAmount,
-      PartyA:            formattedPhone,
-      PartyB:            shortcode,
-      PhoneNumber:       formattedPhone,
-      CallBackURL:       process.env.MPESA_CALLBACK_URL,
-      AccountReference:  String(orderId || 'POS').slice(0, 12),
-      TransactionDesc:   'POS Payment',
-    };
-
-    logger.debug(`STK Push → phone=${formattedPhone}, amount=${roundedAmount}`);
-
-    const { data } = await axios.post(
-      `${baseUrl}/mpesa/stkpush/v1/processrequest`,
-      payload,
-      { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, timeout: 15000 }
-    );
-
-    if (data.ResponseCode !== '0') {
-      return res.status(400).json({
-        message: data.ResponseDescription || 'STK Push rejected by Safaricom',
-        darajaError: data,
-      });
-    }
-
-    // Persist as 'pending' in MongoDB (survives server restarts)
-    await MpesaCallback.findOneAndUpdate(
-      { checkoutRequestId: data.CheckoutRequestID },
-      {
-        checkoutRequestId: data.CheckoutRequestID,
-        merchantRequestId: data.MerchantRequestID,
-        businessId: businessIdOf(req.user),
-        user: req.user._id,
-        branch: req.user.branch,
-        orderId: orderId ? String(orderId).slice(0, 100) : undefined,
-        purpose: classifyPurpose(orderId),
-        requestedAmount: roundedAmount,
-        status: 'pending',
-      },
-      { upsert: true, new: true }
-    );
-
-    logger.info(`STK Push sent: ${data.CheckoutRequestID} | KES ${roundedAmount} | ${formattedPhone}`);
-
-    res.json({
-      success:           true,
-      checkoutRequestId: data.CheckoutRequestID,
-      merchantRequestId: data.MerchantRequestID,
-      message:           'STK Push sent — waiting for customer PIN.',
+    const data = await daraja.stkPush({
+      phone: normalizedPhone,
+      amount: stkAmount,
+      accountReference: orderId ? String(orderId) : 'POS',
+      transactionDesc: 'POS Payment',
     });
 
+    if (data?.ResponseCode !== '0') {
+      return {
+        status: 400,
+        body: {
+          message: data?.ResponseDescription || 'STK Push rejected by Safaricom',
+          darajaError: data,
+        },
+      };
+    }
+
+    const doc = {
+      checkoutRequestId: data.CheckoutRequestID,
+      merchantRequestId: data.MerchantRequestID,
+      businessId,
+      user: req.user._id,
+      branch: req.user.branch || DEFAULT_BRANCH,
+      orderId: orderId ? String(orderId).slice(0, 100) : undefined,
+      idempotencyKey: key || undefined,
+      purpose: classifyPurpose(orderId),
+      requestedAmount: stkAmount,
+      status: 'pending',
+      phone: normalizedPhone,
+    };
+
+    try {
+      await MpesaCallback.create(doc);
+    } catch (createErr) {
+      if (createErr?.code === 11000 && key) {
+        const winner = await MpesaCallback.findOne({ businessId, idempotencyKey: key });
+        if (winner) {
+          if (!isMatchingIdempotentPayment(winner, stkAmount, normalizedPhone)) {
+            return idempotencyConflict();
+          }
+          return { status: 200, body: buildReplayEnvelope(winner) };
+        }
+      }
+      throw createErr;
+    }
+
+    logger.info('STK push sent', {
+      checkoutRequestId: data.CheckoutRequestID,
+      businessId: businessId ? String(businessId) : null,
+      amount: stkAmount,
+    });
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        checkoutRequestId: data.CheckoutRequestID,
+        merchantRequestId: data.MerchantRequestID,
+        message: 'STK Push sent — waiting for customer PIN.',
+      },
+    };
+  };
+
+  try {
+    let outcome;
+    if (key) {
+      const inflightKey = `${String(businessId || 'legacy')}:${key}`;
+      const inflight = inflightStkPushes.get(inflightKey);
+      if (inflight) {
+        if (inflight.amount !== stkAmount || inflight.phone !== normalizedPhone) {
+          outcome = idempotencyConflict();
+        } else {
+          outcome = await inflight.promise;
+        }
+      } else {
+        const entry = { amount: stkAmount, phone: normalizedPhone, promise: null };
+        entry.promise = runPush().finally(() => {
+          if (inflightStkPushes.get(inflightKey) === entry) {
+            inflightStkPushes.delete(inflightKey);
+          }
+        });
+        inflightStkPushes.set(inflightKey, entry);
+        outcome = await entry.promise;
+      }
+    } else {
+      outcome = await runPush();
+    }
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
-    const de = err.response?.data;
-    logger.error(`STK Push Error: ${de?.errorMessage || err.message}`);
-    res.status(500).json({
-      message:   de?.errorMessage || de?.ResponseDescription || err.message,
-      errorCode: de?.errorCode,
+    logger.error('STK push failed', {
+      businessId: businessId ? String(businessId) : null,
+      error: err?.message || 'Unknown error',
+    });
+    if (err?.isMpesaConfigError) {
+      return res.status(503).json({ success: false, message: err.message });
+    }
+    const isTimeout =
+      err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT' || /timed out/i.test(err?.message || '');
+    return res.status(isTimeout ? 504 : 502).json({
+      success: false,
+      message: 'Unable to reach M-Pesa right now. Please try again or confirm status before retrying.',
+      ...(err?.errorCode ? { errorCode: err.errorCode } : {}),
     });
   }
 });
 
-// ── POST /api/mpesa/callback — Safaricom hits this after customer acts ─────────
-// Note: no protect middleware — Safaricom calls this directly
-router.post('/callback', express.json(), async (req, res) => {
+// ── POST /api/mpesa/callback — Safaricom calls this without an auth token ──────
+// Authentication uses network allowlist (optional), shared callback token
+// (optional), and correlation with an existing pending STK request + exact amount
+// + unique receipt reference. Always ACK HTTP 200 so Safaricom does not retry
+// storms on forged or transient-failure callbacks.
+router.post('/callback', async (req, res) => {
+  let checkoutRequestId;
   try {
     if (!isAllowedCallbackSource(req)) {
-      logger.warn(`Rejected M-Pesa callback from unauthorized IP: ${req.ip}`);
-      return res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+      logger.warn('Rejected M-Pesa callback from unauthorized IP', { ip: req.ip });
+      return sendCallbackAck(res);
     }
 
-    const { Body } = req.body || {};
-    if (!Body?.stkCallback) return res.json({ ResultCode: 0, ResultDesc: 'Accepted' });
-
-    const { ResultCode, ResultDesc, CallbackMetadata, CheckoutRequestID } = Body.stkCallback;
-    const entry = await MpesaCallback.findOne({ checkoutRequestId: CheckoutRequestID });
-
-    // Never create payment records from unauthenticated, unknown callbacks.
-    if (!entry) return res.json({ ResultCode: 0, ResultDesc: 'Accepted' });
-
-    if (entry.status !== 'pending') {
-      // A payment confirmed via the fallback status query can still receive its receipt.
-      if (entry.status === 'success' && !entry.mpesaRef && Number(ResultCode) === 0) {
-        const meta = parseCallbackMeta(CallbackMetadata);
-        if (meta.MpesaReceiptNumber && Number(meta.Amount) === entry.requestedAmount) {
-          await MpesaCallback.updateOne(
-            { _id: entry._id, status: 'success', mpesaRef: null },
-            {
-              $set: {
-                mpesaRef: meta.MpesaReceiptNumber,
-                amount: meta.Amount,
-                phone: meta.PhoneNumber,
-              },
-            }
-          );
-        }
-      }
-      return res.json({ ResultCode: 0, ResultDesc: 'Accepted' });
+    const expectedToken = String(process.env.MPESA_CALLBACK_TOKEN || '');
+    if (expectedToken && !timingSafeTokenEqual(req.query?.token, expectedToken)) {
+      logger.warn('Rejected M-Pesa callback with invalid callback token', { ip: req.ip });
+      return sendCallbackAck(res);
     }
 
-    if (ResultCode === 0) {
-      const meta = parseCallbackMeta(CallbackMetadata);
+    const stkCallback = req.body?.Body?.stkCallback;
+    if (!stkCallback || typeof stkCallback !== 'object' || Array.isArray(stkCallback)) {
+      logger.warn('Malformed M-Pesa callback payload');
+      return sendCallbackAck(res);
+    }
 
-      logger.info(`M-Pesa paid: ${CheckoutRequestID} | receipt=${meta.MpesaReceiptNumber} | KES ${meta.Amount}`);
+    checkoutRequestId =
+      typeof stkCallback.CheckoutRequestID === 'string' ? stkCallback.CheckoutRequestID.trim() : '';
+    const numericResultCode = Number(stkCallback.ResultCode);
+    if (
+      !checkoutRequestId ||
+      checkoutRequestId.length > 100 ||
+      stkCallback.ResultCode === '' ||
+      (typeof stkCallback.ResultCode !== 'number' && typeof stkCallback.ResultCode !== 'string') ||
+      stkCallback.ResultCode === undefined ||
+      stkCallback.ResultCode === null ||
+      !Number.isFinite(numericResultCode)
+    ) {
+      logger.warn('Malformed M-Pesa callback identifiers');
+      return sendCallbackAck(res);
+    }
 
-      if (!meta.MpesaReceiptNumber || Number(meta.Amount) !== entry.requestedAmount) {
-        await MpesaCallback.updateOne(
-          { _id: entry._id, status: 'pending' },
-          {
-            $set: {
-              status: 'failed',
-              resultDesc: 'Payment amount or receipt could not be reconciled',
-              resultCode: -1,
-            },
-          }
-        );
-        return res.json({ ResultCode: 0, ResultDesc: 'Accepted' });
-      }
+    const resultDesc = String(stkCallback.ResultDesc || '').slice(0, 500);
 
-      // Atomic pending → success transition; a replayed callback becomes a no-op.
+    if (numericResultCode !== 0) {
+      const nextStatus = numericResultCode === 1032 ? 'cancelled' : 'failed';
+      logger.warn('M-Pesa payment request not completed', {
+        checkoutRequestId,
+        resultCode: numericResultCode,
+        status: nextStatus,
+      });
       await MpesaCallback.findOneAndUpdate(
-        { _id: entry._id, status: 'pending' },
+        { checkoutRequestId, status: 'pending' },
+        { $set: { status: nextStatus, resultCode: numericResultCode, resultDesc } },
+        { new: true }
+      );
+      return sendCallbackAck(res);
+    }
+
+    const entry = await MpesaCallback.findOne({ checkoutRequestId });
+    if (!entry || entry.status !== 'pending') return sendCallbackAck(res);
+
+    const meta = parseCallbackMeta(stkCallback.CallbackMetadata);
+    const amount = meta.Amount !== undefined ? Number(meta.Amount) : NaN;
+    const mpesaRef =
+      meta.MpesaReceiptNumber !== undefined && meta.MpesaReceiptNumber !== null
+        ? String(meta.MpesaReceiptNumber).trim()
+        : '';
+    const expectedAmount = Number(entry.requestedAmount);
+    const amountMatches =
+      Number.isFinite(amount) &&
+      amount > 0 &&
+      Number.isFinite(expectedAmount) &&
+      Math.abs(round2(amount) - round2(expectedAmount)) < 0.001;
+
+    if (!amountMatches || !mpesaRef) {
+      logger.error('M-Pesa callback failed verification', {
+        checkoutRequestId,
+        expectedAmount: entry.requestedAmount,
+        receivedAmount: Number.isFinite(amount) ? amount : null,
+        hasReceipt: Boolean(mpesaRef),
+      });
+      await MpesaCallback.findOneAndUpdate(
+        { checkoutRequestId, status: 'pending' },
         {
           $set: {
-            status:   'success',
-            mpesaRef: meta.MpesaReceiptNumber,
-            amount:   meta.Amount,
-            phone:    meta.PhoneNumber,
-            resultDesc: ResultDesc,
-            resultCode: ResultCode,
+            status: 'failed',
+            resultCode: -1,
+            resultDesc: !amountMatches
+              ? 'Amount mismatch'
+              : 'Payment amount or receipt could not be reconciled',
           },
         },
         { new: true }
       );
-    } else {
-      const isCancelled = Number(ResultCode) === 1032;
-      logger.warn(`M-Pesa ${isCancelled ? 'cancelled' : 'failed'}: ${CheckoutRequestID} | ${ResultCode} ${ResultDesc}`);
-
-      await MpesaCallback.updateOne(
-        { _id: entry._id, status: 'pending' },
-        {
-          $set: {
-            status:     isCancelled ? 'cancelled' : 'failed',
-            resultDesc: ResultDesc,
-            resultCode: ResultCode,
-          },
-        }
-      );
+      return sendCallbackAck(res);
     }
 
-    res.json({ ResultCode: 0, ResultDesc: 'Accepted' }); // always ACK Safaricom
+    const receiptOwner = await MpesaCallback.findOne({
+      mpesaRef,
+      checkoutRequestId: { $ne: checkoutRequestId },
+      status: 'success',
+    });
+    const receiptBelongsToAnother =
+      receiptOwner &&
+      ((receiptOwner.checkoutRequestId !== undefined &&
+        String(receiptOwner.checkoutRequestId) !== String(checkoutRequestId)) ||
+        (receiptOwner._id !== undefined &&
+          entry._id !== undefined &&
+          String(receiptOwner._id) !== String(entry._id)));
 
+    if (receiptBelongsToAnother) {
+      logger.error('M-Pesa callback receipt reference already claimed', {
+        checkoutRequestId,
+        mpesaRef,
+      });
+      await MpesaCallback.findOneAndUpdate(
+        { checkoutRequestId, status: 'pending' },
+        {
+          $set: {
+            status: 'failed',
+            resultCode: -1,
+            resultDesc: 'Duplicate M-Pesa receipt reference',
+          },
+        },
+        { new: true }
+      );
+      return sendCallbackAck(res);
+    }
+
+    const update = {
+      status: 'success',
+      amount,
+      mpesaRef,
+      resultCode: 0,
+      resultDesc,
+    };
+    if (meta.PhoneNumber !== undefined) update.phone = String(meta.PhoneNumber);
+
+    try {
+      const updated = await MpesaCallback.findOneAndUpdate(
+        { checkoutRequestId, status: 'pending' },
+        { $set: update },
+        { new: true }
+      );
+      if (updated) {
+        logger.info('M-Pesa payment confirmed', {
+          checkoutRequestId,
+          amount,
+        });
+      }
+    } catch (updateErr) {
+      if (updateErr?.code === 11000) {
+        // Unique mpesaRef race: another document won the receipt claim.
+        logger.error('M-Pesa receipt unique index collision on callback', {
+          checkoutRequestId,
+          mpesaRef,
+        });
+        return sendCallbackAck(res);
+      }
+      throw updateErr;
+    }
+
+    return sendCallbackAck(res);
   } catch (err) {
-    logger.error(`M-Pesa callback parse error: ${err.message}`);
-    res.json({ ResultCode: 0, ResultDesc: 'Accepted' }); // always ACK even on error
+    logger.error('M-Pesa callback processing failed', {
+      checkoutRequestId,
+      error: err?.message || 'Unknown error',
+    });
+    return sendCallbackAck(res);
   }
 });
 
-// ── GET /api/mpesa/status/:checkoutRequestId — frontend polls this ────────────
-router.get('/status/:checkoutRequestId', protect, async (req, res) => {
-  try {
-    const entry = await MpesaCallback.findOne({
-      checkoutRequestId: req.params.checkoutRequestId,
-      user: req.user._id,
-      ...tenantFilter(req.user),
-    }).select('-__v');
-
-    if (!entry) return res.json({ status: 'pending' });
-    res.json(entry);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+// ── GET /api/mpesa/status/:checkoutRequestId — local DB status polled by UI ────
+// Scoped to tenant + branch (when the user has a branch) rather than creator only
+// so staff on a shared branch till can observe payment completion.
+router.get(
+  '/status/:checkoutRequestId',
+  protect,
+  validateParams(checkoutIdParamSchema),
+  async (req, res) => {
+    try {
+      const query = MpesaCallback.findOne({
+        checkoutRequestId: req.params.checkoutRequestId,
+        ...tenantFilter(req.user),
+      });
+      const entry = await (typeof query?.select === 'function' ? query.select('-__v') : query);
+      res.set('Cache-Control', 'no-store');
+      if (!entry) return res.status(404).json({ message: 'Payment request not found' });
+      return res.json(entry);
+    } catch (err) {
+      res.set('Cache-Control', 'no-store');
+      logger.error('M-Pesa status lookup failed', { error: err?.message });
+      return res.status(500).json({ message: 'Unable to load payment status' });
+    }
   }
-});
+);
 
 // ── POST /api/mpesa/query — manual Daraja status query (fallback) ─────────────
-router.post('/query', protect, async (req, res) => {
+router.post('/query', protect, stkQueryLimiter, validateBody(queryBodySchema), async (req, res) => {
+  const { checkoutRequestId } = req.body;
   try {
-    validateEnv();
-    const { checkoutRequestId } = req.body;
-    if (!checkoutRequestId) return res.status(400).json({ message: 'checkoutRequestId is required' });
-    const ownedEntry = await MpesaCallback.findOne({
+    const localEntry = await MpesaCallback.findOne({
       checkoutRequestId,
-      user: req.user._id,
       ...tenantFilter(req.user),
     });
-    if (!ownedEntry) return res.status(404).json({ message: 'Payment request not found' });
+    if (!localEntry) return res.status(404).json({ message: 'Payment request not found' });
 
-    const token     = await getMpesaToken();
-    const timestamp = getTimestamp();
-    const shortcode = process.env.MPESA_SHORTCODE;
-    const password  = getPassword(shortcode, process.env.MPESA_PASSKEY, timestamp);
-    const baseUrl   = process.env.MPESA_ENV === 'sandbox'
-      ? 'https://sandbox.safaricom.co.ke'
-      : 'https://api.safaricom.co.ke';
-
-    const { data } = await axios.post(
-      `${baseUrl}/mpesa/stkpushquery/v1/query`,
-      { BusinessShortCode: shortcode, Password: password, Timestamp: timestamp, CheckoutRequestID: checkoutRequestId },
-      { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
-    );
-
-    // If Safaricom confirms payment before the callback lands, record it locally so
-    // the sale can still be completed (receipt is filled in when the callback arrives).
-    if (Number(data.ResultCode) === 0 && ownedEntry.status === 'pending') {
-      await MpesaCallback.updateOne(
-        { _id: ownedEntry._id, status: 'pending' },
-        {
-          $set: {
-            status: 'success',
-            amount: ownedEntry.requestedAmount,
-            resultDesc: data.ResultDesc || 'Confirmed via status query',
-            resultCode: 0,
-          },
-        }
-      );
+    if (localEntry.status !== 'pending') {
+      try {
+        await MpesaCallback.updateOne(
+          { checkoutRequestId, status: localEntry.status },
+          { $set: { lastCheckedAt: new Date() } }
+        );
+      } catch (touchErr) {
+        logger.warn('M-Pesa lastCheckedAt update failed', { checkoutRequestId });
+      }
+      const localCode =
+        localEntry.resultCode !== undefined && localEntry.resultCode !== null
+          ? Number(localEntry.resultCode)
+          : localEntry.status === 'success'
+            ? 0
+            : undefined;
+      const desc = localEntry.resultDesc || (localEntry.status === 'success' ? 'Payment confirmed' : '');
+      return res.json({
+        ...(localEntry.status === 'success' ? { ResponseCode: '0' } : {}),
+        ...(localCode !== undefined ? { ResultCode: localCode, resultCode: localCode } : {}),
+        ResultDesc: desc,
+        resultDesc: desc,
+        checkoutRequestId,
+        status: localEntry.status,
+        amount: localEntry.amount ?? localEntry.requestedAmount,
+        ...(localEntry.mpesaRef ? { mpesaRef: localEntry.mpesaRef } : {}),
+      });
     }
 
-    res.json(data);
+    const data = await daraja.queryStkStatus({ checkoutRequestId });
+    const mapped = mapStkQueryResult(data, localEntry);
+    await applyStkQueryResult(checkoutRequestId, data, localEntry);
+
+    const darajaCode = data?.ResultCode ?? data?.resultCode;
+    const responseCode =
+      darajaCode !== undefined
+        ? darajaCode
+        : mapped.status !== 'pending'
+          ? mapped.set.resultCode
+          : undefined;
+    const responseDesc = data?.ResultDesc || data?.resultDesc || mapped.set.resultDesc || '';
+    const mpesaRef = mapped.set.mpesaRef || localEntry.mpesaRef;
+
+    return res.json({
+      ...(data && typeof data === 'object' ? data : {}),
+      ...(responseCode !== undefined ? { ResultCode: responseCode, resultCode: responseCode } : {}),
+      ResultDesc: responseDesc,
+      resultDesc: responseDesc,
+      checkoutRequestId,
+      status: mapped.status,
+      ...(mpesaRef ? { mpesaRef } : {}),
+      ...(mapped.set.amount !== undefined ? { amount: mapped.set.amount } : {}),
+    });
   } catch (err) {
-    const de = err.response?.data;
-    logger.error(`M-Pesa Query Error: ${de?.errorMessage || err.message}`);
-    res.status(500).json({ message: de?.errorMessage || err.message, errorCode: de?.errorCode });
+    if (err?.isProcessing || err?.errorCode === '500.001.1001') {
+      try {
+        await MpesaCallback.updateOne(
+          { checkoutRequestId, status: 'pending' },
+          { $set: { lastCheckedAt: new Date() } }
+        );
+      } catch (touchErr) {
+        logger.warn('M-Pesa lastCheckedAt update failed', { checkoutRequestId });
+      }
+      const processingDesc = 'The service request is still processing';
+      return res.status(200).json({
+        status: 'pending',
+        errorCode: '500.001.1001',
+        ResultDesc: processingDesc,
+        resultDesc: processingDesc,
+      });
+    }
+    logger.error('M-Pesa query failed', {
+      checkoutRequestId,
+      error: err?.message || 'Unknown error',
+    });
+    if (err?.isMpesaConfigError) {
+      return res.status(503).json({ message: err.message });
+    }
+    const isTimeout =
+      err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT' || /timed out/i.test(err?.message || '');
+    return res.status(isTimeout ? 504 : 502).json({
+      message: 'Unable to query M-Pesa payment status right now. Please try again.',
+      ...(err?.errorCode ? { errorCode: err.errorCode } : {}),
+    });
   }
 });
 
@@ -340,7 +569,8 @@ router.get('/unclaimed', protect, adminOnly, async (req, res) => {
       .select('checkoutRequestId mpesaRef amount requestedAmount phone orderId createdAt user');
     res.json(entries);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    logger.error('M-Pesa unclaimed lookup failed', { error: err?.message });
+    res.status(500).json({ message: 'Unable to load unclaimed payments' });
   }
 });
 

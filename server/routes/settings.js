@@ -1,69 +1,111 @@
 const express = require('express');
+const { z } = require('zod');
 const router = express.Router();
 const BusinessSetting = require('../models/BusinessSetting');
 const MpesaCallback = require('../models/MpesaCallback');
 const { protect, adminOnly } = require('../middleware/auth');
+const { validateBody } = require('../middleware/zodValidate');
+const { optionalNumber, boolish } = require('../validators/common');
 const { getPlanPrice, getPlanConfig } = require('../config/subscriptions');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
+const { cacheAside, bumpCacheNamespace } = require('../services/cache');
+const logger = require('../utils/logger');
 
-const SETTINGS_FIELDS = [
-  'businessType', 'branchLocation',
-  'name', 'address', 'phone', 'email', 'kraPin', 'industry', 'logoUrl',
-  'currency', 'timezone', 'vatEnabled', 'vatRate', 'receiptHeader',
-  'receiptFooter', 'receiptShowLogo', 'receiptPhone', 'receiptAddress',
-  'receiptFontType', 'receiptFontSize', 'receiptShowTaxBreakdown',
-  'receiptShowServedBy', 'receiptShowDateTime', 'preventOverselling',
-  'requireManagerApprovalRemove', 'allowDiscounts', 'requireCustomerOnSale',
-  'allowRefunds', 'receiptPrefix', 'brandColor', 'brandColorName',
-  'gatewayMpesa', 'gatewayCash', 'gatewayCard', 'gatewaySplit',
-];
+const DEFAULT_BRANCH = 'Nairobi Main Branch';
 
-const pickSettingsFields = (source) => SETTINGS_FIELDS.reduce((result, field) => {
-  if (Object.prototype.hasOwnProperty.call(source, field)) result[field] = source[field];
-  return result;
-}, {});
+const FONT_TYPES = ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Verdana'];
+const FONT_SIZES = ['small', 'medium', 'large'];
+
+const isAllowedLogoValue = (value) => {
+  if (!value) return true;
+  if (/^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(value)) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+// Exact allowlist from the legacy SETTINGS_FIELDS list; .strip() drops anything else.
+const settingsUpdateSchema = z.object({
+  businessType: z.enum(['pharmacy', 'supermarket', 'bookshop', 'other']).nullable().optional(),
+  branchLocation: z.string().max(200).optional(),
+  name: z.string().max(200).optional(),
+  address: z.string().max(500).optional(),
+  phone: z.string().max(40).optional(),
+  email: z.string().max(200).optional(),
+  kraPin: z.string().max(40).optional(),
+  industry: z.string().max(120).optional(),
+  logoUrl: z.string().max(800_000).refine(isAllowedLogoValue, 'Logo URL must use http(s) or a supported image data URL').optional(),
+  currency: z.string().max(12).optional(),
+  timezone: z.string().max(100).optional(),
+  vatEnabled: boolish.optional(),
+  vatRate: optionalNumber({ min: 0, max: 100, message: 'VAT rate must be between 0 and 100' }),
+  receiptHeader: z.string().max(500).optional(),
+  receiptFooter: z.string().max(1000).optional(),
+  receiptShowLogo: boolish.optional(),
+  receiptPhone: z.string().max(40).optional(),
+  receiptAddress: z.string().max(500).optional(),
+  receiptFontType: z.enum(FONT_TYPES).optional(),
+  receiptFontSize: z.enum(FONT_SIZES).optional(),
+  receiptShowTaxBreakdown: boolish.optional(),
+  receiptShowServedBy: boolish.optional(),
+  receiptShowDateTime: boolish.optional(),
+  preventOverselling: boolish.optional(),
+  requireManagerApprovalRemove: boolish.optional(),
+  allowDiscounts: boolish.optional(),
+  requireCustomerOnSale: boolish.optional(),
+  allowRefunds: boolish.optional(),
+  receiptPrefix: z.string().max(20).optional(),
+  brandColor: z.string().max(20).optional(),
+  brandColorName: z.string().max(80).optional(),
+  gatewayMpesa: boolish.optional(),
+  gatewayCash: boolish.optional(),
+  gatewayCard: boolish.optional(),
+  gatewaySplit: boolish.optional(),
+}).partial().strip();
+
+const settingsCacheScope = (user) => ({
+  businessId: String(businessIdOf(user) || ''),
+  branch: user?.branch || '',
+});
 
 // GET /api/settings — get current business settings
 router.get('/', protect, async (req, res) => {
   try {
-    let settings = await BusinessSetting.findOne(tenantFilter(req.user));
-    if (!settings) {
-      // Create default settings if none exist
-      settings = await BusinessSetting.create({
-        branch: req.user.branch,
-        businessId: businessIdOf(req.user),
-      });
-    }
+    const settings = await cacheAside('settings', settingsCacheScope(req.user), 'default', 30, async () => {
+      let current = await BusinessSetting.findOne(tenantFilter(req.user));
+      if (!current) {
+        current = await BusinessSetting.create({
+          branch: req.user.branch || DEFAULT_BRANCH,
+          businessId: businessIdOf(req.user),
+        });
+      }
+      return current;
+    });
     res.json(settings);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Settings GET failed', { error: error.message });
+    res.status(500).json({ message: 'Unable to load settings' });
   }
 });
 
 // PUT /api/settings — update business settings (Admin/Manager only)
-router.put('/', protect, adminOnly, async (req, res) => {
+router.put('/', protect, adminOnly, validateBody(settingsUpdateSchema), async (req, res) => {
   try {
-    // Strip any huge base64 logo if it exceeds ~1MB to prevent document size errors
-    const body = pickSettingsFields(req.body);
+    const body = { ...req.body };
     const existingSettings = await BusinessSetting.findOne(tenantFilter(req.user));
 
-    // Validate brandColor format
     if (body.brandColor && !/^#[0-9a-fA-F]{6}$/.test(body.brandColor)) {
-      delete body.brandColor; // ignore invalid colour values
-    }
-
-    // Warn if logo is very large (base64 images can be huge)
-    if (body.logoUrl && body.logoUrl.length > 800_000) {
-      return res.status(400).json({
-        message: 'Logo image is too large. Please use an image under 500KB or host it externally and use a URL instead.',
-      });
+      delete body.brandColor;
     }
 
     let settings = existingSettings;
     if (!settings) {
       settings = await BusinessSetting.create({
         ...body,
-        branch: req.user.branch,
+        branch: req.user.branch || DEFAULT_BRANCH,
         businessId: businessIdOf(req.user),
       });
     } else {
@@ -72,9 +114,10 @@ router.put('/', protect, adminOnly, async (req, res) => {
         runValidators: true,
       });
     }
+    await bumpCacheNamespace('settings', settingsCacheScope(req.user));
     res.json(settings);
   } catch (error) {
-    console.error('Settings PUT error:', error.message);
+    logger.error('Settings PUT failed', { error: error.message });
     res.status(400).json({ message: error.message });
   }
 });
@@ -82,7 +125,7 @@ router.put('/', protect, adminOnly, async (req, res) => {
 // POST /api/settings/subscription/activate — activate only after a verified payment
 router.post('/subscription/activate', protect, adminOnly, async (req, res) => {
   try {
-    const { plan, billingCycle = 'monthly', checkoutRequestId } = req.body;
+    const { plan, billingCycle = 'monthly', checkoutRequestId } = req.body || {};
     const planConfig = getPlanConfig(plan);
     if (!planConfig || !['monthly', 'yearly'].includes(billingCycle) || !checkoutRequestId) {
       return res.status(400).json({ message: 'A valid plan, billing cycle, and payment request are required' });
@@ -144,14 +187,16 @@ router.post('/subscription/activate', protect, adminOnly, async (req, res) => {
         },
         $setOnInsert: {
           businessId: businessIdOf(req.user),
-          branch: req.user.branch,
+          branch: req.user.branch || DEFAULT_BRANCH,
         },
       },
       { new: true, runValidators: true, upsert: true, setDefaultsOnInsert: true },
     );
 
+    await bumpCacheNamespace('settings', settingsCacheScope(req.user));
     res.json(settings);
   } catch (error) {
+    logger.error('Subscription activation failed', { error: error.message });
     res.status(400).json({ message: 'Unable to activate subscription' });
   }
 });
