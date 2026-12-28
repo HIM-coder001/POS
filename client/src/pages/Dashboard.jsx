@@ -1,131 +1,105 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getBrandThemeStyle, useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
+import { EmptyState, KpiCard, SkeletonCard, SkeletonRows, StatusBadge } from '../components/ui';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import {
-  XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, AreaChart, Area,
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Constants
+// Constants & formatters
 // ─────────────────────────────────────────────────────────────────────────────
 const PM = {
-  mpesa: { label: 'M-Pesa', icon: 'phone_android', color: '#10b981', light: '#d1fae5', dark: '#065f46' },
-  cash:  { label: 'Cash',   icon: 'payments',       color: '#3b82f6', light: '#dbeafe', dark: '#1e40af' },
-  card:  { label: 'Card',   icon: 'credit_card',    color: '#8b5cf6', light: '#ede9fe', dark: '#5b21b6' },
-  split: { label: 'Split',  icon: 'call_split',     color: '#f59e0b', light: '#fef3c7', dark: '#92400e' },
+  mpesa: { label: 'M-Pesa', icon: 'phone_android', color: '#006B4F' },
+  cash:  { label: 'Cash',   icon: 'payments',       color: '#004D38' },
+  card:  { label: 'Card',   icon: 'credit_card',    color: '#64748B' },
+  split: { label: 'Split',  icon: 'call_split',     color: '#F5B301' },
 };
 
-const fmtKES   = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
+const STATUS_META = {
+  completed:  { label: 'Completed', tone: 'success' },
+  pending:    { label: 'Pending', tone: 'warning' },
+  refunded:   { label: 'Refunded', tone: 'danger' },
+  partially_refunded: { label: 'Partially refunded', tone: 'warning' },
+};
+
+const fmtKES = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
 const fmtShort = (n) => {
   const v = Number(n || 0);
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
   if (v >= 1_000)     return `${(v / 1_000).toFixed(1)}K`;
   return String(v);
 };
-
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return { text: 'Good morning', emoji: '☀️' };
-  if (h < 17) return { text: 'Good afternoon', emoji: '👋' };
-  return { text: 'Good evening', emoji: '🌙' };
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Micro-components
-// ─────────────────────────────────────────────────────────────────────────────
-const Sk = ({ h = 'h-4', w = 'w-full', r = 'rounded-lg' }) => (
-  <div className={`${h} ${w} ${r} bg-white/30 animate-pulse`} />
-);
-
-const SkDark = ({ h = 'h-4', w = 'w-full' }) => (
-  <div className={`${h} ${w} rounded-lg bg-black/[0.06] animate-pulse`} />
-);
-
-function Delta({ pct, suffix = 'vs yesterday' }) {
-  if (pct == null) return <p className="text-[11px] text-white/50 mt-1">No prior data</p>;
-  const up = pct >= 0, flat = pct === 0;
-  return (
-    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-      <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-full
-        ${flat ? 'bg-white/20 text-white/80' : up ? 'bg-emerald-400/20 text-emerald-200' : 'bg-red-400/20 text-red-200'}`}>
-        {!flat && <span className="material-symbols-outlined" style={{ fontSize: 11 }}>{up ? 'trending_up' : 'trending_down'}</span>}
-        {flat ? '—' : `${up ? '+' : ''}${pct}%`}
-      </span>
-      <span className="text-[11px] text-white/50">{suffix}</span>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Gradient KPI card
-// ─────────────────────────────────────────────────────────────────────────────
-function KpiCard({ label, value, pct, suffix, icon, gradient, loading, children, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="relative overflow-hidden rounded-2xl p-4 sm:p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 w-full backdrop-blur-md border border-white/20 group cursor-pointer"
-      style={{ background: gradient }}
-    >
-      {/* decorative circles */}
-      <div className="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/[0.08] transition-transform duration-300 group-hover:scale-110" />
-      <div className="pointer-events-none absolute -bottom-8 right-10 h-20 w-20 rounded-full bg-white/[0.05]" />
-
-      <div className="relative">
-        <div className="flex items-center justify-between mb-3.5">
-          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-sm">
-            <span className="material-symbols-outlined icon-fill text-white" style={{ fontSize: 20 }}>{icon}</span>
-          </div>
-          <span className="material-symbols-outlined text-white/40 group-hover:text-white/80 transition-colors" style={{ fontSize: 16 }}>arrow_outward</span>
-        </div>
-        <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/75 mb-1.5">{label}</p>
-        {loading ? (
-          <div className="space-y-2"><Sk h="h-8" w="w-32" /><Sk h="h-3" w="w-20" /></div>
-        ) : (
-          <>
-            <p className="text-[22px] sm:text-[26px] font-extrabold text-white leading-tight tracking-tight truncate">{value}</p>
-            {children ?? <Delta pct={pct} suffix={suffix} />}
-          </>
-        )}
-      </div>
-    </button>
-  );
-}
+const fmtTrend = (value) => {
+  const rounded = Math.round(Number(value) * 10) / 10;
+  return `${rounded > 0 ? '+' : ''}${rounded}%`;
+};
+const localDateStr = (offsetDays = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+const fmtTime = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
+};
+const greeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Chart tooltip
 // ─────────────────────────────────────────────────────────────────────────────
-const Tip = ({ active, payload, label }) => {
+function ChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload || {};
+  const total = row.total ?? payload[0]?.value ?? 0;
+  const isDate = typeof label === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(label);
+  const heading = isDate
+    ? new Date(`${label}T00:00:00`).toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })
+    : label;
+
   return (
-    <div className="bg-[#1a2332] rounded-xl px-3.5 py-2.5 shadow-2xl border border-white/10">
-      <p className="text-[11px] font-semibold text-white/60 mb-1">
-        {new Date(label).toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })}
-      </p>
-      <p className="text-[14px] font-extrabold text-white">KES {Number(payload[0]?.value || 0).toLocaleString('en-KE')}</p>
+    <div className="rounded-lg border border-line bg-surface px-3 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.12)]">
+      <p className="text-[11px] font-semibold text-muted">{heading}</p>
+      <p className="mt-0.5 text-[13px] font-extrabold tabular-nums text-ink">{fmtKES(total)}</p>
+      {row.count != null && (
+        <p className="mt-0.5 text-[10.5px] tabular-nums text-muted">
+          {row.count} transaction{row.count === 1 ? '' : 's'}
+        </p>
+      )}
     </div>
   );
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Dashboard
 // ─────────────────────────────────────────────────────────────────────────────
 export default function Dashboard() {
-  const [data,    setData]    = useState(null);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const navigate   = useNavigate();
+  const navigate = useNavigate();
   const { brandColor } = useTheme();
-  const { user }   = useAuth();
-  const brandStyle = getBrandThemeStyle(brandColor);
-  const { text: greetText, emoji: greetEmoji } = greeting();
+  const { user } = useAuth();
 
-  const pieColors = useMemo(() => [brandColor, '#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444'], [brandColor]);
+  // Chart timeframe state (7D comes from /dashboard; Today & 30D reuse /reports)
+  const [range, setRange] = useState('7d');
+  const [rangeSeries, setRangeSeries] = useState({});
+  const [rangeLoading, setRangeLoading] = useState(false);
+  const rangeRequest = useRef(0);
 
   // Quick Restock & Supplier Modal States
   const [restockModalOpen, setRestockModalOpen] = useState(false);
@@ -152,6 +126,47 @@ export default function Dashboard() {
   useEffect(() => {
     fetchDashboard();
   }, []);
+
+  const selectRange = async (next, force = false) => {
+    setRange(next);
+    if (next === '7d' || (!force && rangeSeries[next])) return;
+
+    const requestId = ++rangeRequest.current;
+    setRangeLoading(true);
+    try {
+      const today = localDateStr();
+      let series = [];
+
+      if (next === 'today') {
+        const { data: report } = await api.get('/reports', { params: { from: today, to: today } });
+        const byHour = new Map((report?.peakHours || []).map(item => [Number(item._id), item]));
+        series = Array.from({ length: 24 }, (_, hour) => ({
+          label: `${String(hour).padStart(2, '0')}:00`,
+          total: Number(byHour.get(hour)?.revenue || 0),
+          count: Number(byHour.get(hour)?.count || 0),
+        }));
+      } else if (next === '30d') {
+        const { data: rows } = await api.get('/reports/daily-sales', {
+          params: { from: localDateStr(-29), to: today },
+        });
+        const list = Array.isArray(rows) ? rows : [];
+        series = [...list].reverse().map(row => ({
+          label: row._id,
+          total: Number(row.totalRevenue || 0),
+          count: Number(row.count || 0),
+        }));
+      }
+
+      if (rangeRequest.current !== requestId) return;
+      setRangeSeries(prev => ({ ...prev, [next]: series }));
+    } catch {
+      if (rangeRequest.current !== requestId) return;
+      toast.error('Could not load that sales range');
+      setRangeSeries(prev => ({ ...prev, [next]: [] }));
+    } finally {
+      if (rangeRequest.current === requestId) setRangeLoading(false);
+    }
+  };
 
   const openRestockModal = async (product = null) => {
     const target = product || data?.stockAlerts?.[0] || null;
@@ -226,9 +241,17 @@ export default function Dashboard() {
         paidAmount: totalCost,
       });
 
-      toast.success(`🎉 Restocked ${qty} units of ${restockProduct.name}!`);
+      toast.success(`Restocked ${qty} units of ${restockProduct.name}`);
       setRestockModalOpen(false);
       fetchDashboard();
+      if (range !== '7d') {
+        setRangeSeries(prev => {
+          const next = { ...prev };
+          delete next[range];
+          return next;
+        });
+        selectRange(range, true);
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to process restock purchase');
     } finally {
@@ -236,547 +259,712 @@ export default function Dashboard() {
     }
   };
 
-  const kpis    = data?.kpis           || {};
-  const actions = data?.actionsNeeded  || {};
-  const health  = data?.businessHealth || {};
-  const pmTotal = (data?.paymentMethodData || []).reduce((s, x) => s + x.total, 0);
-  const alerts  = (actions.lowStockCount || 0) + ((actions.totalSupplierLiability || 0) > 0 ? 1 : 0);
-  const todayStr = new Date().toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const kpis = data?.kpis || {};
+  const actions = data?.actionsNeeded || {};
+  const health = data?.businessHealth || {};
+  const stockAlerts = data?.stockAlerts || [];
+  const recentSales = data?.recentSales || [];
+  const paymentMethods = data?.paymentMethodData || [];
+  const categories = data?.categoryData || [];
+
+  const pmTotal = paymentMethods.reduce((sum, item) => sum + Number(item.total || 0), 0);
+  const categoryTotal = categories.reduce((sum, item) => sum + Number(item.total || 0), 0);
+  const lowStockCount = Number(kpis.lowStockCount || 0);
+  const alerts = Number(actions.lowStockCount || 0) + ((actions.totalSupplierLiability || 0) > 0 ? 1 : 0);
+
+  const avgBasket = Number(kpis.todayOrders) > 0
+    ? Number(kpis.todaySales || 0) / Number(kpis.todayOrders)
+    : 0;
+  const yesterdayAvgBasket = Number(kpis.yesterdayOrders) > 0
+    ? Number(kpis.yesterdaySales || 0) / Number(kpis.yesterdayOrders)
+    : 0;
+  const avgBasketTrend = yesterdayAvgBasket > 0
+    ? Math.round(((avgBasket - yesterdayAvgBasket) / yesterdayAvgBasket) * 1000) / 10
+    : null;
+
+  const repeatRate = Number(health.totalCustomers) > 0
+    ? Math.round((Number(health.repeatCustomers || 0) / Number(health.totalCustomers)) * 100)
+    : 0;
+
+  const todayStr = new Date().toLocaleDateString('en-KE', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+
+  const chartSeries = useMemo(() => {
+    if (range === '7d') {
+      return (data?.salesTrend || []).map(item => ({
+        label: item._id,
+        total: Number(item.total || 0),
+        count: Number(item.count || 0),
+      }));
+    }
+    return rangeSeries[range] || [];
+  }, [range, data?.salesTrend, rangeSeries]);
+
+  const chartLoading = loading || (range !== '7d' && rangeLoading);
+  const chartTotal = chartSeries.reduce((sum, point) => sum + point.total, 0);
+  const chartEmpty = !chartLoading && (chartSeries.length === 0 || chartSeries.every(point => point.total === 0));
+  const chartTitle = range === 'today'
+    ? 'Hourly revenue — today'
+    : range === '30d'
+      ? 'Daily revenue — last 30 days'
+      : 'Daily revenue — last 7 days';
+  const chartTotalLabel = range === 'today' ? 'today' : range === '30d' ? '30-day total' : '7-day total';
+
+  const formatTick = (value) => {
+    if (range === 'today') return value;
+    const parsed = new Date(`${value}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return value;
+    return range === '30d'
+      ? parsed.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
+      : parsed.toLocaleDateString('en-KE', { weekday: 'short' });
+  };
+
+  const quickActions = [
+    { label: 'New Sale', icon: 'point_of_sale', to: '/checkout', primary: true },
+    { label: 'Add Product', icon: 'add_box', to: '/products' },
+    { label: 'View Low Stock', icon: 'inventory_2', to: '/inventory', alert: lowStockCount > 0 },
+    { label: 'Export Report', icon: 'download', to: '/reports' },
+  ];
+
+  const healthTiles = [
+    {
+      label: 'MTD Revenue',
+      value: fmtKES(kpis.mtdRevenue),
+      note: kpis.mtdVsLastMonth != null ? `${fmtTrend(kpis.mtdVsLastMonth)} vs last month` : null,
+      noteTone: kpis.mtdVsLastMonth > 0 ? 'up' : kpis.mtdVsLastMonth < 0 ? 'down' : 'flat',
+    },
+    {
+      label: 'Gross Profit Today',
+      value: fmtKES(kpis.todayProfit),
+      note: kpis.profitVsYesterday != null ? `${fmtTrend(kpis.profitVsYesterday)} vs yesterday` : null,
+      noteTone: kpis.profitVsYesterday > 0 ? 'up' : kpis.profitVsYesterday < 0 ? 'down' : 'flat',
+    },
+    { label: 'Net Profit MTD', value: fmtKES(health.netProfitMonth) },
+    { label: 'Cash Due Today', value: fmtKES(health.todayCashDue) },
+    { label: 'Purchases MTD', value: fmtKES(health.totalPurchases) },
+    { label: 'Expenses MTD', value: fmtKES(health.totalExpenses) },
+    { label: 'Total Customers', value: Number(health.totalCustomers || 0).toLocaleString('en-KE') },
+    { label: 'Repeat Rate', value: `${repeatRate}%` },
+  ];
+
+  const firstName = user?.name?.split(' ')[0] || 'there';
 
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <TopNav title="Dashboard" subtitle={todayStr} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopNav
+          title="Dashboard"
+          subtitle={todayStr}
+          lowStockCount={loading ? undefined : lowStockCount}
+          stockAlerts={stockAlerts}
+          alertsLoading={loading}
+          onQuickRestock={openRestockModal}
+        />
 
         <main className="flex-1 overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+          <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-6 xl:px-10">
 
-          {/* ── HERO ──────────────────────────────────────────────────────── */}
-          <div
-            className="relative overflow-hidden px-4 sm:px-6 xl:px-10 pt-6 sm:pt-8 pb-8 sm:pb-10"
-            style={{ background: `linear-gradient(135deg, ${brandColor} 0%, ${brandColor}ee 55%, ${brandColor}aa 100%)` }}
-          >
-            {/* background shapes */}
-            <div className="pointer-events-none absolute inset-0">
-              <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-white/[0.07]" />
-              <div className="absolute right-40 bottom-[-60px] w-56 h-56 rounded-full bg-white/[0.05]" />
-              <div className="absolute left-1/3 top-0 w-px h-full bg-white/[0.05]" />
-            </div>
-
-            {/* greeting row */}
-            <div className="relative flex flex-col sm:flex-row sm:items-end gap-4 sm:justify-between mb-6 sm:mb-8">
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <p className="text-white/70 text-[11px] font-extrabold uppercase tracking-[0.16em]">{todayStr}</p>
-                </div>
-                <h1 className="text-[24px] sm:text-[32px] font-extrabold text-white tracking-tight leading-tight">
-                  {greetText}, {user?.name?.split(' ')[0] || 'there'} {greetEmoji}
+            {/* ── Greeting & quick actions ─────────────────────────────── */}
+            <section className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <h1 className="text-[22px] font-extrabold leading-tight tracking-tight text-ink sm:text-[26px]">
+                  {greeting()}, {firstName}
                 </h1>
-                <p className="text-white/70 text-[13px] mt-1 font-medium">Here's what's happening with your business today.</p>
+                <p className="mt-1 text-[13px] text-muted">
+                  Here's how your store is performing today.
+                </p>
               </div>
-              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                {!loading && alerts > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/inventory')}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[12px] font-bold transition-all backdrop-blur-sm border border-white/20 active:scale-95"
-                  >
-                    <span className="material-symbols-outlined icon-fill text-amber-300" style={{ fontSize: 16 }}>warning</span>
-                    {alerts} alert{alerts !== 1 ? 's' : ''}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate('/checkout')}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white font-extrabold text-[13px] shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
-                  style={{ color: brandColor }}
-                >
-                  <span className="material-symbols-outlined icon-fill" style={{ fontSize: 18 }}>point_of_sale</span>
-                  Open POS
-                </button>
-              </div>
-            </div>
 
-            {/* ── KPI cards inside hero ── */}
-            <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {quickActions.map(action => (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={() => navigate(action.to)}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-[12.5px] font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 ${
+                      action.primary
+                        ? 'border-primary bg-primary text-white hover:border-primary-dark hover:bg-primary-dark'
+                        : 'border-line bg-surface text-ink hover:border-primary/30 hover:bg-tint hover:text-primary'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{action.icon}</span>
+                    {action.label}
+                    {action.alert && <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-accent" />}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* ── KPI row ──────────────────────────────────────────────── */}
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Today's key metrics">
               <KpiCard
-                label="Today's Revenue"
-                value={loading ? '—' : fmtKES(kpis.todaySales)}
-                pct={kpis.todayVsYesterday}
-                suffix="vs yesterday"
+                label="Total Sales (Today)"
+                value={fmtKES(kpis.todaySales)}
                 icon="payments"
+                trend={loading ? undefined : (kpis.todayVsYesterday ?? null)}
                 loading={loading}
                 onClick={() => navigate('/transactions')}
-                gradient="linear-gradient(135deg,rgba(255,255,255,0.18),rgba(255,255,255,0.08))"
               />
               <KpiCard
-                label="Month Revenue"
-                value={loading ? '—' : fmtKES(kpis.mtdRevenue)}
-                pct={kpis.mtdVsLastMonth}
-                suffix="vs last month"
-                icon="account_balance_wallet"
+                label="Transactions"
+                value={Number(kpis.todayOrders || 0).toLocaleString('en-KE')}
+                icon="receipt_long"
+                trend={loading ? undefined : (kpis.ordersVsYesterday ?? null)}
+                loading={loading}
+                onClick={() => navigate('/transactions')}
+              />
+              <KpiCard
+                label="Avg. Basket Size"
+                value={fmtKES(Math.round(avgBasket))}
+                icon="shopping_basket"
+                trend={loading ? undefined : avgBasketTrend}
                 loading={loading}
                 onClick={() => navigate('/reports')}
-                gradient="linear-gradient(135deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))"
               />
               <KpiCard
-                label="Today's Profit"
-                value={loading ? '—' : fmtKES(kpis.todayProfit)}
-                pct={kpis.profitVsYesterday}
-                suffix="vs yesterday"
-                icon="trending_up"
-                loading={loading}
-                onClick={() => navigate('/finance')}
-                gradient="linear-gradient(135deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))"
-              />
-              <KpiCard
-                label="Low Stock Items"
-                value={loading ? '—' : String(kpis.lowStockCount ?? 0)}
+                label="Low Stock Alerts"
+                value={lowStockCount.toLocaleString('en-KE')}
                 icon="inventory_2"
+                tone={lowStockCount > 0 ? 'warning' : 'success'}
                 loading={loading}
                 onClick={() => navigate('/inventory')}
-                gradient="linear-gradient(135deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))"
               >
                 {!loading && (
-                  <div className="flex items-center gap-1.5 mt-2">
-                    <span className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full
-                      ${kpis.lowStockCount > 0 ? 'bg-red-400/25 text-red-200' : 'bg-emerald-400/20 text-emerald-200'}`}>
-                      <span className="material-symbols-outlined icon-fill" style={{ fontSize: 12 }}>
-                        {kpis.lowStockCount > 0 ? 'warning' : 'check_circle'}
-                      </span>
-                      {kpis.lowStockCount > 0 ? 'Needs attention' : 'All stocked'}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge tone={lowStockCount > 0 ? 'warning' : 'success'}>
+                      {lowStockCount > 0 ? 'Needs attention' : 'All stocked'}
+                    </StatusBadge>
+                    <span className="text-[11.5px] text-muted">at or below reorder point</span>
                   </div>
                 )}
               </KpiCard>
-            </div>
-          </div>
+            </section>
 
-          {/* ── BODY ──────────────────────────────────────────────────────── */}
-          <div className="px-4 sm:px-6 xl:px-10 py-6 space-y-6 pb-28 lg:pb-10">
-
-            {/* Quick actions */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { icon: 'point_of_sale', label: 'POS', desc: 'New sale', color: brandColor, path: '/checkout' },
-                { icon: 'analytics',     label: 'Reports',   desc: 'Analytics',     color: '#8b5cf6', path: '/reports' },
-                { icon: 'warehouse',     label: 'Inventory', desc: 'Stock levels',  color: '#f59e0b', path: '/inventory' },
-                { icon: 'group',         label: 'Customers', desc: 'Customer list', color: '#3b82f6', path: '/customers' },
-              ].map(q => (
-                <button key={q.path} onClick={() => navigate(q.path)}
-                  className="card flex items-center gap-3 p-3.5 sm:p-4 text-left hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200 group">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
-                    style={{ background: `${q.color}18` }}>
-                    <span className="material-symbols-outlined icon-fill" style={{ fontSize: 20, color: q.color }}>{q.icon}</span>
-                  </div>
+            {/* ── Sales overview + Payment breakdown ───────────────────── */}
+            <section className="grid grid-cols-1 gap-5 xl:grid-cols-5">
+              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-3">
+                <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-on-surface truncate">{q.label}</p>
-                    <p className="text-[11px] text-on-surface-variant/55 truncate">{q.desc}</p>
+                    <h3 className="text-[14px] font-bold tracking-tight text-ink">Sales Overview</h3>
+                    <p className="mt-0.5 text-[12px] text-muted">{chartTitle}</p>
                   </div>
-                  <span className="material-symbols-outlined text-on-surface-variant/20 ml-auto shrink-0 group-hover:text-on-surface-variant/50 transition-colors" style={{ fontSize: 16 }}>chevron_right</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Main grid */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-
-              {/* ── LEFT 2/3 ── */}
-              <div className="xl:col-span-2 space-y-5">
-
-                {/* Revenue chart */}
-                <div className="card overflow-hidden">
-                  <div className="px-5 pt-5 pb-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div>
-                      <h3 className="text-[15px] font-bold text-on-surface">Revenue Trend</h3>
-                      <p className="text-[12px] text-on-surface-variant/55 mt-0.5">Daily revenue — last 7 days</p>
+                  <div className="flex flex-shrink-0 flex-wrap items-center gap-3">
+                    <div className="inline-flex items-center rounded-lg border border-line bg-surface-low/70 p-0.5" role="group" aria-label="Chart timeframe">
+                      {[['today', 'Today'], ['7d', '7D'], ['30d', '30D']].map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => selectRange(key)}
+                          aria-pressed={range === key}
+                          className={`h-7 rounded-md px-2.5 text-[11.5px] font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 ${
+                            range === key
+                              ? 'bg-tint text-primary'
+                              : 'text-muted hover:text-ink'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                    {!loading && data?.salesTrend?.length > 0 && (
-                      <div className="shrink-0 text-right">
-                        <p className="text-[15px] font-bold text-on-surface">
-                          {fmtKES(data.salesTrend.reduce((s, d) => s + d.total, 0))}
-                        </p>
-                        <p className="text-[11px] text-on-surface-variant/50">7-day total</p>
+                    {!chartLoading && !chartEmpty && (
+                      <div className="text-right">
+                        <p className="text-[14px] font-extrabold leading-none tabular-nums text-ink">{fmtKES(chartTotal)}</p>
+                        <p className="mt-1 text-[10.5px] text-muted">{chartTotalLabel}</p>
                       </div>
                     )}
                   </div>
+                </div>
 
-                  {loading ? (
-                    <div className="h-[220px] flex items-end gap-1.5 px-5 pb-5">
-                      {Array(7).fill(0).map((_, i) => (
-                        <div key={i} className="flex-1 rounded-t-xl animate-pulse"
-                          style={{ height: `${22 + ((i * 37 + 11) % 60)}%`, background: `${brandColor}25` }} />
+                {chartLoading ? (
+                  <div className="h-[260px] px-5 pb-5 pt-5">
+                    <SkeletonCard className="flex h-full items-end gap-2 bg-transparent p-0">
+                      {Array(12).fill(0).map((_, i) => (
+                        <div
+                          key={i}
+                          className="flex-1 rounded-t-md bg-surface-container"
+                          style={{ height: `${20 + ((i * 37 + 11) % 62)}%` }}
+                        />
                       ))}
-                    </div>
-                  ) : data?.salesTrend?.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <AreaChart data={data.salesTrend} margin={{ top: 4, right: 20, left: 0, bottom: 0 }}>
+                    </SkeletonCard>
+                  </div>
+                ) : chartEmpty ? (
+                  <div className="flex h-[260px] items-center justify-center px-5">
+                    <EmptyState
+                      icon="show_chart"
+                      title="No sales recorded"
+                      message={range === 'today' ? 'Sales made today will appear here hour by hour.' : 'Completed sales for this period will appear here.'}
+                    />
+                  </div>
+                ) : (
+                  <div className="h-[260px] px-2 pb-3 pt-4 sm:px-3">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={chartSeries} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
                         <defs>
-                          <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%"   stopColor={brandColor} stopOpacity={0.22} />
-                            <stop offset="100%" stopColor={brandColor} stopOpacity={0} />
+                          <linearGradient id="dukaSalesArea" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="var(--color-tint)" stopOpacity={0.95} />
+                            <stop offset="100%" stopColor="var(--color-tint)" stopOpacity={0.2} />
                           </linearGradient>
                         </defs>
-                        <XAxis dataKey="_id" tickLine={false} axisLine={false}
-                          tick={{ fontSize: 11, fill: 'rgba(102,115,111,0.75)' }}
-                          tickFormatter={v => new Date(v).toLocaleDateString('en-KE', { weekday: 'short' })} />
-                        <YAxis tickLine={false} axisLine={false} width={44}
-                          tick={{ fontSize: 11, fill: 'rgba(102,115,111,0.75)' }}
-                          tickFormatter={fmtShort} />
-                        <Tooltip content={<Tip />} cursor={{ stroke: `${brandColor}30`, strokeWidth: 1 }} />
-                        <Area dataKey="total" stroke={brandColor} strokeWidth={2.5}
-                          fill="url(#g1)"
-                          dot={{ fill: brandColor, r: 3.5, strokeWidth: 0 }}
-                          activeDot={{ r: 5.5, fill: brandColor, strokeWidth: 2, stroke: 'white' }} />
+                        <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="3 3" />
+                        <XAxis
+                          dataKey="label"
+                          tickLine={false}
+                          axisLine={false}
+                          interval={range === '30d' ? 5 : range === 'today' ? 3 : 0}
+                          minTickGap={12}
+                          tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
+                          tickFormatter={formatTick}
+                        />
+                        <YAxis
+                          tickLine={false}
+                          axisLine={false}
+                          width={46}
+                          tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
+                          tickFormatter={fmtShort}
+                        />
+                        <Tooltip
+                          content={<ChartTip />}
+                          cursor={{ stroke: 'var(--color-line)', strokeWidth: 1 }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="total"
+                          stroke={brandColor}
+                          strokeWidth={2.25}
+                          fill="url(#dukaSalesArea)"
+                          dot={chartSeries.length <= 7 ? { r: 3, fill: brandColor, strokeWidth: 0 } : false}
+                          activeDot={{ r: 5, fill: brandColor, stroke: 'var(--color-surface)', strokeWidth: 2 }}
+                        />
                       </AreaChart>
                     </ResponsiveContainer>
-                  ) : (
-                    <div className="h-[220px] flex flex-col items-center justify-center gap-2 text-on-surface-variant/25 px-5">
-                      <span className="material-symbols-outlined" style={{ fontSize: 48 }}>show_chart</span>
-                      <p className="text-[13px]">No sales data this week</p>
-                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Payment methods + top categories */}
+              <div className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-[14px] font-bold tracking-tight text-ink">Payment Methods</h3>
+                    <p className="mt-0.5 text-[12px] text-muted">This month's breakdown</p>
+                  </div>
+                  {!loading && pmTotal > 0 && (
+                    <span className="rounded-md bg-surface-low px-2 py-1 text-[10.5px] font-bold tabular-nums text-muted">
+                      {fmtShort(pmTotal)}
+                    </span>
                   )}
                 </div>
 
-                {/* Health metrics — 3×2 mini stat tiles */}
-                <div>
-                  <h3 className="text-[14px] font-bold text-on-surface-variant/60 uppercase tracking-[0.1em] mb-3">Business Health</h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {[
-                      { icon: 'account_balance',  color: brandColor,   label: 'Cash Due Today',  val: loading ? null : fmtKES(health.todayCashDue),        big: true },
-                      { icon: 'trending_up',       color: Number(health.netProfitMonth||0)>=0?'#10b981':'#ef4444', label: 'Net Profit MTD', val: loading ? null : fmtKES(health.netProfitMonth), big: true },
-                      { icon: 'receipt_long',      color: '#8b5cf6',   label: "Today's Orders",  val: loading ? null : fmtShort(kpis.todayOrders) },
-                      { icon: 'shopping_cart',     color: '#f59e0b',   label: 'Purchases MTD',   val: loading ? null : fmtKES(health.totalPurchases) },
-                      { icon: 'money_off',         color: '#ef4444',   label: 'Expenses MTD',    val: loading ? null : fmtKES(health.totalExpenses) },
-                      { icon: 'group',             color: '#3b82f6',   label: 'Total Customers', val: loading ? null : fmtShort(health.totalCustomers) },
-                      { icon: 'repeat',            color: '#10b981',   label: 'Repeat Rate',     val: loading ? null : (health.totalCustomers > 0 ? `${Math.round((health.repeatCustomers / health.totalCustomers) * 100)}%` : '0%') },
-                    ].map(m => (
-                      <div key={m.label}
-                        className={`card p-4 flex flex-col gap-2.5 hover:shadow-card-hover transition-shadow duration-200 ${m.big ? 'col-span-2 sm:col-span-1' : ''}`}>
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                            style={{ background: `${m.color}18` }}>
-                            <span className="material-symbols-outlined icon-fill" style={{ fontSize: 15, color: m.color }}>{m.icon}</span>
-                          </div>
-                          <p className="text-[11px] font-semibold text-on-surface-variant/60 leading-tight truncate">{m.label}</p>
+                {loading ? (
+                  <div className="mt-5 space-y-4">
+                    {Array(3).fill(0).map((_, i) => (
+                      <div key={i} className="animate-pulse space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="h-3 w-24 rounded bg-surface-container" />
+                          <div className="h-3 w-8 rounded bg-surface-container" />
                         </div>
-                        {loading
-                          ? <SkDark h="h-6" w="w-28" />
-                          : <p className="text-[17px] font-extrabold text-on-surface leading-none truncate" style={{ color: m.big ? m.color : undefined }}>{m.val}</p>
-                        }
+                        <div className="h-1.5 w-full rounded-full bg-surface-container" />
+                        <div className="h-2.5 w-32 rounded bg-surface-container" />
                       </div>
                     ))}
                   </div>
-                </div>
-
-                {/* Recent transactions */}
-                <div className="card overflow-hidden">
-                  <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/[0.05]">
-                    <div>
-                      <h3 className="text-[15px] font-bold text-on-surface">Recent Transactions</h3>
-                      <p className="text-[12px] text-on-surface-variant/55 mt-0.5">Latest completed sales</p>
-                    </div>
-                    <button onClick={() => navigate('/transactions')}
-                      className="flex items-center gap-0.5 text-[12px] font-bold text-primary hover:underline shrink-0">
-                      View all <span className="material-symbols-outlined" style={{ fontSize: 14 }}>chevron_right</span>
-                    </button>
-                  </div>
-
-                  <div className="divide-y divide-black/[0.04]">
-                    {loading
-                      ? Array(5).fill(0).map((_, i) => (
-                          <div key={i} className="flex items-center gap-3 px-5 py-3.5">
-                            <SkDark h="h-10" w="w-10" />
-                            <div className="flex-1 space-y-2"><SkDark h="h-3" w="w-36" /><SkDark h="h-2.5" w="w-24" /></div>
-                            <div className="space-y-2"><SkDark h="h-3.5" w="w-24" /><SkDark h="h-2.5" w="w-16" /></div>
+                ) : paymentMethods.length > 0 ? (
+                  <div className="mt-5 space-y-4">
+                    {paymentMethods.map(method => {
+                      const meta = PM[method._id] || PM.cash;
+                      const pct = pmTotal > 0 ? Math.round((Number(method.total || 0) / pmTotal) * 100) : 0;
+                      return (
+                        <div key={method._id}>
+                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-surface-low text-muted">
+                                <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{meta.icon}</span>
+                              </span>
+                              <span className="truncate text-[12.5px] font-semibold text-ink">{meta.label}</span>
+                            </div>
+                            <span className="flex-shrink-0 text-[12px] font-bold tabular-nums text-ink">{pct}%</span>
                           </div>
-                        ))
-                      : (data?.recentSales || []).length === 0
-                        ? (
-                            <div className="flex flex-col items-center gap-2 py-14 text-on-surface-variant/25">
-                              <span className="material-symbols-outlined" style={{ fontSize: 40 }}>receipt_long</span>
-                              <p className="text-[13px]">No transactions yet today</p>
-                            </div>
-                          )
-                        : data.recentSales.map((s, idx) => {
-                            const pm = PM[s.paymentMethod] || PM.cash;
-                            return (
-                              <div key={s._id}
-                                className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-container-low/60 transition-colors"
-                                style={{ animationDelay: `${idx * 40}ms` }}>
-                                <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
-                                  style={{ background: `${pm.color}1c` }}>
-                                  <span className="material-symbols-outlined icon-fill" style={{ fontSize: 18, color: pm.color }}>{pm.icon}</span>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-[13px] font-bold text-on-surface truncate">{s.customerName || 'Walk-in Customer'}</p>
-                                  <p className="text-[11px] font-medium text-on-surface-variant/60 mt-0.5 truncate">{s.receiptNumber}</p>
-                                </div>
-                                <div className="text-right shrink-0">
-                                  <p className="text-[13.5px] font-extrabold text-on-surface tracking-tight">{fmtKES(s.grandTotal)}</p>
-                                  <span className="inline-flex mt-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
-                                    style={{ background: `${pm.color}1c`, color: pm.color }}>
-                                    {pm.label}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+                            <div
+                              className="h-full rounded-full transition-all duration-150"
+                              style={{ width: `${pct}%`, background: meta.color }}
+                            />
+                          </div>
+                          <p className="mt-1.5 text-[10.5px] tabular-nums text-muted">
+                            {fmtKES(method.total)} · {method.count} sale{method.count === 1 ? '' : 's'}
+                          </p>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
+                ) : (
+                  <EmptyState
+                    icon="payments"
+                    title="No payment data yet"
+                    message="Payment totals will appear once sales are completed this month."
+                  />
+                )}
 
-              </div>{/* /left col */}
-
-              {/* ── RIGHT 1/3 ── */}
-              <div className="space-y-5">
-
-                {/* Action needed */}
-                <div className="card overflow-hidden">
-                  <div className="px-5 py-4 flex items-start justify-between gap-2 border-b border-black/[0.05]">
-                    <div>
-                      <h3 className="text-[15px] font-bold text-on-surface">Action Needed</h3>
-                      <p className="text-[12px] text-on-surface-variant/55 mt-0.5">Needs your attention</p>
+                {!loading && categories.length > 0 && (
+                  <div className="mt-5 border-t border-line pt-4">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h4 className="text-[12px] font-bold text-ink">Top Categories</h4>
+                      <span className="text-[10.5px] text-muted">Revenue share this month</span>
                     </div>
-                    {!loading && (
-                      <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full shrink-0 mt-0.5
-                        ${alerts > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {alerts} alert{alerts !== 1 ? 's' : ''}
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-3 space-y-1.5">
-                    {[
-                      { path: '/inventory', icon: 'inventory_2', label: 'Low Stock',
-                        desc: 'Below reorder point', badge: String(actions.lowStockCount || 0), bad: (actions.lowStockCount || 0) > 0,
-                        accent: '#ef4444' },
-                      { path: '/purchases', icon: 'local_shipping', label: 'Supplier Liability',
-                        desc: 'Unpaid balance', badge: `KES ${Number(actions.totalSupplierLiability || 0).toLocaleString('en-KE')}`,
-                        bad: (actions.totalSupplierLiability || 0) > 0, accent: '#f59e0b' },
-                      { path: '/expenses', icon: 'receipt', label: 'Expenses (30d)',
-                        desc: 'Logged in last 30 days', badge: String(actions.recentExpenseCount || 0),
-                        bad: false, accent: '#8b5cf6' },
-                    ].map(item => (
-                      <button key={item.path} onClick={() => navigate(item.path)}
-                        className="flex items-center gap-3 w-full rounded-xl px-3.5 py-3 hover:bg-surface-container-low/60 transition-colors text-left group">
-                        <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                          style={{ background: `${item.accent}15` }}>
-                          <span className="material-symbols-outlined icon-fill" style={{ fontSize: 16, color: item.accent }}>{item.icon}</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[13px] font-semibold text-on-surface leading-tight">{item.label}</p>
-                          <p className="text-[11px] text-on-surface-variant/50 mt-0.5">{item.desc}</p>
-                        </div>
-                        {loading
-                          ? <SkDark h="h-4" w="w-10" />
-                          : <span className="text-[13px] font-extrabold shrink-0 tabular-nums"
-                              style={{ color: item.bad ? item.accent : '#10b981' }}>
-                              {item.badge}
-                            </span>
-                        }
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Payment methods */}
-                <div className="card p-5">
-                  <h3 className="text-[15px] font-bold text-on-surface mb-0.5">Payment Methods</h3>
-                  <p className="text-[12px] text-on-surface-variant/55 mb-4">This month's breakdown</p>
-                  {loading ? (
-                    <div className="space-y-3.5">{Array(3).fill(0).map((_, i) => <SkDark key={i} h="h-10" />)}</div>
-                  ) : (data?.paymentMethodData || []).length > 0 ? (
-                    <div className="space-y-4">
-                      {data.paymentMethodData.map(pm => {
-                        const meta = PM[pm._id] || PM.cash;
-                        const pct  = pmTotal > 0 ? Math.round((pm.total / pmTotal) * 100) : 0;
+                    <div className="space-y-2.5">
+                      {categories.slice(0, 5).map(category => {
+                        const pct = categoryTotal > 0 ? Math.round((Number(category.total || 0) / categoryTotal) * 100) : 0;
                         return (
-                          <div key={pm._id}>
-                            <div className="flex items-center gap-2.5 mb-2">
-                              <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                                style={{ background: meta.light }}>
-                                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 15, color: meta.dark }}>{meta.icon}</span>
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between gap-1 mb-1.5">
-                                  <span className="text-[12px] font-semibold text-on-surface">{meta.label}</span>
-                                  <span className="text-[12px] font-bold text-on-surface tabular-nums">{pct}%</span>
-                                </div>
-                                <div className="h-1.5 rounded-full bg-black/[0.05]">
-                                  <div className="h-full rounded-full transition-all duration-700"
-                                    style={{ width: `${pct}%`, background: meta.color }} />
-                                </div>
-                              </div>
+                          <div key={category._id} className="flex items-center gap-2.5">
+                            <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{category._id}</span>
+                            <div className="h-1 w-16 overflow-hidden rounded-full bg-surface-container sm:w-24">
+                              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                             </div>
-                            <p className="text-[10px] text-on-surface-variant/40 text-right tabular-nums">
-                              KES {Number(pm.total).toLocaleString('en-KE')} · {pm.count} sale{pm.count !== 1 ? 's' : ''}
-                            </p>
+                            <span className="w-8 flex-shrink-0 text-right text-[11.5px] font-bold tabular-nums text-ink">{pct}%</span>
                           </div>
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 py-8 text-on-surface-variant/25">
-                      <span className="material-symbols-outlined" style={{ fontSize: 36 }}>payments</span>
-                      <p className="text-[13px]">No payment data yet</p>
-                    </div>
-                  )}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* ── Recent transactions + Low stock ──────────────────────── */}
+            <section className="grid grid-cols-1 gap-5 xl:grid-cols-5">
+              {/* Recent transactions */}
+              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-3">
+                <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                  <div>
+                    <h3 className="text-[14px] font-bold tracking-tight text-ink">Recent Transactions</h3>
+                    <p className="mt-0.5 text-[12px] text-muted">Latest completed sales</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/transactions')}
+                    className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[12px] font-bold text-primary transition-colors duration-150 hover:bg-tint hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                  >
+                    View all
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>chevron_right</span>
+                  </button>
                 </div>
 
-                {/* Category donut */}
-                <div className="card p-5">
-                  <h3 className="text-[15px] font-bold text-on-surface mb-0.5">Category Split</h3>
-                  <p className="text-[12px] text-on-surface-variant/55 mb-4">Revenue share this month</p>
-                  {loading ? (
-                    <div className="flex justify-center py-8">
-                      <div className="w-32 h-32 rounded-full bg-black/[0.05] animate-pulse" />
-                    </div>
-                  ) : data?.categoryData?.length > 0 ? (() => {
-                    const grand = data.categoryData.reduce((s, c) => s + c.total, 0);
-                    return (
-                      <>
-                        <div className="h-[148px]">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                              <Pie data={data.categoryData} dataKey="total" nameKey="_id"
-                                cx="50%" cy="50%" innerRadius={38} outerRadius={62}
-                                paddingAngle={3} strokeWidth={0}>
-                                {data.categoryData.map((_, i) => <Cell key={i} fill={pieColors[i % pieColors.length]} />)}
-                              </Pie>
-                              <Tooltip
-                                formatter={v => [`KES ${Number(v).toLocaleString()}`, '']}
-                                contentStyle={{ borderRadius: 10, fontSize: 12, border: 'none', boxShadow: '0 8px 24px rgba(0,0,0,0.14)' }} />
-                            </PieChart>
-                          </ResponsiveContainer>
-                        </div>
-                        <div className="mt-3 space-y-2">
-                          {data.categoryData.map((c, i) => {
-                            const pct = grand > 0 ? Math.round((c.total / grand) * 100) : 0;
-                            return (
-                              <div key={c._id} className="flex items-center gap-2">
-                                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: pieColors[i % pieColors.length] }} />
-                                <span className="text-[12px] text-on-surface flex-1 truncate">{c._id}</span>
-                                <span className="text-[12px] font-bold text-on-surface tabular-nums">{pct}%</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>
-                    );
-                  })() : (
-                    <div className="flex flex-col items-center gap-2 py-8 text-on-surface-variant/25">
-                      <span className="material-symbols-outlined" style={{ fontSize: 36 }}>donut_large</span>
-                      <p className="text-[13px]">No category data</p>
-                    </div>
-                  )}
+                <div className="max-h-[360px] overflow-auto">
+                  <table className="w-full min-w-[540px] border-collapse text-left">
+                    <thead className="sticky top-0 z-10 bg-surface-container-low">
+                      <tr>
+                        <th scope="col" className="px-4 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Receipt</th>
+                        <th scope="col" className="px-4 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Customer</th>
+                        <th scope="col" className="px-4 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Method</th>
+                        <th scope="col" className="hidden px-4 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted md:table-cell">Time</th>
+                        <th scope="col" className="px-4 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Status</th>
+                        <th scope="col" className="px-4 py-2.5 text-right text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Amount</th>
+                        <th scope="col" className="w-10 px-3 py-2.5"><span className="sr-only">Action</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {loading ? (
+                        <SkeletonRows count={5} cols={7} />
+                      ) : recentSales.length === 0 ? (
+                        <tr>
+                          <td colSpan={7}>
+                            <EmptyState
+                              icon="receipt_long"
+                              title="No transactions yet"
+                              message="Completed sales will appear here as soon as you ring up your first order."
+                              action={(
+                                <button
+                                  type="button"
+                                  onClick={() => navigate('/checkout')}
+                                  className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[12px] font-bold text-white transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                                >
+                                  <span className="material-symbols-outlined" style={{ fontSize: 15 }}>point_of_sale</span>
+                                  Open POS
+                                </button>
+                              )}
+                            />
+                          </td>
+                        </tr>
+                      ) : recentSales.map(sale => {
+                        const pm = PM[sale.paymentMethod] || PM.cash;
+                        const status = STATUS_META[sale.status || 'completed'] || STATUS_META.completed;
+                        return (
+                          <tr key={sale._id} className="group transition-colors duration-150 hover:bg-surface-low/70">
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <span className="font-mono text-[11.5px] font-semibold text-ink">{sale.receiptNumber || '—'}</span>
+                            </td>
+                            <td className="max-w-[190px] px-4 py-3">
+                              <p className="truncate text-[12.5px] font-semibold text-ink">{sale.customerName || 'Walk-in Customer'}</p>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>{pm.icon}</span>
+                                {pm.label}
+                              </span>
+                            </td>
+                            <td className="hidden whitespace-nowrap px-4 py-3 text-[12px] tabular-nums text-muted md:table-cell">
+                              {fmtTime(sale.createdAt)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-[12.5px] font-bold tabular-nums text-ink">
+                              {fmtKES(sale.grandTotal)}
+                            </td>
+                            <td className="px-3 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => navigate('/transactions')}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted opacity-100 transition-colors duration-150 hover:bg-tint hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                                title={`View ${sale.receiptNumber || 'transaction'}`}
+                                aria-label={`View ${sale.receiptNumber || 'transaction'}`}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>open_in_new</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Low stock alerts */}
+              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
+                <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                  <div className="min-w-0">
+                    <h3 className="text-[14px] font-bold tracking-tight text-ink">Low Stock Alerts</h3>
+                    <p className="mt-0.5 text-[12px] text-muted">
+                      {loading ? 'Checking stock levels…' : `${lowStockCount} item${lowStockCount === 1 ? '' : 's'} at or below reorder point`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/inventory')}
+                    className="inline-flex h-8 flex-shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-[11.5px] font-bold text-ink transition-colors duration-150 hover:border-primary/30 hover:bg-tint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                    title="View all inventory"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>warehouse</span>
+                    View all
+                  </button>
                 </div>
 
-                {/* Stock alerts */}
-                <div className="card overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-black/[0.05]">
-                    <div>
-                      <h3 className="text-[15px] font-bold text-on-surface">Stock Alerts</h3>
-                      <p className="text-[12px] text-on-surface-variant/55 mt-0.5">
-                        {loading ? '…' : `${kpis.lowStockCount || 0} item${kpis.lowStockCount !== 1 ? 's' : ''} low`}
-                      </p>
-                    </div>
-                    <button onClick={() => navigate('/inventory')} className="btn-icon shrink-0">
+                <div className="max-h-[320px] overflow-auto">
+                  <table className="w-full min-w-[320px] border-collapse text-left">
+                    <thead className="sticky top-0 z-10 bg-surface-container-low">
+                      <tr>
+                        <th scope="col" className="px-4 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Product</th>
+                        <th scope="col" className="px-3 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Stock</th>
+                        <th scope="col" className="px-3 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-muted">Status</th>
+                        <th scope="col" className="w-20 px-3 py-2.5"><span className="sr-only">Action</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {loading ? (
+                        <SkeletonRows count={4} cols={4} />
+                      ) : stockAlerts.length === 0 ? (
+                        <tr>
+                          <td colSpan={4}>
+                            <EmptyState
+                              icon="check_circle"
+                              title="All items well stocked"
+                              message="No products are currently below their reorder point."
+                            />
+                          </td>
+                        </tr>
+                      ) : stockAlerts.map(product => {
+                        const outOfStock = product.stock === 0;
+                        return (
+                          <tr
+                            key={product._id}
+                            onClick={() => openRestockModal(product)}
+                            className="group cursor-pointer transition-colors duration-150 hover:bg-surface-low/70"
+                          >
+                            <td className="max-w-[170px] px-4 py-3">
+                              <p className="truncate text-[12.5px] font-semibold text-ink group-hover:text-primary">{product.name}</p>
+                              <p className="mt-0.5 truncate text-[10.5px] text-muted">{product.category || 'Uncategorised'}</p>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3 text-[12px] font-bold tabular-nums text-ink">
+                              {product.stock}
+                              <span className="font-normal text-muted"> / {product.reorderLevel ?? 0}</span>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3">
+                              <StatusBadge tone={outOfStock ? 'danger' : 'warning'}>
+                                {outOfStock ? 'Out of stock' : 'Low stock'}
+                              </StatusBadge>
+                            </td>
+                            <td className="px-3 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={(event) => { event.stopPropagation(); openRestockModal(product); }}
+                                className="inline-flex h-7 items-center gap-0.5 rounded-md border border-line bg-surface px-2 text-[11px] font-bold text-primary transition-colors duration-150 hover:border-primary hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                                aria-label={`Restock ${product.name}`}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add</span>
+                                Restock
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {!loading && stockAlerts.length > 0 && (
+                  <div className="flex items-center gap-2 border-t border-line p-3">
+                    <button
+                      type="button"
+                      onClick={() => openRestockModal(stockAlerts[0])}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[12px] font-bold text-white transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: 16 }}>add_shopping_cart</span>
+                      Quick Restock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/inventory')}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors duration-150 hover:border-primary/30 hover:bg-tint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                      title="Open inventory"
+                      aria-label="Open inventory"
+                    >
                       <span className="material-symbols-outlined" style={{ fontSize: 16 }}>open_in_new</span>
                     </button>
                   </div>
+                )}
+              </div>
+            </section>
 
-                  <div className="p-3 space-y-1.5">
-                    {loading
-                      ? Array(3).fill(0).map((_, i) => (
-                          <div key={i} className="flex items-center gap-3 p-2.5 rounded-xl bg-black/[0.03] animate-pulse">
-                            <SkDark h="h-8" w="w-8" />
-                            <div className="flex-1 space-y-1.5"><SkDark h="h-3" w="w-3/4" /><SkDark h="h-2.5" w="w-1/2" /></div>
-                          </div>
-                        ))
-                      : (data?.stockAlerts || []).length === 0
-                        ? (
-                            <div className="flex flex-col items-center gap-2 py-8 text-on-surface-variant/25">
-                              <span className="material-symbols-outlined icon-fill" style={{ fontSize: 32, color: '#10b981' }}>check_circle</span>
-                              <p className="text-[12px]">All items well stocked</p>
-                            </div>
-                          )
-                        : data.stockAlerts.map(p => {
-                            const oos = p.stock === 0;
-                            return (
-                              <div
-                                key={p._id}
-                                onClick={() => openRestockModal(p)}
-                                className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all hover:bg-surface-container-low/80 cursor-pointer active:scale-[0.99] group"
-                                title="Click to quick restock this item"
-                                style={{ background: oos ? 'rgba(239, 68, 68, 0.08)' : 'rgba(245, 158, 11, 0.08)' }}
-                              >
-                                <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm"
-                                  style={{ background: oos ? 'rgba(239, 68, 68, 0.16)' : 'rgba(245, 158, 11, 0.16)' }}>
-                                  <span className="material-symbols-outlined icon-fill" style={{ fontSize: 16, color: oos ? '#ef4444' : '#f59e0b' }}>inventory_2</span>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center justify-between">
-                                    <p className="text-[12.5px] font-bold text-on-surface truncate group-hover:text-primary transition-colors">{p.name}</p>
-                                    <span className="text-[10px] font-bold text-primary">Restock ›</span>
-                                  </div>
-                                  <p className="text-[11px] mt-0.5 font-semibold" style={{ color: oos ? '#ef4444' : '#f59e0b' }}>
-                                    {oos ? 'Out of stock' : `${p.stock} left — min ${p.reorderLevel}`}
-                                  </p>
-                                </div>
-                                <span className="w-2 h-2 rounded-full shrink-0 animate-pulse"
-                                  style={{ background: oos ? '#ef4444' : '#f59e0b' }} />
-                              </div>
-                            );
-                          })
-                    }
+            {/* ── Business health + Action needed ──────────────────────── */}
+            <section className="grid grid-cols-1 gap-5 xl:grid-cols-5">
+              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-3">
+                <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                  <div>
+                    <h3 className="text-[14px] font-bold tracking-tight text-ink">Business Health</h3>
+                    <p className="mt-0.5 text-[12px] text-muted">Key operating metrics</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/reports')}
+                    className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[12px] font-bold text-primary transition-colors duration-150 hover:bg-tint hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                  >
+                    Reports
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>chevron_right</span>
+                  </button>
+                </div>
 
-                  {!loading && !!data?.stockAlerts?.length && (
-                    <div className="px-3 pb-3 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openRestockModal(data.stockAlerts[0])}
-                        className="btn-primary flex-1 text-[12px] py-2 flex items-center justify-center gap-1.5 font-bold shadow-sm"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>add_shopping_cart</span>
-                        Quick Restock
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/inventory')}
-                        className="btn-secondary text-[12px] py-2 px-3 flex items-center justify-center font-bold"
-                        title="View full inventory"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>warehouse</span>
-                      </button>
-                    </div>
+                <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+                  {loading
+                    ? Array(8).fill(0).map((_, i) => (
+                        <div key={i} className="animate-pulse bg-surface p-4">
+                          <div className="h-2.5 w-20 rounded bg-surface-container" />
+                          <div className="mt-3 h-5 w-28 rounded bg-surface-container" />
+                          <div className="mt-2 h-2.5 w-16 rounded bg-surface-container" />
+                        </div>
+                      ))
+                    : healthTiles.map(tile => (
+                        <div key={tile.label} className="min-w-0 bg-surface p-4">
+                          <p className="truncate text-[11px] font-semibold text-muted">{tile.label}</p>
+                          <p className="mt-1.5 truncate text-[15px] font-extrabold leading-tight tabular-nums text-ink">{tile.value}</p>
+                          {tile.note && (
+                            <p className={`mt-1 truncate text-[10.5px] font-semibold tabular-nums ${
+                              tile.noteTone === 'up'
+                                ? 'text-primary'
+                                : tile.noteTone === 'down'
+                                  ? 'text-red-700'
+                                  : 'text-muted'
+                            }`}>
+                              {tile.note}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
+                <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                  <div>
+                    <h3 className="text-[14px] font-bold tracking-tight text-ink">Action Needed</h3>
+                    <p className="mt-0.5 text-[12px] text-muted">Needs your attention</p>
+                  </div>
+                  {!loading && (
+                    <StatusBadge tone={alerts > 0 ? 'warning' : 'success'}>
+                      {alerts} alert{alerts === 1 ? '' : 's'}
+                    </StatusBadge>
                   )}
                 </div>
 
-              </div>{/* /right col */}
-            </div>
-          </div>
+                <div className="divide-y divide-line">
+                  {[
+                    {
+                      path: '/inventory', icon: 'inventory_2', label: 'Low Stock',
+                      desc: 'Below reorder point',
+                      badge: loading ? null : String(actions.lowStockCount || 0),
+                      bad: Number(actions.lowStockCount || 0) > 0,
+                    },
+                    {
+                      path: '/purchases', icon: 'local_shipping', label: 'Supplier Liability',
+                      desc: 'Unpaid balance',
+                      badge: loading ? null : fmtKES(actions.totalSupplierLiability),
+                      bad: Number(actions.totalSupplierLiability || 0) > 0,
+                    },
+                    {
+                      path: '/expenses', icon: 'receipt', label: 'Expenses (30d)',
+                      desc: 'Logged in last 30 days',
+                      badge: loading ? null : String(actions.recentExpenseCount || 0),
+                      bad: false,
+                    },
+                  ].map(item => (
+                    <button
+                      key={item.path}
+                      type="button"
+                      onClick={() => navigate(item.path)}
+                      className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-surface-low/70 focus-visible:bg-surface-low/70 focus-visible:outline-none"
+                    >
+                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-surface-low text-muted">
+                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{item.icon}</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12.5px] font-semibold text-ink">{item.label}</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted">{item.desc}</span>
+                      </span>
+                      {loading ? (
+                        <span className="h-4 w-12 flex-shrink-0 animate-pulse rounded bg-surface-container" />
+                      ) : (
+                        <span className={`flex-shrink-0 text-[12px] font-bold tabular-nums ${item.bad ? 'text-amber-700' : 'text-primary'}`}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
 
+          </div>
         </main>
       </div>
 
       {/* Quick Restock & Supplier Modal */}
       {restockModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div
-            className="rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-scale-in space-y-4 max-h-[90vh] overflow-y-auto"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-line)' }}
+            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl border border-line bg-surface p-6 shadow-[0_24px_64px_rgba(16,24,40,0.24)] animate-scale-in"
           >
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-line/70">
+            <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                  <span className="material-symbols-outlined icon-fill" style={{ fontSize: '20px' }}>local_shipping</span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-tint text-primary">
+                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>local_shipping</span>
                 </div>
                 <div>
-                  <h3 className="text-[15px] font-extrabold text-on-surface">Quick Restock & Supplier Order</h3>
-                  <p className="text-[11px] text-on-surface-variant/70 mt-0.5">Replenish stock & record purchase order</p>
+                  <h3 className="text-[15px] font-extrabold tracking-tight text-ink">Quick Restock & Supplier Order</h3>
+                  <p className="mt-0.5 text-[11px] text-muted">Replenish stock & record purchase order</p>
                 </div>
               </div>
               <button
@@ -792,7 +980,7 @@ export default function Dashboard() {
             <form onSubmit={handleConfirmRestock} className="space-y-4">
               {/* Product Selection */}
               <div>
-                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
                   Product to Restock
                 </label>
                 {data?.stockAlerts?.length > 1 ? (
@@ -816,24 +1004,22 @@ export default function Dashboard() {
                     ))}
                   </select>
                 ) : (
-                  <div className="p-3 rounded-xl bg-surface-container-low border border-line flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-bold text-on-surface">{restockProduct?.name || 'Selected Item'}</p>
-                      <p className="text-xs text-on-surface-variant/70 mt-0.5 font-mono">
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-low p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-ink">{restockProduct?.name || 'Selected Item'}</p>
+                      <p className="mt-0.5 font-mono text-xs tabular-nums text-muted">
                         Current: {restockProduct?.stock ?? 0} units · Reorder level: {restockProduct?.reorderLevel ?? 10}
                       </p>
                     </div>
-                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600">
-                      Low Stock
-                    </span>
+                    <StatusBadge tone="warning">Low Stock</StatusBadge>
                   </div>
                 )}
               </div>
 
               {/* Quantity to Restock */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted">
                     Quantity to Order
                   </label>
                   <div className="flex gap-1">
@@ -842,7 +1028,7 @@ export default function Dashboard() {
                         key={n}
                         type="button"
                         onClick={() => setRestockQty(n)}
-                        className="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-container hover:bg-primary hover:text-white transition-colors border border-line"
+                        className="rounded border border-line bg-surface-container px-2 py-0.5 text-[10px] font-bold text-ink transition-colors duration-150 hover:border-primary hover:bg-primary hover:text-white"
                       >
                         +{n}
                       </button>
@@ -853,7 +1039,7 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => setRestockQty(q => Math.max(1, Number(q) - 1))}
-                    className="w-10 h-10 rounded-xl bg-surface-container hover:bg-surface-container-high font-bold text-lg flex items-center justify-center shrink-0 border border-line transition-colors"
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-line bg-surface-container text-lg font-bold text-ink transition-colors duration-150 hover:bg-surface-high"
                   >
                     −
                   </button>
@@ -863,12 +1049,12 @@ export default function Dashboard() {
                     required
                     value={restockQty}
                     onChange={(e) => setRestockQty(Math.max(1, Number(e.target.value)))}
-                    className="input text-center text-base font-bold font-mono"
+                    className="input text-center font-mono text-base font-bold tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={() => setRestockQty(q => Number(q) + 1)}
-                    className="w-10 h-10 rounded-xl bg-surface-container hover:bg-surface-container-high font-bold text-lg flex items-center justify-center shrink-0 border border-line transition-colors"
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-line bg-surface-container text-lg font-bold text-ink transition-colors duration-150 hover:bg-surface-high"
                   >
                     +
                   </button>
@@ -878,7 +1064,7 @@ export default function Dashboard() {
               {/* Unit Cost & Total Investment */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
                     Unit Cost (KES)
                   </label>
                   <input
@@ -887,16 +1073,16 @@ export default function Dashboard() {
                     required
                     value={restockCost}
                     onChange={(e) => setRestockCost(Math.max(0, Number(e.target.value)))}
-                    className="input font-mono text-sm"
+                    className="input font-mono text-sm tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
                     Total Investment
                   </label>
-                  <div className="h-11 px-3 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-between">
+                  <div className="flex h-11 items-center justify-between rounded-lg border border-primary/20 bg-tint px-3">
                     <span className="text-[11px] font-bold text-primary">KES</span>
-                    <span className="font-mono text-base font-extrabold text-primary">
+                    <span className="font-mono text-base font-extrabold tabular-nums text-primary">
                       {fmtKES(Number(restockQty) * Number(restockCost)).replace('KES ', '')}
                     </span>
                   </div>
@@ -905,31 +1091,31 @@ export default function Dashboard() {
 
               {/* Supplier Selection */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted">
                     Supplier
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowAddSupplier(v => !v)}
-                    className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
+                    className="flex items-center gap-1 rounded text-[11px] font-bold text-primary transition-colors duration-150 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
                       {showAddSupplier ? 'close' : 'add'}
                     </span>
-                    {showAddSupplier ? 'Cancel New Supplier' : '+ Add New Supplier'}
+                    {showAddSupplier ? 'Cancel New Supplier' : 'Add New Supplier'}
                   </button>
                 </div>
 
                 {showAddSupplier ? (
-                  <div className="p-3.5 rounded-xl bg-surface-container-low border border-line space-y-2.5 animate-scale-in">
-                    <p className="text-[11px] font-bold text-on-surface">Quick Register Supplier</p>
+                  <div className="space-y-2.5 rounded-lg border border-line bg-surface-low p-3.5 animate-scale-in">
+                    <p className="text-[11px] font-bold text-ink">Quick Register Supplier</p>
                     <input
                       type="text"
                       placeholder="Supplier Name *"
                       value={newSupplierName}
                       onChange={(e) => setNewSupplierName(e.target.value)}
-                      className="input text-xs h-9"
+                      className="input h-9 text-xs"
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -937,23 +1123,23 @@ export default function Dashboard() {
                         placeholder="Phone Number"
                         value={newSupplierPhone}
                         onChange={(e) => setNewSupplierPhone(e.target.value)}
-                        className="input text-xs h-9"
+                        className="input h-9 text-xs"
                       />
                       <input
                         type="email"
                         placeholder="Email"
                         value={newSupplierEmail}
                         onChange={(e) => setNewSupplierEmail(e.target.value)}
-                        className="input text-xs h-9"
+                        className="input h-9 text-xs"
                       />
                     </div>
                     <button
                       type="button"
                       disabled={addingSupplier}
                       onClick={handleCreateSupplier}
-                      className="btn-primary w-full text-xs py-1.5 font-bold justify-center"
+                      className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-primary bg-primary text-xs font-bold text-white transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark disabled:opacity-50"
                     >
-                      {addingSupplier ? 'Creating...' : 'Save & Select Supplier'}
+                      {addingSupplier ? 'Creating…' : 'Save & Select Supplier'}
                     </button>
                   </div>
                 ) : (
@@ -964,7 +1150,7 @@ export default function Dashboard() {
                     className="input text-sm font-semibold"
                   >
                     {suppliers.length === 0 ? (
-                      <option value="">No suppliers found — click "+ Add New Supplier"</option>
+                      <option value="">No suppliers found — click "Add New Supplier"</option>
                     ) : (
                       suppliers.map(s => (
                         <option key={s._id} value={s._id}>
@@ -977,24 +1163,21 @@ export default function Dashboard() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-2 border-t border-line/70 flex items-center justify-end gap-2.5">
+              <div className="flex items-center justify-end gap-2.5 border-t border-line pt-3">
                 <button
                   type="button"
                   onClick={() => setRestockModalOpen(false)}
-                  className="btn-secondary text-xs px-4 py-2 font-bold"
+                  className="btn-secondary px-4 py-2 text-xs font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={restockLoading || !selectedSupplierId}
-                  className="btn-primary text-xs px-5 py-2 font-bold flex items-center gap-2 shadow-sm disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-5 py-2 text-xs font-bold text-white transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 disabled:opacity-50"
                 >
                   {restockLoading ? (
-                    <>
-                      <span className="material-symbols-outlined animate-spin text-sm">progress_activity</span>
-                      Processing Order...
-                    </>
+                    'Processing…'
                   ) : (
                     <>
                       <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check_circle</span>
@@ -1010,5 +1193,3 @@ export default function Dashboard() {
     </div>
   );
 }
-
-
