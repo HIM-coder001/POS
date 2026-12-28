@@ -9,10 +9,26 @@ const PUBLIC_PATHS = [
   /^\/api\/settings(?:\/|$)/,
   /^\/api\/mpesa(?:\/|$)/,
   /^\/api\/health$/,
+  /^\/healthz$/,
+  /^\/readyz$/,
 ];
+
+const isPaidMpesaCompletion = (req) => {
+  if (req.method !== 'POST') return false;
+  const path = (req.originalUrl || '').split('?')[0];
+  if (path !== '/api/sales' && path !== '/api/sales/') return false;
+  if (req.body?.mpesaCheckoutRequestId) return true;
+  return Array.isArray(req.body?.splitPayments)
+    && req.body.splitPayments.some((p) => p?.method === 'mpesa' && p?.checkoutRequestId);
+};
 
 const requireActiveSubscription = async (req, res, next) => {
   if (isDevelopment()) {
+    return next();
+  }
+
+  // Money already captured on a live Safaricom STK push must be allowed to settle into a Sale.
+  if (isPaidMpesaCompletion(req)) {
     return next();
   }
 
@@ -32,6 +48,9 @@ const requireActiveSubscription = async (req, res, next) => {
       decoded = jwt.verify(header.split(' ')[1], process.env.JWT_SECRET);
     } catch {
       return res.status(401).json({ message: 'Not authorized, token failed' });
+    }
+    if (!decoded.id || decoded.purpose) {
+      return res.status(401).json({ message: 'Not authorized, invalid token scope' });
     }
 
     const user = await User.findById(decoded.id).select('businessId branch isActive');
@@ -72,7 +91,7 @@ const requireActiveSubscription = async (req, res, next) => {
 
     return next();
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
