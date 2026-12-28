@@ -116,7 +116,7 @@ export default function Profile() {
             {/* Info */}
             <div className="w-full min-w-0 pt-[8px] border-t border-black/[0.05]">
               <h2 className="text-[18px] font-bold text-on-surface leading-tight truncate">{user?.name}</h2>
-              <p className="text-[14px] text-on-surface-variant/60 font-mono mt-[2px] truncate">{user?.email}</p>
+              <p className="text-[14px] text-on-surface-variant/60 font-mono tabular-nums mt-[2px] truncate">{user?.email}</p>
               <div className="flex items-center justify-center gap-[8px] mt-[16px] flex-wrap">
                 <span className={`badge ${ROLE_STYLE[user?.role] || 'badge-gray'}`}>{user?.role}</span>
                 <span className="badge badge-green">Active</span>
@@ -146,7 +146,7 @@ export default function Profile() {
               <div>
                 <label className="label">Email Address</label>
                 <input type="email" required value={form.email}
-                  onChange={e => sf('email', e.target.value)} className="input font-mono" />
+                  onChange={e => sf('email', e.target.value)} className="input font-mono tabular-nums" />
               </div>
             </div>
 

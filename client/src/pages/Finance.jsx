@@ -203,7 +203,7 @@ function PurchasesTab() {
       {/* Purchases table card */}
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="tabular-nums w-full text-left border-collapse">
             <thead className="table-head">
               <tr>
                 <th className="px-lg py-md">Date</th>
@@ -240,10 +240,10 @@ function PurchasesTab() {
                     <td className="px-lg py-md font-semibold">
                       {p.supplier?.name ?? p.supplierName ?? '—'}
                     </td>
-                    <td className="px-lg py-md text-center text-on-surface-variant">
+                    <td className="px-lg py-md text-center text-on-surface-variant tabular-nums">
                       {Array.isArray(p.items) ? p.items.length : '—'}
                     </td>
-                    <td className="px-lg py-md text-right font-mono font-bold">
+                    <td className="px-lg py-md text-right font-mono tabular-nums font-bold">
                       {fmt(p.totalCost)}
                     </td>
                   </tr>
@@ -341,7 +341,7 @@ function PurchasesTab() {
                       onBlur={() => handleBlur('items')}
                     />
                   </div>
-                  <div className="w-24 text-right font-mono text-body-sm font-semibold pt-sm text-on-surface-variant">
+                  <div className="w-24 text-right font-mono tabular-nums text-body-sm font-semibold pt-sm text-on-surface-variant">
                     {item.quantity && item.unitCost
                       ? fmt(Number(item.quantity) * Number(item.unitCost))
                       : '—'}
@@ -392,7 +392,7 @@ function PurchasesTab() {
           {form.items.some((it) => it.unitCost && it.quantity) && (
             <div className="flex justify-between items-center p-md bg-surface-container rounded-lg">
               <span className="text-body-sm font-semibold text-on-surface">Estimated Total</span>
-              <span className="font-mono font-bold text-primary">
+              <span className="font-mono tabular-nums font-bold text-primary">
                 {fmt(
                   form.items.reduce(
                     (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitCost) || 0),
@@ -609,12 +609,12 @@ export default function Finance() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="card p-5">
                   <p className="text-[12px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Expected Cash</p>
-                  <h3 className="text-[28px] font-extrabold text-emerald-600 mt-2">{fmt(stats.cashSales)}</h3>
+                  <h3 className="text-[28px] font-extrabold text-emerald-600 mt-2 tabular-nums">{fmt(stats.cashSales)}</h3>
                   <p className="text-[12px] text-on-surface-variant/55 mt-1">Based on cash transactions today.</p>
                 </div>
                 <div className="card p-5">
                   <p className="text-[12px] text-on-surface-variant/60 uppercase tracking-wider font-bold">Today's Total Sales</p>
-                  <h3 className="text-[28px] font-extrabold text-primary mt-2">{fmt(stats.totalSales)}</h3>
+                  <h3 className="text-[28px] font-extrabold text-primary mt-2 tabular-nums">{fmt(stats.totalSales)}</h3>
                   <p className="text-[12px] text-on-surface-variant/55 mt-1">Cash + M-Pesa + Card combined.</p>
                 </div>
               </div>
@@ -633,7 +633,7 @@ export default function Finance() {
                         <span className={`material-symbols-outlined icon-fill ${row.color}`} style={{ fontSize: '18px' }}>{row.icon}</span>
                         {row.label}
                       </span>
-                      <span className="font-mono font-bold text-[14px] text-on-surface">{fmt(row.value)}</span>
+                      <span className="font-mono tabular-nums font-bold text-[14px] text-on-surface">{fmt(row.value)}</span>
                     </div>
                   ))}
                 </div>
@@ -650,9 +650,9 @@ export default function Finance() {
                       <h3 className="text-title-md font-bold text-on-surface">Manager Override Required</h3>
                     </div>
                     <p className="text-[13px] text-on-surface-variant">
-                      A variance of <strong>{fmt(pendingLog?.variance)}</strong> was detected. A manager must authorize this discrepancy to proceed.
+                      A variance of <strong className="tabular-nums">{fmt(pendingLog?.variance)}</strong> was detected. A manager must authorize this discrepancy to proceed.
                     </p>
-                    <div className="p-sm bg-error-container/10 border border-error-container text-on-surface text-[13px] space-y-unit rounded-lg">
+                    <div className="p-sm bg-error-container/10 border border-error-container text-on-surface text-[13px] space-y-unit rounded-lg tabular-nums">
                       <div className="flex justify-between">
                         <span>Expected Cash:</span>
                         <span className="font-bold">{fmt(pendingLog?.expected)}</span>
@@ -669,7 +669,7 @@ export default function Finance() {
                     
                     <form onSubmit={handleManagerUnlock} className="space-y-sm pt-sm">
                       <div>
-                        <label className="text-[12px] text-on-surface-variant font-mono uppercase tracking-wider block mb-unit">Manager Email</label>
+                        <label className="text-[12px] text-on-surface-variant font-mono tabular-nums uppercase tracking-wider block mb-unit">Manager Email</label>
                         <input 
                           type="email" 
                           required 
@@ -680,7 +680,7 @@ export default function Finance() {
                         />
                       </div>
                       <div>
-                        <label className="text-[12px] text-on-surface-variant font-mono uppercase tracking-wider block mb-unit">Manager Password</label>
+                        <label className="text-[12px] text-on-surface-variant font-mono tabular-nums uppercase tracking-wider block mb-unit">Manager Password</label>
                         <input 
                           type="password" 
                           required 
@@ -729,7 +729,7 @@ export default function Finance() {
                       onChange={e => setActualCash(e.target.value)}
                       placeholder="e.g. 15400" className="input" />
                   </div>
-                  <div className="p-md bg-surface-container rounded-lg space-y-unit text-[13px]">
+                  <div className="p-md bg-surface-container rounded-lg space-y-unit text-[13px] tabular-nums">
                     <div className="flex justify-between">
                       <span>Expected Cash:</span>
                       <span className="font-bold">{fmt(stats.cashSales)}</span>
@@ -758,7 +758,7 @@ export default function Finance() {
             <h3 className="text-[16px] font-bold text-on-surface">Register Closing Logs</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="tabular-nums w-full text-left border-collapse">
               <thead className="table-head">
                 <tr>
                   <th className="px-4 py-3">Closing Time</th>
@@ -769,7 +769,7 @@ export default function Finance() {
                   <th className="px-4 py-3 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/[0.04] font-mono text-body-sm">
+              <tbody className="divide-y divide-black/[0.04] font-mono tabular-nums text-body-sm">
                 {reconciliationLog.map(log => (
                   <tr key={log.id} className="table-row">
                     <td className="px-lg py-md font-sans text-[13px]">{log.date}</td>

@@ -1,8 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
+import { ErrorBanner, Pagination } from '../components/ui';
 import api from '../services/api';
+import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 15;
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 });
 const calcMargin = (sell, buy) => {
@@ -44,12 +48,20 @@ export default function Products() {
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
+  const [cursors, setCursors] = useState([null]);
+  const [cursorPos, setCursorPos] = useState(0);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedRef = useRef('');
   const [category, setCategory] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const exportingRef = useRef(false);
+  const requestIdRef = useRef(0);
   const [showModal, setShowModal] = useState(false);
   const [editProduct, setEditProduct] = useState(null);
   const [selected, setSelected] = useState([]);
@@ -77,31 +89,71 @@ export default function Products() {
   const [cameraScannerActive, setCameraScannerActive] = useState(false);
   const [scannerCode, setScannerCode] = useState('');
 
-  const fetchProducts = async () => {
+  const currentCursor = cursors[cursorPos] || null;
+  const resetPagination = useCallback(() => {
+    setCursors([null]);
+    setCursorPos(0);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = search.trim();
+      if (debouncedRef.current === next) return;
+      debouncedRef.current = next;
+      setDebouncedSearch(next);
+      setCursors([null]);
+      setCursorPos(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchProducts = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       setLoading(true);
-      const params = { page, limit: 15 };
-      if (search) params.search = search;
+      const params = {
+        limit: PAGE_SIZE,
+        search: debouncedSearch || undefined,
+        ...(currentCursor ? { cursor: currentCursor } : { page: cursorPos + 1 }),
+      };
       if (category) params.category = category;
       if (statusFilter) params.status = statusFilter;
       const { data } = await api.get('/products', { params });
-      setProducts(data.products);
-      setTotal(data.total);
-      setPages(data.pages);
+      if (requestId !== requestIdRef.current) return;
+      setProducts(data.products || []);
+      setTotal(Number(data.total || 0));
+      setNextCursor(data.nextCursor || null);
+      setHasMore(data.hasMore ?? (Number(data.page || cursorPos + 1) < Number(data.pages || 1)));
+      setLoadError('');
       setSelected([]);
-    } catch { toast.error('Failed to load products'); }
-    finally { setLoading(false); }
-  };
+    } catch (err) {
+      if (requestId !== requestIdRef.current) return;
+      const message = getApiErrorMessage(err, 'Failed to load products');
+      setLoadError(message);
+      toast.error(message);
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
+    }
+  }, [debouncedSearch, category, statusFilter, currentCursor, cursorPos]);
 
   useEffect(() => {
     let active = true;
     const run = async () => {
-      if (!active) return;
-      await fetchProducts();
+      if (active) await fetchProducts();
     };
     void run();
     return () => { active = false; };
-  }, [page, search, category, statusFilter]);
+  }, [fetchProducts]);
+
+  const handlePrev = () => {
+    if (cursorPos > 0) setCursorPos(pos => pos - 1);
+  };
+
+  const handleNext = () => {
+    if (!hasMore) return;
+    setCursors(prev => [...prev.slice(0, cursorPos + 1), nextCursor || null]);
+    setCursorPos(pos => pos + 1);
+  };
 
   // Fetch categories from DB; derive list for dropdowns
   const fetchCategories = async () => {
@@ -157,13 +209,30 @@ export default function Products() {
   };
 
   const handleExportCSV = async () => {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
+    setIsExporting(true);
     try {
-      const { data } = await api.get('/products?limit=1000');
-      const all = data.products || [];
+      const filters = {};
+      if (search.trim()) filters.search = search.trim();
+      if (category) filters.category = category;
+      if (statusFilter) filters.status = statusFilter;
+
+      const all = [];
+      const maxPages = 50;
+      for (let pageNum = 1; pageNum <= maxPages; pageNum += 1) {
+        const { data } = await api.get('/products', { params: { ...filters, page: pageNum, limit: 100 } });
+        const batch = data.products || [];
+        all.push(...batch);
+        const totalPages = Number(data.pages || 1);
+        const expectedTotal = Number(data.total ?? all.length);
+        if (!batch.length || pageNum >= totalPages || all.length >= expectedTotal) break;
+      }
+
       if (!all.length) return toast.error('No products to export');
       const headers = ['Name', 'SKU', 'Category', 'Price', 'CostPrice', 'Stock', 'ReorderLevel', 'Barcode', 'Unit'];
       const rows = all.map(p => [
-        `"${p.name.replace(/"/g, '""')}"`, `"${p.sku}"`, `"${p.category}"`,
+        `"${String(p.name || '').replace(/"/g, '""')}"`, `"${p.sku || ''}"`, `"${p.category || ''}"`,
         p.price, p.costPrice || 0, p.stock, p.reorderLevel, `"${p.barcode || ''}"`, `"${p.unit || 'unit'}"`,
       ]);
       const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -172,8 +241,14 @@ export default function Products() {
       const a = document.createElement('a');
       a.href = url; a.download = `products_export_${Date.now()}.csv`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      toast.success('Products exported!');
-    } catch { toast.error('Export failed'); }
+      URL.revokeObjectURL(url);
+      toast.success(`${all.length} products exported!`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Export failed'));
+    } finally {
+      exportingRef.current = false;
+      setIsExporting(false);
+    }
   };
 
   const handleDownloadTemplate = () => {
@@ -420,8 +495,8 @@ export default function Products() {
                 <button className="btn-secondary justify-center min-h-10 px-md" onClick={() => { setShowImportModal(true); setCsvProducts([]); }}>
                   <span className="material-symbols-outlined text-lg">upload</span><span>Import</span>
                 </button>
-                <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleExportCSV}>
-                  <span className="material-symbols-outlined text-lg">download</span><span>Export</span>
+                <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleExportCSV} disabled={isExporting}>
+                  <span className="material-symbols-outlined text-lg">download</span><span>{isExporting ? 'Exporting…' : 'Export'}</span>
                 </button>
               </div>
             </div>
@@ -464,7 +539,7 @@ export default function Products() {
               {/* Categories Table */}
               <div className="card overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="tabular-nums w-full text-left border-collapse">
                     <thead className="table-head">
                       <tr>
                         <th className="px-md py-md">Category Name</th>
@@ -518,15 +593,15 @@ export default function Products() {
               <div className="flex flex-col md:flex-row gap-sm items-stretch md:items-center">
                 <div className="relative flex-1">
                   <span className="material-symbols-outlined absolute left-md top-1/2 -translate-y-1/2 text-outline text-lg">search</span>
-                  <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
+                  <input value={search} onChange={e => setSearch(e.target.value)}
                     placeholder="Search by name, SKU, or barcode..."
                     className="input pl-[2.5rem]" />
                 </div>
-                <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} className="input md:w-44">
+                <select value={category} onChange={e => { setCategory(e.target.value); resetPagination(); }} className="input md:w-44">
                   <option value="">All Categories</option>
                   {categoryNames.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
-                <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="input md:w-36">
+                <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); resetPagination(); }} className="input md:w-36">
                   <option value="">All Status</option>
                   <option value="in_stock">Active</option>
                   <option value="out_of_stock">Out of Stock</option>
@@ -540,10 +615,12 @@ export default function Products() {
                 )}
               </div>
 
+              <ErrorBanner message={loadError} onRetry={fetchProducts} onDismiss={() => setLoadError('')} />
+
               {/* Table */}
               <div className="card overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="table-sticky overflow-auto max-h-[70vh]">
+                  <table className="w-full text-left border-collapse tabular-nums">
                     <thead className="table-head">
                       <tr>
                         <th className="px-md py-md w-10">
@@ -578,16 +655,16 @@ export default function Products() {
                                 className="rounded border-outline-variant accent-primary cursor-pointer" />
                             </td>
                             <td className="px-md py-md text-body-sm font-medium text-on-surface">{p.name}</td>
-                            <td className="px-md py-md font-mono text-label-sm text-outline">{p.sku || '—'}</td>
+                            <td className="px-md py-md font-mono tabular-nums text-label-sm text-outline">{p.sku || '—'}</td>
                             <td className="px-md py-md text-body-sm text-on-surface-variant">{p.category || '—'}</td>
-                            <td className="px-md py-md font-mono text-body-sm text-right">
+                            <td className="px-md py-md font-mono tabular-nums text-body-sm text-right">
                               {p.costPrice ? (
                                 <span className={margin !== null && margin < 20 ? 'text-error font-semibold' : 'text-on-surface'}>
                                   Ksh {fmt(p.costPrice)}
                                 </span>
                               ) : <span className="text-outline">—</span>}
                             </td>
-                            <td className="px-md py-md font-mono font-bold text-right text-on-surface">
+                            <td className="px-md py-md font-mono tabular-nums font-bold text-right text-on-surface">
                               Ksh {fmt(p.price)}
                             </td>
                             <td className="px-md py-md text-right">
@@ -618,7 +695,7 @@ export default function Products() {
                           </tr>
                         );
                       })}
-                      {!loading && !products.length && (
+                      {!loading && !products.length && !loadError && (
                         <tr>
                           <td colSpan={9} className="px-md py-xl text-center text-on-surface-variant text-body-sm">
                             No products found
@@ -628,21 +705,8 @@ export default function Products() {
                     </tbody>
                   </table>
                 </div>
-                {/* Pagination */}
-                <div className="p-md bg-surface-container-low flex justify-between items-center text-[13px] text-on-surface-variant border-t border-outline-variant/20">
-                  <span>Showing {products.length} of {total} products</span>
-                  <div className="flex gap-xs">
-                    <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
-                      className="px-md py-xs bg-surface-container-lowest border border-outline-variant rounded hover:bg-surface-container-high disabled:opacity-50">
-                      Previous
-                    </button>
-                    <span className="px-md py-xs bg-primary text-on-primary rounded font-bold">{page}</span>
-                    <button disabled={page >= pages} onClick={() => setPage(p => p + 1)}
-                      className="px-md py-xs bg-primary text-on-primary rounded hover:bg-primary-container">
-                      Next
-                    </button>
-                  </div>
-                </div>
+                <Pagination page={cursorPos + 1} hasMore={hasMore} total={total} showing={products.length}
+                  onPrev={handlePrev} onNext={handleNext} />
               </div>
             </>
           )}
@@ -741,9 +805,9 @@ export default function Products() {
               <div className="grid grid-cols-2 gap-md">
                 <div>
                   <label className="label">SKU <span className="normal-case font-normal text-outline">(optional)</span></label>
-                  <input value={form.sku} onChange={e => setForm(p => ({ ...p, sku: e.target.value.toUpperCase() }))} className="input font-mono" placeholder="Leave blank to auto-generate" />
+                  <input value={form.sku} onChange={e => setForm(p => ({ ...p, sku: e.target.value.toUpperCase() }))} className="input font-mono tabular-nums" placeholder="Leave blank to auto-generate" />
                   <p className="text-[12px] text-on-surface-variant/50 mt-[6px]">
-                    Preview: <span className="font-mono font-semibold text-on-surface">{previewSku}</span>
+                    Preview: <span className="font-mono tabular-nums font-semibold text-on-surface">{previewSku}</span>
                   </p>
                 </div>
                 <div>
@@ -762,12 +826,12 @@ export default function Products() {
                 <div>
                   <label className="label">Sell Price (KES)</label>
                   <input type="number" required min="0" step="0.01" value={form.price}
-                    onChange={e => setForm(p => ({ ...p, price: e.target.value }))} className="input font-mono" />
+                    onChange={e => setForm(p => ({ ...p, price: e.target.value }))} className="input font-mono tabular-nums" />
                 </div>
                 <div>
                   <label className="label">Buy / Cost Price (KES)</label>
                   <input type="number" min="0" step="0.01" value={form.costPrice}
-                    onChange={e => setForm(p => ({ ...p, costPrice: e.target.value }))} className="input font-mono" />
+                    onChange={e => setForm(p => ({ ...p, costPrice: e.target.value }))} className="input font-mono tabular-nums" />
                 </div>
               </div>
               {form.price && form.costPrice && Number(form.costPrice) > 0 && (
@@ -781,12 +845,12 @@ export default function Products() {
                 <div>
                   <label className="label">Stock Qty</label>
                   <input type="number" required min="0" value={form.stock}
-                    onChange={e => setForm(p => ({ ...p, stock: e.target.value }))} className="input font-mono" />
+                    onChange={e => setForm(p => ({ ...p, stock: e.target.value }))} className="input font-mono tabular-nums" />
                 </div>
                 <div>
                   <label className="label">Reorder Level</label>
                   <input type="number" min="0" value={form.reorderLevel}
-                    onChange={e => setForm(p => ({ ...p, reorderLevel: e.target.value }))} className="input font-mono" />
+                    onChange={e => setForm(p => ({ ...p, reorderLevel: e.target.value }))} className="input font-mono tabular-nums" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-md">
@@ -800,7 +864,7 @@ export default function Products() {
                   <label className="label">Barcode</label>
                   <div className="flex gap-xs">
                     <input value={form.barcode} onChange={e => setForm(p => ({ ...p, barcode: e.target.value }))}
-                      className="input font-mono min-w-0" placeholder="Scan or enter barcode" />
+                      className="input font-mono tabular-nums min-w-0" placeholder="Scan or enter barcode" />
                     <button type="button" onClick={() => { openBarcodeScanner(); }} className="btn-secondary shrink-0" aria-label="Scan barcode">
                       <span className="material-symbols-outlined text-lg">barcode_scanner</span>
                     </button>
@@ -835,7 +899,7 @@ export default function Products() {
             <label className="label" htmlFor="barcode-scanner-input">Scanner input</label>
             <form onSubmit={event => { event.preventDefault(); applyScannedBarcode(scannerCode); }} className="flex gap-sm mt-xs">
               <input ref={barcodeInputRef} id="barcode-scanner-input" autoFocus autoComplete="off" value={scannerCode}
-                onChange={event => setScannerCode(event.target.value)} className="input font-mono flex-1 min-w-0"
+                onChange={event => setScannerCode(event.target.value)} className="input font-mono tabular-nums flex-1 min-w-0"
                 placeholder="Click here, then scan with USB scanner" />
               <button type="submit" className="btn-primary">Use</button>
             </form>
@@ -878,7 +942,7 @@ export default function Products() {
                 <div className="space-y-sm">
                   <h4 className="text-[13px] font-bold text-on-surface-variant uppercase tracking-wider">Preview ({csvProducts.length} items)</h4>
                   <div className="border border-outline-variant rounded-lg overflow-hidden max-h-48 overflow-y-auto">
-                    <table className="w-full text-left text-[13px] font-mono">
+                    <table className="w-full text-left text-[13px] font-mono tabular-nums">
                       <thead className="bg-surface-container text-on-surface-variant font-bold border-b border-outline-variant">
                         <tr>
                           <th className="px-sm py-unit">Name</th>

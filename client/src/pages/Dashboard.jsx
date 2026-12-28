@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme, getBrandThemeStyle } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
-import { EmptyState, KpiCard, SkeletonCard, SkeletonRows, StatusBadge } from '../components/ui';
+import { EmptyState, ErrorBanner, KpiCard, SkeletonCard, SkeletonRows, StatusBadge } from '../components/ui';
 import api from '../services/api';
+import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -15,10 +16,10 @@ import {
 // Constants & formatters
 // ─────────────────────────────────────────────────────────────────────────────
 const PM = {
-  mpesa: { label: 'M-Pesa', icon: 'phone_android', color: 'var(--color-primary)' },
-  cash:  { label: 'Cash',   icon: 'payments',       color: 'var(--color-primary-dark)' },
-  card:  { label: 'Card',   icon: 'credit_card',    color: 'var(--color-muted)' },
-  split: { label: 'Split',  icon: 'call_split',     color: 'var(--color-accent)' },
+  mpesa: { label: 'M-Pesa', icon: 'phone_android', color: '#006B4F' },
+  cash:  { label: 'Cash',   icon: 'payments',       color: '#004D38' },
+  card:  { label: 'Card',   icon: 'credit_card',    color: '#64748B' },
+  split: { label: 'Split',  icon: 'call_split',     color: '#F5B301' },
 };
 
 const STATUS_META = {
@@ -91,6 +92,7 @@ function ChartTip({ active, payload, label }) {
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const navigate = useNavigate();
   const { brandColor, mode = 'light' } = useTheme();
   const chartColor = useMemo(
@@ -120,16 +122,16 @@ export default function Dashboard() {
   const [newSupplierEmail, setNewSupplierEmail] = useState('');
   const [addingSupplier, setAddingSupplier] = useState(false);
 
-  const fetchDashboard = () => {
+  const fetchDashboard = useCallback(() => {
     return api.get('/dashboard')
-      .then(r => setData(r.data))
-      .catch(() => toast.error('Failed to load dashboard'))
+      .then(r => { setData(r.data); setLoadError(''); })
+      .catch(err => setLoadError(getApiErrorMessage(err, 'Failed to load dashboard')))
       .finally(() => setLoading(false));
-  };
+  }, []);
 
   useEffect(() => {
     fetchDashboard();
-  }, []);
+  }, [fetchDashboard]);
 
   const selectRange = async (next, force = false) => {
     setRange(next);
@@ -402,6 +404,12 @@ export default function Dashboard() {
               </div>
             </section>
 
+            <ErrorBanner
+              message={loadError}
+              onRetry={fetchDashboard}
+              onDismiss={() => setLoadError('')}
+            />
+
             {/* ── KPI row ──────────────────────────────────────────────── */}
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Today's key metrics">
               <KpiCard
@@ -657,8 +665,8 @@ export default function Dashboard() {
                 </div>
 
                 <div className="max-h-[360px] overflow-auto">
-                  <table className="w-full min-w-[540px] border-collapse text-left">
-                    <thead className="sticky top-0 z-10 bg-surface-container-low">
+                  <table className="tabular-nums w-full min-w-[540px] border-collapse text-left">
+                    <thead className="table-head sticky top-0 z-10" style={{ backgroundColor: 'var(--color-surface-low)' }}>
                       <tr>
                         <th scope="col" className="px-4 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.07em] text-muted">Receipt</th>
                         <th scope="col" className="px-4 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.07em] text-muted">Customer</th>
@@ -698,7 +706,7 @@ export default function Dashboard() {
                         return (
                           <tr key={sale._id} className="group transition-colors duration-150 hover:bg-surface-low/70">
                             <td className="whitespace-nowrap px-4 py-3">
-                              <span className="font-mono text-[12.5px] font-semibold text-ink">{sale.receiptNumber || '—'}</span>
+                              <span className="font-mono tabular-nums text-[12.5px] font-semibold text-ink">{sale.receiptNumber || '—'}</span>
                             </td>
                             <td className="max-w-[190px] px-4 py-3">
                               <p className="truncate text-[13.5px] font-semibold text-ink">{sale.customerName || 'Walk-in Customer'}</p>
@@ -743,7 +751,7 @@ export default function Dashboard() {
                   <div className="min-w-0">
                     <h3 className="text-[16px] font-bold tracking-tight text-ink">Low Stock Alerts</h3>
                     <p className="mt-0.5 text-[13px] text-muted">
-                      {loading ? 'Checking stock levels…' : `${lowStockCount} item${lowStockCount === 1 ? '' : 's'} at or below reorder point`}
+                      <span className="tabular-nums">{loading ? 'Checking stock levels…' : `${lowStockCount} item${lowStockCount === 1 ? '' : 's'} at or below reorder point`}</span>
                     </p>
                   </div>
                   <button
@@ -758,8 +766,8 @@ export default function Dashboard() {
                 </div>
 
                 <div className="max-h-[320px] overflow-auto">
-                  <table className="w-full min-w-[320px] border-collapse text-left">
-                    <thead className="sticky top-0 z-10 bg-surface-container-low">
+                  <table className="tabular-nums w-full min-w-[320px] border-collapse text-left">
+                    <thead className="table-head sticky top-0 z-10" style={{ backgroundColor: 'var(--color-surface-low)' }}>
                       <tr>
                         <th scope="col" className="px-4 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.07em] text-muted">Product</th>
                         <th scope="col" className="px-3 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.07em] text-muted">Stock</th>

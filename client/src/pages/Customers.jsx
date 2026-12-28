@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
+import { ErrorBanner, Pagination } from '../components/ui';
 import api from '../services/api';
+import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 30;
 
 const TIERS = { Platinum: 'bg-purple-100 text-purple-800', Gold: 'bg-yellow-100 text-yellow-800', Silver: 'bg-gray-100 text-gray-700', Bronze: 'bg-orange-100 text-orange-800' };
 const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
@@ -10,7 +14,10 @@ const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
 export default function Customers() {
   const [customers, setCustomers] = useState([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [tier, setTier] = useState('');
   const [selected, setSelected] = useState(null);
@@ -18,18 +25,24 @@ export default function Customers() {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ name: '', phone: '', email: '', notes: '' });
 
-  const fetchCustomers = async () => {
+  const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      const params = { limit: 30 };
+      setLoadError('');
+      const params = { page, limit: PAGE_SIZE };
       if (search) params.search = search;
       if (tier) params.tier = tier;
       const { data } = await api.get('/customers', { params });
-      setCustomers(data.customers);
-      setTotal(data.total);
-    } catch { toast.error('Failed to load customers'); }
-    finally { setLoading(false); }
-  };
+      const list = Array.isArray(data) ? data : (data.customers || []);
+      setCustomers(Array.isArray(data) ? list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : list);
+      setTotal(Array.isArray(data) ? list.length : (data.total ?? list.length));
+      setPages(Array.isArray(data) ? Math.max(1, Math.ceil(list.length / PAGE_SIZE)) : (data.pages || 1));
+    } catch (err) {
+      const message = getApiErrorMessage(err, 'Failed to load customers');
+      setLoadError(message);
+      toast.error(message);
+    } finally { setLoading(false); }
+  }, [page, search, tier]);
 
   useEffect(() => {
     let active = true;
@@ -39,7 +52,7 @@ export default function Customers() {
     };
     void run();
     return () => { active = false; };
-  }, [search, tier]);
+  }, [fetchCustomers]);
 
   const viewCustomer = async (id) => {
     try {
@@ -73,7 +86,7 @@ export default function Customers() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
                   <h1 className="text-[20px] font-extrabold text-on-surface">Customer Directory</h1>
-                  <p className="text-[14px] text-on-surface-variant/60 mt-0.5">{total} registered customers</p>
+                  <p className="text-[14px] text-on-surface-variant/60 mt-0.5 tabular-nums">{total} registered customers</p>
                 </div>
               <button onClick={() => setShowAdd(true)} className="btn-primary w-full sm:w-auto min-h-12" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
                 <span className="material-symbols-outlined text-xl">person_add</span>Add Customer
@@ -84,14 +97,16 @@ export default function Customers() {
               <div className="flex flex-col sm:flex-row gap-3 mb-5">
                 <div className="relative flex-1">
                   <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/40" style={{ fontSize: '18px' }}>search</span>
-                  <input value={search} onChange={e => setSearch(e.target.value)}
+                  <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
                     placeholder="Search by name or phone…" className="input pl-10" />
                 </div>
-                <select value={tier} onChange={e => setTier(e.target.value)} className="input sm:w-36">
+                <select value={tier} onChange={e => { setTier(e.target.value); setPage(1); }} className="input sm:w-36">
                   <option value="">All Tiers</option>
                   {['Platinum','Gold','Silver','Bronze'].map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
+
+              <ErrorBanner message={loadError} onRetry={fetchCustomers} onDismiss={() => setLoadError('')} className="mb-4" />
 
               {/* Customer list */}
               <div className="flex-1 overflow-y-auto space-y-2 pr-1">
@@ -110,21 +125,28 @@ export default function Customers() {
                         <h3 className="text-[14px] font-bold text-on-surface truncate">{c.name}</h3>
                         <span className={`badge text-[12px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
                       </div>
-                      <p className="text-[13px] text-on-surface-variant/60 font-mono mt-0.5">{c.phone}</p>
+                      <p className="text-[13px] text-on-surface-variant/60 font-mono tabular-nums mt-0.5">{c.phone}</p>
                     </div>
-                    <div className="text-right flex-shrink-0 hidden sm:block">
-                      <p className="text-[14px] font-bold font-mono text-primary">{fmt(c.totalSpend)}</p>
-                      <p className="text-[12px] text-on-surface-variant/55">{c.totalVisits} visits</p>
+                    <div className="text-right flex-shrink-0 hidden sm:block tabular-nums">
+                      <p className="text-[14px] font-bold font-mono tabular-nums text-primary">{fmt(c.totalSpend)}</p>
+                      <p className="text-[12px] text-on-surface-variant/55 tabular-nums">{c.totalVisits} visits</p>
                     </div>
                   </button>
                 ))}
-                {!loading && !customers.length && (
+                {!loading && !customers.length && !loadError && (
                   <div className="text-center py-16 text-on-surface-variant/30">
                     <span className="material-symbols-outlined text-5xl block mb-2">group_off</span>
                     <p className="text-[14px]">No customers found</p>
                   </div>
                 )}
               </div>
+              {pages > 1 && (
+                <div className="flex-shrink-0 pt-2 tabular-nums">
+                  <Pagination page={page} pages={pages} total={total} showing={customers.length}
+                    onPrev={() => setPage(p => Math.max(1, p - 1))}
+                    onNext={() => setPage(p => Math.min(pages, p + 1))} />
+                </div>
+              )}
             </div>
 
           {/* Right: Detail Panel */}
@@ -139,29 +161,28 @@ export default function Customers() {
               <div className="flex-1 flex items-center justify-center"><span className="material-symbols-outlined animate-spin text-primary text-3xl">progress_activity</span></div>
             ) : (
               <div className="flex-1 overflow-y-auto">
-                <div className="p-6 bg-primary text-on-primary relative overflow-hidden">
-                  <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle,_#1e3a8a,_transparent)]" />
-                  <div className="relative z-10 flex items-center gap-4 mb-6">
-                    <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center text-2xl font-bold">
+                <div className="p-6 bg-tint text-ink border-b border-line">
+                  <div className="flex items-center gap-4 mb-6">
+                    <div className="w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center text-2xl font-bold">
                       {selected.name?.[0]}
                     </div>
                     <div>
                       <h2 className="text-[17px] font-bold">{selected.name}</h2>
-                      <p className="text-[13px] opacity-80 font-mono">{selected.phone}</p>
+                      <p className="text-[13px] text-muted font-mono tabular-nums">{selected.phone}</p>
                     </div>
                   </div>
-                  <div className="relative z-10 grid grid-cols-3 gap-4">
-                    <div className="text-center bg-white/10 rounded-lg p-4">
-                      <p className="text-[13px] opacity-70">Loyalty</p>
-                      <p className="text-lg font-bold">{selected.loyaltyPoints?.toLocaleString()}</p>
+                  <div className="grid grid-cols-3 gap-3 tabular-nums">
+                    <div className="text-center bg-surface border border-line rounded-lg p-3">
+                      <p className="text-[12px] text-muted">Loyalty</p>
+                      <p className="text-lg font-bold text-primary tabular-nums">{Number(selected.loyaltyPoints || 0).toLocaleString()}</p>
                     </div>
-                    <div className="text-center bg-white/10 rounded-lg p-4">
-                      <p className="text-[13px] opacity-70">Total Spend</p>
-                      <p className="text-lg font-bold">{(selected.totalSpend / 1000).toFixed(0)}K</p>
+                    <div className="text-center bg-surface border border-line rounded-lg p-3">
+                      <p className="text-[12px] text-muted">Total Spend</p>
+                      <p className="text-base font-bold text-primary tabular-nums truncate" title={fmt(selected.totalSpend)}>{fmt(selected.totalSpend)}</p>
                     </div>
-                    <div className="text-center bg-white/10 rounded-lg p-4">
-                      <p className="text-[13px] opacity-70">Visits</p>
-                      <p className="text-lg font-bold">{selected.totalVisits}</p>
+                    <div className="text-center bg-surface border border-line rounded-lg p-3">
+                      <p className="text-[12px] text-muted">Visits</p>
+                      <p className="text-lg font-bold text-primary tabular-nums">{selected.totalVisits || 0}</p>
                     </div>
                   </div>
                 </div>
@@ -181,6 +202,12 @@ export default function Customers() {
                       <span className="material-symbols-outlined text-[15px]">email</span>{selected.email}
                     </div>
                   )}
+                  {selected.creditBalance != null && (
+                    <div className="flex items-center justify-between rounded-lg bg-surface-container px-4 py-3 text-[14px]">
+                      <span className="text-on-surface-variant">Credit Balance</span>
+                      <span className="font-mono font-bold tabular-nums text-primary">{fmt(selected.creditBalance)}</span>
+                    </div>
+                  )}
                   {/* Purchase History */}
                   <div>
                     <h4 className="text-[14px] font-bold text-on-surface mb-4">Recent Purchases</h4>
@@ -191,7 +218,7 @@ export default function Customers() {
                             <p className="text-[14px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
                             <p className="text-[13px] text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
                           </div>
-                          <span className="font-mono text-[15px] font-bold text-primary">{fmt(h.amount)}</span>
+                          <span className="font-mono tabular-nums text-[15px] font-bold text-primary">{fmt(h.amount)}</span>
                         </div>
                       ))}
                       {!selected.purchaseHistory?.length && (
@@ -216,7 +243,7 @@ export default function Customers() {
             </div>
             <form onSubmit={handleAdd} className="space-y-4">
               <div><label className="label">Full Name</label><input required value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} className="input" /></div>
-              <div><label className="label">Phone Number</label><input required value={form.phone} onChange={e => setForm(p => ({...p, phone: e.target.value}))} className="input font-mono" placeholder="+254 7XX XXX XXX" /></div>
+              <div><label className="label">Phone Number</label><input required value={form.phone} onChange={e => setForm(p => ({...p, phone: e.target.value}))} className="input font-mono tabular-nums" placeholder="+254 7XX XXX XXX" /></div>
               <div><label className="label">Email (Optional)</label><input type="email" value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))} className="input" /></div>
               <div><label className="label">Notes</label><textarea value={form.notes} onChange={e => setForm(p => ({...p, notes: e.target.value}))} className="input" rows="2" /></div>
               <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">

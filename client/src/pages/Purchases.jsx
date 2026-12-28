@@ -282,13 +282,13 @@ export default function Purchases() {
                     </div>
                   </div>
                   <div className="space-y-sm text-[15px]">
-                    <div className="flex justify-between"><span className="text-on-surface-variant">Subtotal</span><span className="font-mono">{fmt(subtotal)}</span></div>
-                    <div className="flex justify-between"><span className="text-on-surface-variant">Tax</span><span className="font-mono">{fmt(taxAmount)}</span></div>
-                    <div className="flex justify-between"><span className="text-on-surface-variant">Shipping</span><span className="font-mono">{fmt(shippingCost)}</span></div>
-                    <div className="flex justify-between"><span className="text-on-surface-variant">Other charges</span><span className="font-mono">{fmt(additionalCharges)}</span></div>
-                    <div className="flex justify-between"><span className="text-on-surface-variant">Discount</span><span className="font-mono">- {fmt(discountAmount)}</span></div>
+                    <div className="flex justify-between"><span className="text-on-surface-variant">Subtotal</span><span className="font-mono tabular-nums">{fmt(subtotal)}</span></div>
+                    <div className="flex justify-between"><span className="text-on-surface-variant">Tax</span><span className="font-mono tabular-nums">{fmt(taxAmount)}</span></div>
+                    <div className="flex justify-between"><span className="text-on-surface-variant">Shipping</span><span className="font-mono tabular-nums">{fmt(shippingCost)}</span></div>
+                    <div className="flex justify-between"><span className="text-on-surface-variant">Other charges</span><span className="font-mono tabular-nums">{fmt(additionalCharges)}</span></div>
+                    <div className="flex justify-between"><span className="text-on-surface-variant">Discount</span><span className="font-mono tabular-nums">- {fmt(discountAmount)}</span></div>
                     <div className="flex justify-between border-t border-outline-variant pt-sm font-bold text-on-surface">
-                      <span>Grand Total</span><span className="font-mono text-primary">{fmt(grandTotal)}</span>
+                      <span>Grand Total</span><span className="font-mono tabular-nums text-primary">{fmt(grandTotal)}</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-sm">
@@ -325,7 +325,7 @@ export default function Purchases() {
                     </div>
                   </div>
                   <div className="rounded-xl bg-surface-container-low p-md text-[15px] space-y-xs">
-                    <div className="flex justify-between"><span>Balance Due</span><span className="font-mono font-bold">{fmt(balanceDue)}</span></div>
+                    <div className="flex justify-between"><span>Balance Due</span><span className="font-mono tabular-nums font-bold">{fmt(balanceDue)}</span></div>
                     <div className="flex justify-between"><span>Warehouse</span><span className="font-medium">{form.warehouse || 'Not set'}</span></div>
                   </div>
                 </aside>
@@ -346,7 +346,7 @@ export default function Purchases() {
                   </button>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="tabular-nums w-full text-left border-collapse">
                     <thead className="table-head">
                       <tr>
                         <th className="px-md py-md">Product</th>
@@ -384,7 +384,7 @@ export default function Purchases() {
                           <td className="px-md py-md w-[140px]"><input type="number" min="0" step="0.01" className="input" value={item.unitCost} onChange={(e) => updateLine(index, 'unitCost', e.target.value)} /></td>
                           <td className="px-md py-md w-[130px]"><input className="input" value={item.batchNumber} onChange={(e) => updateLine(index, 'batchNumber', e.target.value)} /></td>
                           <td className="px-md py-md w-[140px]"><input type="date" className="input" value={item.expiryDate} onChange={(e) => updateLine(index, 'expiryDate', e.target.value)} /></td>
-                          <td className="px-md py-md text-right font-mono font-bold">{fmt(calcLine(item))}</td>
+                          <td className="px-md py-md text-right font-mono tabular-nums font-bold">{fmt(calcLine(item))}</td>
                           <td className="px-md py-md text-right">
                             <button type="button" onClick={() => removeLine(index)} className="btn-icon text-error hover:bg-red-50">
                               <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>delete</span>
@@ -483,7 +483,7 @@ export default function Purchases() {
 
               <div className="flex flex-col md:flex-row md:items-center md:justify-end gap-sm">
                 <div className="text-[15px] text-on-surface-variant md:mr-auto">
-                  Balance due after this payment: <span className="font-mono font-bold text-on-surface">{fmt(balanceDue)}</span>
+                  Balance due after this payment: <span className="font-mono tabular-nums font-bold text-on-surface">{fmt(balanceDue)}</span>
                 </div>
                 <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">
                   Cancel
@@ -502,8 +502,8 @@ export default function Purchases() {
                 <p className="text-[13px] text-on-surface-variant/55 mt-0.5">Supplier, date, status, and total cost overview.</p>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="table-sticky overflow-auto max-h-[70vh]">
+              <table className="tabular-nums w-full text-left border-collapse">
                 <thead className="table-head">
                   <tr>
                     <th className="px-lg py-md">Date</th>
@@ -521,14 +521,14 @@ export default function Purchases() {
                   ) : purchases.length ? purchases.map((purchase) => (
                     <tr key={purchase._id} className="table-row">
                       <td className="px-lg py-md text-[15px] text-on-surface-variant">{purchase.purchaseDate ? new Date(purchase.purchaseDate).toLocaleDateString('en-KE') : '—'}</td>
-                      <td className="px-lg py-md font-mono text-[13px] text-primary font-semibold">{purchase.referenceNumber || purchase.supplierInvoiceNumber || '—'}</td>
+                      <td className="px-lg py-md font-mono tabular-nums text-[13px] text-primary font-semibold">{purchase.referenceNumber || purchase.supplierInvoiceNumber || '—'}</td>
                       <td className="px-lg py-md font-semibold">{purchase.supplier?.name || '—'}</td>
                       <td className="px-lg py-md">
                         <span className="badge badge-green">{purchase.status || 'received'}</span>
                       </td>
                       <td className="px-lg py-md text-center">{purchase.items?.length || 0}</td>
-                      <td className="px-lg py-md text-right font-mono font-bold">{fmt(purchase.totalCost)}</td>
-                      <td className="px-lg py-md text-right font-mono">{fmt(purchase.balanceDue)}</td>
+                      <td className="px-lg py-md text-right font-mono tabular-nums font-bold">{fmt(purchase.totalCost)}</td>
+                      <td className="px-lg py-md text-right font-mono tabular-nums">{fmt(purchase.balanceDue)}</td>
                     </tr>
                   )) : (
                     <tr>

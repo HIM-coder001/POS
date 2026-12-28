@@ -264,7 +264,7 @@ export default function Settings() {
     receiptShowLogo:true, preventOverselling:true, requireManagerApprovalRemove:false,
     allowDiscounts:true, requireCustomerOnSale:false, allowRefunds:true,
     receiptPrefix:'POS', receiptNextNum:1,
-    brandColor:'#00236f', brandColorName:'Navy Blue',
+    brandColor:'#006B4F', brandColorName:'Duka Green',
     receiptPhone:'', receiptAddress:'',
     receiptFontType:'Arial', receiptFontSize:'medium',
     receiptShowTaxBreakdown:false, receiptShowServedBy:true, receiptShowDateTime:true,
@@ -484,7 +484,7 @@ export default function Settings() {
                         {INDUSTRIES.map(i => <option key={i}>{i}</option>)}</select>
                       <p className="text-[12px] text-on-surface-variant/50 mt-[4px]">Industry helps tailor features. Pharmacy unlocks batch & expiry tracking.</p></div>
                     <div><label className="label">KRA Tax PIN</label>
-                      <input value={biz.kraPin} onChange={e => sb('kraPin', e.target.value)} className="input font-mono" /></div>
+                      <input value={biz.kraPin} onChange={e => sb('kraPin', e.target.value)} className="input font-mono tabular-nums" /></div>
                   </div>
                 </SectionCard>
 
@@ -520,7 +520,7 @@ export default function Settings() {
                           setBiz(nextBiz);
                           persistBiz(nextBiz);
                         }}
-                        className="input font-mono" /></div>}
+                        className="input font-mono tabular-nums" /></div>}
                   </div>
                 </SectionCard>
 
@@ -685,7 +685,7 @@ export default function Settings() {
                           </label>
                           {/* Hex text input */}
                           <div className="relative flex-1 max-w-[160px]">
-                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13px] text-on-surface-variant/50 font-mono font-bold">#</span>
+                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
                             <input
                               value={biz.brandColor.replace('#', '')}
                               onChange={e => {
@@ -694,16 +694,16 @@ export default function Settings() {
                                 sb('brandColorName', resolveColorName(val, COLOR_PRESETS));
                                 if (val.length === 7) setThemeColor(val, resolveColorName(val, COLOR_PRESETS));
                               }}
-                              className="input pl-[28px] font-mono text-[14px] uppercase"
-                              placeholder="00236f"
+                              className="input pl-[28px] font-mono tabular-nums text-[14px] uppercase"
+                              placeholder="006B4F"
                               maxLength={6}
                             />
                           </div>
                           <button
                             onClick={() => {
-                              sb('brandColor', '#00236f');
-                              sb('brandColorName', 'Navy Blue');
-                              setThemeColor('#00236f', 'Navy Blue');
+                              sb('brandColor', '#006B4F');
+                              sb('brandColorName', 'Duka Green');
+                              setThemeColor('#006B4F', 'Duka Green');
                             }}
                             className="btn-secondary text-[13px] py-[7px] px-[12px]">
                             Reset
@@ -854,13 +854,13 @@ export default function Settings() {
                             <p className="text-[13px] font-bold text-emerald-800 uppercase tracking-wide">M-Pesa Configuration</p>
                             <div className="grid grid-cols-2 gap-[12px]">
                               <div><label className="label">Till / Paybill Number</label>
-                                <input value={mpesaForm.tillNumber} onChange={e => setMpesaForm(p=>({...p,tillNumber:e.target.value}))} className="input font-mono" placeholder="123456" /></div>
+                                <input value={mpesaForm.tillNumber} onChange={e => setMpesaForm(p=>({...p,tillNumber:e.target.value}))} className="input font-mono tabular-nums" placeholder="123456" /></div>
                               <div><label className="label">Shortcode</label>
-                                <input value={mpesaForm.shortcode} onChange={e => setMpesaForm(p=>({...p,shortcode:e.target.value}))} className="input font-mono" placeholder="600000" /></div>
+                                <input value={mpesaForm.shortcode} onChange={e => setMpesaForm(p=>({...p,shortcode:e.target.value}))} className="input font-mono tabular-nums" placeholder="600000" /></div>
                               <div><label className="label">Consumer Key</label>
-                                <input value={mpesaForm.consumerKey} onChange={e => setMpesaForm(p=>({...p,consumerKey:e.target.value}))} className="input font-mono" placeholder="From Daraja portal" /></div>
+                                <input value={mpesaForm.consumerKey} onChange={e => setMpesaForm(p=>({...p,consumerKey:e.target.value}))} className="input font-mono tabular-nums" placeholder="From Daraja portal" /></div>
                               <div><label className="label">Consumer Secret</label>
-                                <input type="password" value={mpesaForm.consumerSecret} onChange={e => setMpesaForm(p=>({...p,consumerSecret:e.target.value}))} className="input font-mono" placeholder="••••••••••••" /></div>
+                                <input type="password" value={mpesaForm.consumerSecret} onChange={e => setMpesaForm(p=>({...p,consumerSecret:e.target.value}))} className="input font-mono tabular-nums" placeholder="••••••••••••" /></div>
                             </div>
                           </div>
                         )}
@@ -951,7 +951,7 @@ export default function Settings() {
                   <div className="card p-[20px] sticky top-[24px]">
                     <h4 className="text-[12px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em] mb-[16px]">Live Preview</h4>
                     <div 
-                      className="max-w-[240px] mx-auto bg-white text-black p-[14px] rounded-lg shadow border border-black/[0.08] space-y-[6px]"
+                      className="max-w-[240px] mx-auto bg-white text-black p-[14px] rounded-lg shadow border border-black/[0.08] space-y-[6px] tabular-nums"
                       style={{ 
                         fontFamily: biz.receiptFontType || 'Arial',
                         fontSize: biz.receiptFontSize === 'small' ? '8px' : biz.receiptFontSize === 'large' ? '12px' : '10px'
@@ -1007,15 +1007,15 @@ export default function Settings() {
                 <SectionCard icon="tag" title="Receipt Numbering" subtitle="Configure receipt number format and sequence.">
                   <div className="space-y-[16px] max-w-sm">
                     <div><label className="label">Receipt Prefix</label>
-                      <input value={biz.receiptPrefix} onChange={e => sb('receiptPrefix', e.target.value)} className="input font-mono" placeholder="POS" />
+                      <input value={biz.receiptPrefix} onChange={e => sb('receiptPrefix', e.target.value)} className="input font-mono tabular-nums" placeholder="POS" />
                       <p className="text-[12px] text-on-surface-variant/50 mt-[5px]">
-                        Receipts will be: <span className="font-mono font-bold">{biz.receiptPrefix}-00042</span>
+                        Receipts will be: <span className="font-mono tabular-nums font-bold">{biz.receiptPrefix}-00042</span>
                       </p>
                     </div>
                     <div><label className="label">Next Receipt Number</label>
-                      <input type="number" min="1" value={biz.receiptNextNum} onChange={e => sb('receiptNextNum', Number(e.target.value))} className="input font-mono w-40" />
+                      <input type="number" min="1" value={biz.receiptNextNum} onChange={e => sb('receiptNextNum', Number(e.target.value))} className="input font-mono tabular-nums w-40" />
                       <p className="text-[12px] text-on-surface-variant/50 mt-[5px]">
-                        Next: <span className="font-mono font-bold">{biz.receiptPrefix}-{String(biz.receiptNextNum).padStart(5,'0')}</span>
+                        Next: <span className="font-mono tabular-nums font-bold">{biz.receiptPrefix}-{String(biz.receiptNextNum).padStart(5,'0')}</span>
                       </p>
                     </div>
                     <div className="p-[12px] bg-amber-50 border border-amber-200/60 rounded-xl flex items-start gap-[8px]">
@@ -1046,7 +1046,7 @@ export default function Settings() {
               <div><label className="label">Full Name</label><input required value={userForm.name} onChange={e => su('name',e.target.value)} className="input" /></div>
               <div><label className="label">Email</label><input required type="email" value={userForm.email} onChange={e => su('email',e.target.value)} className="input" /></div>
               <div><label className="label">{editUser ? 'New Password (leave blank to keep)' : 'Password'}</label>
-                <input type="password" required={!editUser} minLength={6} value={userForm.password} onChange={e => su('password',e.target.value)} className="input font-mono" placeholder="••••••••" /></div>
+                <input type="password" required={!editUser} minLength={6} value={userForm.password} onChange={e => su('password',e.target.value)} className="input font-mono tabular-nums" placeholder="••••••••" /></div>
               <div className="grid grid-cols-2 gap-[12px]">
                 <div><label className="label">Role</label>
                   <select value={userForm.role} onChange={e => su('role',e.target.value)} className="input">
@@ -1099,7 +1099,7 @@ export default function Settings() {
                 <select value={accForm.type} onChange={e => setAccForm(p=>({...p,type:e.target.value}))} className="input">
                   <option value="cash">Cash</option><option value="mpesa">M-Pesa</option><option value="card">Card</option><option value="bank">Bank</option>
                 </select></div>
-              <div><label className="label">Account / Till Number</label><input value={accForm.number} onChange={e => setAccForm(p=>({...p,number:e.target.value}))} className="input font-mono" placeholder="Optional" /></div>
+              <div><label className="label">Account / Till Number</label><input value={accForm.number} onChange={e => setAccForm(p=>({...p,number:e.target.value}))} className="input font-mono tabular-nums" placeholder="Optional" /></div>
               <div className="flex gap-[10px] pt-[6px]">
                 <button onClick={() => setShowAccModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
                 <button onClick={saveAccount} className="btn-primary flex-1 justify-center">Add Account</button>

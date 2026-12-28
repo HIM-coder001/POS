@@ -48,8 +48,8 @@ function StatCard({ label, value, sub, icon, accent, loading }) {
         <p className="text-[12px] font-bold text-on-surface-variant/55 uppercase tracking-[0.09em] leading-none mb-[6px] truncate">{label}</p>
         {loading ? <><Sk h="h-6" w="w-28" /><Sk h="h-3" w="w-16" r="rounded mt-[6px]" /></> : (
           <>
-            <p className="text-[21px] font-extrabold text-on-surface leading-tight truncate">{value ?? '—'}</p>
-            {sub && <p className="text-[12px] text-on-surface-variant/50 mt-[4px] truncate">{sub}</p>}
+            <p className="text-[21px] font-extrabold text-on-surface leading-tight truncate tabular-nums">{value ?? '—'}</p>
+            {sub && <p className="text-[12px] text-on-surface-variant/50 mt-[4px] truncate tabular-nums">{sub}</p>}
           </>
         )}
       </div>
@@ -77,7 +77,7 @@ function ChartCard({ title, sub, children, action }) {
 const ChartTip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border border-black/[0.08] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.14)] px-[14px] py-[10px] text-[13px]">
+    <div className="bg-surface border border-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.14)] px-[14px] py-[10px] text-[13px] tabular-nums">
       <p className="font-semibold text-on-surface-variant/70 mb-[6px]">{label}</p>
       {payload.map((p, idx) => (
         <div key={p.dataKey ?? idx} className="flex items-center gap-[8px] mb-[2px]">
@@ -99,9 +99,9 @@ function ProgressRow({ label, pct, value, color, icon, sub }) {
       <div className="flex items-center gap-[8px] mb-[4px]">
         {icon && <span className="material-symbols-outlined icon-fill flex-shrink-0" style={{fontSize:'14px', color}}>{icon}</span>}
         <span className="text-[13px] font-medium text-on-surface flex-1 min-w-0 truncate">{label}</span>
-        {sub && <span className="text-[12px] text-on-surface-variant/50 flex-shrink-0">{sub}</span>}
-        <span className="text-[12px] font-bold text-on-surface-variant/60 flex-shrink-0 w-[32px] text-right">{pct}%</span>
-        <span className="text-[13px] font-bold font-mono text-on-surface flex-shrink-0 w-[140px] text-right">{value}</span>
+        {sub && <span className="text-[12px] text-on-surface-variant/50 flex-shrink-0 tabular-nums">{sub}</span>}
+        <span className="text-[12px] font-bold text-on-surface-variant/60 flex-shrink-0 w-[32px] text-right tabular-nums">{pct}%</span>
+        <span className="text-[13px] font-bold font-mono tabular-nums text-on-surface flex-shrink-0 w-[140px] text-right">{value}</span>
       </div>
       <div className="h-[5px] rounded-full bg-black/[0.05]">
         <div className="h-full rounded-full transition-all duration-700 ease-out" style={{width:`${Math.max(2,pct)}%`, background: color}} />
@@ -136,17 +136,15 @@ export default function Reports() {
   const [auditSearch, setAuditSearch] = useState('');
   const [auditPage,   setAuditPage]   = useState(1);
 
-  const dp = { from, to };
-
-  const fetchOverview  = useCallback(async () => { setL('overview',true);  try { const {data:d} = await api.get('/reports', {params:dp}); setOverview(d); } catch { toast.error('Failed to load overview'); } finally { setL('overview',false); } }, [from,to]);
-  const fetchPurchases = useCallback(async () => { setL('purchases',true); try { const {data:d} = await api.get('/reports/purchases', {params:dp}); setPurchases(d); } catch { toast.error('Failed to load purchases'); } finally { setL('purchases',false); } }, [from,to]);
-  const fetchExpenses  = useCallback(async () => { setL('expenses',true);  try { const {data:d} = await api.get('/reports/expenses', {params:dp}); setExpenses(d); } catch { toast.error('Failed to load expenses'); } finally { setL('expenses',false); } }, [from,to]);
-  const fetchCustomers = useCallback(async () => { setL('customers',true); try { const {data:d} = await api.get('/reports/customers', {params:dp}); setCustomers(d); } catch { toast.error('Failed to load customers'); } finally { setL('customers',false); } }, [from,to]);
-  const fetchPnl       = useCallback(async () => { setL('pnl',true);       try { const {data:d} = await api.get('/reports/pnl', {params:dp}); setPnl(d); } catch { toast.error('Failed to load P&L'); } finally { setL('pnl',false); } }, [from,to]);
-  const fetchDaily     = useCallback(async () => { setL('daily',true);     try { const {data:d} = await api.get('/reports/daily-sales', {params:dp}); setDaily(d); } catch { toast.error('Failed to load daily sales'); } finally { setL('daily',false); } }, [from,to]);
+  const fetchOverview  = useCallback(async () => { setL('overview',true);  try { const {data:d} = await api.get('/reports', {params:{from,to}}); setOverview(d); } catch { toast.error('Failed to load overview'); } finally { setL('overview',false); } }, [from,to]);
+  const fetchPurchases = useCallback(async () => { setL('purchases',true); try { const {data:d} = await api.get('/reports/purchases', {params:{from,to}}); setPurchases(d); } catch { toast.error('Failed to load purchases'); } finally { setL('purchases',false); } }, [from,to]);
+  const fetchExpenses  = useCallback(async () => { setL('expenses',true);  try { const {data:d} = await api.get('/reports/expenses', {params:{from,to}}); setExpenses(d); } catch { toast.error('Failed to load expenses'); } finally { setL('expenses',false); } }, [from,to]);
+  const fetchCustomers = useCallback(async () => { setL('customers',true); try { const {data:d} = await api.get('/reports/customers', {params:{from,to}}); setCustomers(d); } catch { toast.error('Failed to load customers'); } finally { setL('customers',false); } }, [from,to]);
+  const fetchPnl       = useCallback(async () => { setL('pnl',true);       try { const {data:d} = await api.get('/reports/pnl', {params:{from,to}}); setPnl(d); } catch { toast.error('Failed to load P&L'); } finally { setL('pnl',false); } }, [from,to]);
+  const fetchDaily     = useCallback(async () => { setL('daily',true);     try { const {data:d} = await api.get('/reports/daily-sales', {params:{from,to}}); setDaily(d); } catch { toast.error('Failed to load daily sales'); } finally { setL('daily',false); } }, [from,to]);
   const fetchEod       = useCallback(async () => { setL('eod',true);       try { const {data:d} = await api.get('/reports/end-of-day', {params:{date:eodDate}}); setEod(d); } catch { toast.error('Failed to load end of day'); } finally { setL('eod',false); } }, [eodDate]);
   const fetchInv       = useCallback(async () => { setL('inventory',true); try { const {data:d} = await api.get('/reports/inventory', {params:{search:invSearch,page:invPage}}); setInv(d); } catch { toast.error('Failed to load inventory'); } finally { setL('inventory',false); } }, [invSearch,invPage]);
-  const fetchAudit     = useCallback(async () => { setL('audit',true);     try { const {data:d} = await api.get('/reports/audit-trail', {params:{...dp,search:auditSearch,page:auditPage}}); setAudit(d); } catch { toast.error('Failed to load audit trail'); } finally { setL('audit',false); } }, [from,to,auditSearch,auditPage]);
+  const fetchAudit     = useCallback(async () => { setL('audit',true);     try { const {data:d} = await api.get('/reports/audit-trail', {params:{from,to,search:auditSearch,page:auditPage}}); setAudit(d); } catch { toast.error('Failed to load audit trail'); } finally { setL('audit',false); } }, [from,to,auditSearch,auditPage]);
 
   useEffect(() => {
     if (activeTab==='overview')  fetchOverview();
@@ -158,11 +156,7 @@ export default function Reports() {
     if (activeTab==='eod')       fetchEod();
     if (activeTab==='inventory') fetchInv();
     if (activeTab==='audit')     fetchAudit();
-  }, [activeTab, from, to, fetchOverview, fetchPurchases, fetchExpenses, fetchCustomers, fetchPnl, fetchDaily, fetchEod, fetchInv, fetchAudit]);
-
-  useEffect(() => { if (activeTab==='eod') fetchEod(); }, [eodDate]);
-  useEffect(() => { if (activeTab==='inventory') fetchInv(); }, [invSearch, invPage]);
-  useEffect(() => { if (activeTab==='audit') fetchAudit(); }, [auditSearch, auditPage]);
+  }, [activeTab, fetchOverview, fetchPurchases, fetchExpenses, fetchCustomers, fetchPnl, fetchDaily, fetchEod, fetchInv, fetchAudit]);
 
   const exportCSV = (rows, headers, filename) => {
     const csv = [headers.join(','), ...rows].join('\n');
@@ -232,10 +226,10 @@ export default function Reports() {
                 <div className="flex items-center gap-2 bg-surface-container-low rounded-xl px-3 py-2">
                   <span className="material-symbols-outlined text-on-surface-variant/40" style={{fontSize:'13px'}}>calendar_today</span>
                   <input type="date" aria-label="Start date" value={from} onChange={e => setFrom(e.target.value)}
-                    className="text-[13px] text-on-surface bg-transparent outline-none cursor-pointer font-mono min-w-0" />
+                    className="text-[13px] text-on-surface bg-transparent outline-none cursor-pointer font-mono tabular-nums min-w-0" />
                   <span className="text-on-surface-variant/30 text-[12px] font-bold">→</span>
                   <input type="date" aria-label="End date" value={to} onChange={e => setTo(e.target.value)}
-                    className="text-[13px] text-on-surface bg-transparent outline-none cursor-pointer font-mono min-w-0" />
+                    className="text-[13px] text-on-surface bg-transparent outline-none cursor-pointer font-mono tabular-nums min-w-0" />
                 </div>
                 <div className="flex items-center gap-0.5">
                   {QUICK.map(p => (
@@ -322,7 +316,7 @@ export default function Reports() {
                 <ChartCard title="Best Selling Products"
                   action={<button onClick={()=>exportCSV((overview?.bestSellers||[]).map(p=>`"${p.name}",${p.unitsSold},${p.revenue}`),['Product','Units Sold','Revenue'],`bestsellers_${from}_${to}.csv`)} className="btn-secondary text-[12px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize:'13px'}}>download</span>CSV</button>}>
                   <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left whitespace-nowrap">
+                    <table className="tabular-nums w-full text-left whitespace-nowrap">
                       <thead><tr className="text-[12px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                         <th className="pb-[8px] px-[4px]">Product</th>
                         <th className="pb-[8px] px-[4px] text-right">Units Sold</th>
@@ -336,8 +330,8 @@ export default function Reports() {
                               <span className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[12px] font-bold text-white flex-shrink-0" style={{background:colors[i%colors.length]}}>{i+1}</span>
                               {p.name}
                             </td>
-                            <td className="py-[11px] px-[4px] text-right font-mono font-bold text-[14px]">{p.unitsSold}</td>
-                            <td className="py-[11px] px-[4px] text-right font-mono font-bold text-[14px] text-indigo-600">{fmt(p.revenue)}</td>
+                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px]">{p.unitsSold}</td>
+                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px] text-indigo-600">{fmt(p.revenue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -386,7 +380,7 @@ export default function Reports() {
 
                 <ChartCard title="Recent Purchases" sub={`${purchases?.movementStats?.totalUnitsReceived || 0} units received in range`}>
                   <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left whitespace-nowrap">
+                    <table className="tabular-nums w-full text-left whitespace-nowrap">
                       <thead><tr className="text-[12px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                         <th className="pb-[8px] px-[4px]">Reference</th>
                         <th className="pb-[8px] px-[4px]">Supplier</th>
@@ -402,9 +396,9 @@ export default function Reports() {
                               <td className="py-[11px] px-[4px] text-[14px] font-medium text-on-surface">{p.referenceNumber || p.supplierInvoiceNumber || `PO-${i + 1}`}</td>
                               <td className="py-[11px] px-[4px] text-[14px] text-on-surface-variant">{p.supplier?.name || 'Unknown'}</td>
                               <td className="py-[11px] px-[4px] text-[13px] text-on-surface-variant/70">{fmtDate(p.purchaseDate)}</td>
-                              <td className="py-[11px] px-[4px] text-right font-mono text-[14px]">{p.items?.length || 0}</td>
-                              <td className="py-[11px] px-[4px] text-right font-mono font-bold text-indigo-600 text-[14px]">{fmt(p.totalCost)}</td>
-                              <td className="py-[11px] px-[4px] text-right font-mono text-[14px]">{fmt(p.balanceDue)}</td>
+                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{p.items?.length || 0}</td>
+                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-indigo-600 text-[14px]">{fmt(p.totalCost)}</td>
+                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{fmt(p.balanceDue)}</td>
                             </tr>
                           ))}
                       </tbody>
@@ -455,7 +449,7 @@ export default function Reports() {
 
                 <ChartCard title="Recent Expenses">
                   <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left whitespace-nowrap">
+                    <table className="tabular-nums w-full text-left whitespace-nowrap">
                       <thead><tr className="text-[12px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                         <th className="pb-[8px] px-[4px]">Date</th><th className="pb-[8px] px-[4px]">Category</th><th className="pb-[8px] px-[4px]">Description</th><th className="pb-[8px] px-[4px] text-right">Amount</th><th className="pb-[8px] px-[4px]">By</th>
                       </tr></thead>
@@ -466,7 +460,7 @@ export default function Reports() {
                             <td className="py-[11px] px-[4px] text-[13px] text-on-surface-variant/70">{fmtDate(p.date)}</td>
                             <td className="py-[11px] px-[4px] text-[14px] font-bold text-on-surface">{p.category}</td>
                             <td className="py-[11px] px-[4px] text-[13px] text-on-surface-variant max-w-[260px] truncate">{p.description || '—'}</td>
-                            <td className="py-[11px] px-[4px] text-right font-mono font-bold text-[14px] text-rose-600">{fmt(p.amount)}</td>
+                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px] text-rose-600">{fmt(p.amount)}</td>
                             <td className="py-[11px] px-[4px] text-[13px] text-on-surface-variant/70">{p.createdBy?.name || 'Unknown'}</td>
                           </tr>
                         ))}
@@ -493,7 +487,7 @@ export default function Reports() {
                       </div>
                       <div className="text-right">
                         <p className="text-[12px] font-bold text-on-surface-variant/50 uppercase tracking-wider">Net Profit</p>
-                        <p className={`text-[26px] font-extrabold font-mono ${isProfit?'text-emerald-700':'text-rose-600'}`}>{fmt(s.netProfit||0)}</p>
+                        <p className={`text-[26px] font-extrabold font-mono tabular-nums ${isProfit?'text-emerald-700':'text-rose-600'}`}>{fmt(s.netProfit||0)}</p>
                       </div>
                     </div>
                   </div>
@@ -513,7 +507,7 @@ export default function Reports() {
                         style={{paddingLeft: row.indent ? `${row.indent*24}px` : '0'}}>
                         {row.indent > 0 && <div className="w-[3px] h-[14px] rounded-full bg-black/[0.08] flex-shrink-0 -ml-[12px]" />}
                         <span className={`text-[14px] flex-1 min-w-0 truncate ${row.bold?'font-bold text-on-surface':'text-on-surface-variant'}`}>{row.label}</span>
-                        <span className={`font-mono flex-shrink-0 ${row.large?'text-[20px]':'text-[15px]'} font-bold ${row.color}`}>
+                        <span className={`font-mono tabular-nums flex-shrink-0 ${row.large?'text-[20px]':'text-[15px]'} font-bold ${row.color}`}>
                           {row.sub ?? fmt(row.value||0)}
                         </span>
                       </div>
@@ -556,7 +550,7 @@ export default function Reports() {
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-[16px]">
                   <ChartCard title="Top Customers" sub="Highest spenders in the selected range">
                     <div className="w-full overflow-x-auto">
-                      <table className="w-full text-left whitespace-nowrap">
+                      <table className="tabular-nums w-full text-left whitespace-nowrap">
                         <thead><tr className="text-[12px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                           <th className="pb-[8px] px-[4px]">Customer</th>
                           <th className="pb-[8px] px-[4px]">Phone</th>
@@ -570,9 +564,9 @@ export default function Reports() {
                               <tr key={c._id || c.name} className="hover:bg-[#fafbff] transition-colors">
                                 <td className="py-[11px] px-[4px] text-[14px] font-medium text-on-surface">{c.name}</td>
                                 <td className="py-[11px] px-[4px] text-[13px] text-on-surface-variant/70">{c.phone || '—'}</td>
-                                <td className="py-[11px] px-[4px] text-right font-mono font-bold text-[14px] text-indigo-600">{fmt(c.totalSpend || c.spend)}</td>
-                                <td className="py-[11px] px-[4px] text-right font-mono text-[14px]">{c.totalVisits || c.visits || 0}</td>
-                                <td className="py-[11px] px-[4px] text-right font-mono text-[14px]">{c.loyaltyPoints || c.points || 0}</td>
+                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px] text-indigo-600">{fmt(c.totalSpend || c.spend)}</td>
+                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{c.totalVisits || c.visits || 0}</td>
+                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{c.loyaltyPoints || c.points || 0}</td>
                               </tr>
                             ))}
                         </tbody>
@@ -590,7 +584,7 @@ export default function Reports() {
                               <p className="text-[12px] text-on-surface-variant/60">{c.phone || 'No phone'}</p>
                             </div>
                             <div className="text-right">
-                              <p className="font-mono font-bold text-[14px]">{fmt(c.creditBalance)}</p>
+                              <p className="font-mono tabular-nums font-bold text-[14px]">{fmt(c.creditBalance)}</p>
                               <p className="text-[12px] text-on-surface-variant/60">{c.tier}</p>
                             </div>
                           </div>
@@ -618,7 +612,7 @@ export default function Reports() {
               </div>
               <div className="bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden">
                 <div className="w-full overflow-x-auto">
-                  <table className="w-full text-left whitespace-nowrap">
+                  <table className="tabular-nums w-full text-left whitespace-nowrap">
                     <thead className="table-head"><tr>
                       <th className="px-[20px] py-[11px]">Product</th>
                       <th className="px-[20px] py-[11px]">SKU</th>
@@ -633,13 +627,13 @@ export default function Reports() {
                         : inv.products.map(p=>(
                         <tr key={p._id} className="hover:bg-[#fafbff] transition-colors">
                           <td className="px-[20px] py-[12px] text-[14px] font-semibold text-on-surface">{p.name}</td>
-                          <td className="px-[20px] py-[12px] font-mono text-[12px] text-on-surface-variant/60">{p.sku}</td>
+                          <td className="px-[20px] py-[12px] font-mono tabular-nums text-[12px] text-on-surface-variant/60">{p.sku}</td>
                           <td className="px-[20px] py-[12px]"><span className="badge badge-blue">{p.category}</span></td>
                           <td className="px-[20px] py-[12px] text-right">
-                            <span className={`font-mono font-extrabold text-[15px] ${p.stock===0?'text-red-600':p.stock<=p.reorderLevel?'text-amber-600':'text-on-surface'}`}>{p.stock}</span>
+                            <span className={`font-mono tabular-nums font-extrabold text-[15px] ${p.stock===0?'text-red-600':p.stock<=p.reorderLevel?'text-amber-600':'text-on-surface'}`}>{p.stock}</span>
                           </td>
-                          <td className="px-[20px] py-[12px] text-right font-mono text-[14px] text-on-surface-variant/60">{p.reorderLevel}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono font-bold text-indigo-600 text-[14px]">{fmt(p.price*p.stock)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[14px] text-on-surface-variant/60">{p.reorderLevel}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums font-bold text-indigo-600 text-[14px]">{fmt(p.price*p.stock)}</td>
                           <td className="px-[20px] py-[12px]">
                             <span className={`badge ${p.stock===0?'badge-red':p.stock<=p.reorderLevel?'badge-amber':'badge-green'}`}>
                               {p.stock===0?'Out of Stock':p.stock<=p.reorderLevel?'Low Stock':'In Stock'}
@@ -688,7 +682,7 @@ export default function Reports() {
                   </button>
                 </div>
                 <div className="w-full overflow-x-auto">
-                  <table className="w-full text-left whitespace-nowrap">
+                  <table className="tabular-nums w-full text-left whitespace-nowrap">
                     <thead className="table-head"><tr>
                       <th className="px-[20px] py-[11px]">Date</th>
                       <th className="px-[20px] py-[11px] text-right">Transactions</th>
@@ -707,10 +701,10 @@ export default function Reports() {
                           <td className="px-[20px] py-[12px] text-right">
                             <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-50 text-amber-700 font-bold text-[13px]">{r.count}</span>
                           </td>
-                          <td className="px-[20px] py-[12px] text-right font-mono font-bold text-amber-700 text-[14px]">{fmt(r.totalRevenue)}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono text-rose-600 text-[14px]">{fmt(r.totalDiscount)}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono text-on-surface-variant/60 text-[14px]">{fmt(r.totalVat)}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono text-[14px]">{fmt(r.avgTransaction)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums font-bold text-amber-700 text-[14px]">{fmt(r.totalRevenue)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-rose-600 text-[14px]">{fmt(r.totalDiscount)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-on-surface-variant/60 text-[14px]">{fmt(r.totalVat)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[14px]">{fmt(r.avgTransaction)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -745,7 +739,7 @@ export default function Reports() {
                         <div key={label} className="flex items-center gap-[10px] py-[10px] border-b border-black/[0.04] last:border-0">
                           <span className="material-symbols-outlined text-on-surface-variant/40 flex-shrink-0" style={{fontSize:'16px'}}>{icon}</span>
                           <span className="text-[14px] text-on-surface-variant flex-1 min-w-0 truncate">{label}</span>
-                          <span className={`font-mono font-bold text-[15px] flex-shrink-0 ${tc}`}>{val}</span>
+                          <span className={`font-mono tabular-nums font-bold text-[15px] flex-shrink-0 ${tc}`}>{val}</span>
                         </div>
                       ))}
                     </div>
@@ -759,7 +753,7 @@ export default function Reports() {
                         <div key={p._id} className="flex items-center gap-[10px] py-[10px] border-b border-black/[0.04] last:border-0">
                           <span className="text-[14px] font-bold text-on-surface capitalize flex-1 min-w-0 truncate">{p._id}</span>
                           <div className="text-right flex-shrink-0">
-                            <p className="font-mono font-bold text-indigo-600 text-[15px]">{fmt(p.total)}</p>
+                            <p className="font-mono tabular-nums font-bold text-indigo-600 text-[15px]">{fmt(p.total)}</p>
                             <p className="text-[12px] text-on-surface-variant/50">{p.count} transactions</p>
                           </div>
                         </div>
@@ -773,7 +767,7 @@ export default function Reports() {
                                 <span className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold text-white" style={{background:colors[i%colors.length]}}>{i+1}</span>
                                 {p.name}
                               </span>
-                              <span className="font-mono font-bold text-on-surface-variant/60">{p.qty} sold</span>
+                              <span className="font-mono tabular-nums font-bold text-on-surface-variant/60">{p.qty} sold</span>
                             </div>
                           ))}
                         </div>
@@ -809,7 +803,7 @@ export default function Reports() {
 
               <div className="bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden">
                 <div className="w-full overflow-x-auto">
-                  <table className="w-full text-left whitespace-nowrap">
+                  <table className="tabular-nums w-full text-left whitespace-nowrap">
                     <thead className="table-head"><tr>
                       <th className="px-[20px] py-[11px]">Date & Time</th>
                       <th className="px-[20px] py-[11px]">User</th>
@@ -823,13 +817,13 @@ export default function Reports() {
                         ? (<tr><td colSpan={5} className="px-[20px] py-[48px] text-center text-on-surface-variant/40 text-[14px]">No entries found</td></tr>)
                         : audit.entries.map((e,i)=>(
                         <tr key={i} className="hover:bg-[#fafbff] transition-colors">
-                          <td className="px-[20px] py-[12px] text-[12px] font-mono text-on-surface-variant/60">{fmtDT(e.date)}</td>
+                          <td className="px-[20px] py-[12px] text-[12px] font-mono tabular-nums text-on-surface-variant/60">{fmtDT(e.date)}</td>
                           <td className="px-[20px] py-[12px] text-[14px] font-bold text-on-surface">{e.user}</td>
                           <td className="px-[20px] py-[12px]">
                             <span className={`badge ${e.action==='Sale'?'badge-green':e.action==='Refund'?'badge-red':'badge-amber'}`}>{e.action}</span>
                           </td>
                           <td className="px-[20px] py-[12px] text-[13px] text-on-surface-variant max-w-[280px] truncate">{e.description}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono text-[12px] text-on-surface-variant/60">{e.ref}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[12px] text-on-surface-variant/60">{e.ref}</td>
                         </tr>
                       ))}
                     </tbody>

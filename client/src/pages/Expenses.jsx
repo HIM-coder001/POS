@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-refresh/only-export-components */
 
 import { useState, useEffect } from 'react';
-import { PageLayout, EmptyState, Modal } from '../components/ui';
+import { PageLayout, EmptyState, Modal, ErrorBanner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import toast from 'react-hot-toast';
@@ -105,7 +105,7 @@ export default function Expenses() {
       {/* Header row */}
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-body-sm text-on-surface-variant">
+          <p className="text-body-sm text-on-surface-variant tabular-nums">
             {!loading && !error ? `${expenses.length} expense${expenses.length !== 1 ? 's' : ''}` : ''}
           </p>
         </div>
@@ -131,18 +131,7 @@ export default function Expenses() {
 
       {/* Error state */}
       {!loading && error && (
-        <div className="flex items-center justify-between gap-md p-lg bg-error-container/20 border border-error-container rounded-xl text-on-surface">
-          <div className="flex items-center gap-sm">
-            <span className="material-symbols-outlined text-error">error</span>
-            <p className="text-body-sm font-medium">{error}</p>
-          </div>
-          <button
-            onClick={fetchExpenses}
-            className="btn-secondary text-[15px] py-xs px-md"
-          >
-            Retry
-          </button>
-        </div>
+        <ErrorBanner message={error} onRetry={fetchExpenses} />
       )}
 
       {/* Empty state */}
@@ -158,7 +147,7 @@ export default function Expenses() {
       {!loading && !error && expenses.length > 0 && (
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="tabular-nums w-full text-left border-collapse">
               <thead className="table-head">
                 <tr>
                   <th className="px-lg py-md">Date</th>
@@ -182,7 +171,7 @@ export default function Expenses() {
                     <td className="px-lg py-md text-on-surface-variant">
                       {expense.description || '—'}
                     </td>
-                    <td className="px-lg py-md text-right font-mono font-semibold text-on-surface">
+                    <td className="px-lg py-md text-right font-mono tabular-nums font-semibold text-on-surface">
                       {fmt(expense.amount)}
                     </td>
                     {canWrite && (
