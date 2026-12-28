@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Eye, EyeOff,
-  LoaderCircle, LockKeyhole, Mail, Store, UserRound, Building2,
+  LoaderCircle, LockKeyhole, Mail, UserRound, Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -68,9 +68,7 @@ export default function Register() {
         <div className="relative z-10 flex min-h-screen flex-col p-10 xl:p-14">
           {/* Logo */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm">
-              <Store className="h-6 w-6 text-emerald-700" />
-            </div>
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm p-1.5"><img src="/logo-mark.svg" alt="" className="h-full w-full" /></div>
             <span className="text-[17px] font-bold text-white">Duka POS</span>
           </div>
 
@@ -114,9 +112,7 @@ export default function Register() {
 
           {/* Mobile logo */}
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-emerald-700">
-              <Store className="h-5 w-5 text-white" />
-            </div>
+            <img src="/logo-mark.svg" alt="" className="h-9 w-9" />
             <span className="text-base font-bold text-slate-900">Duka POS</span>
           </div>
 

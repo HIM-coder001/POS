@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Smartphone,
-  Store,
   UserRound,
   UsersRound,
 } from 'lucide-react';
@@ -44,9 +43,7 @@ function RoleScreen({ onSelect }) {
         <div className="absolute bottom-0 left-0 h-64 w-64 rounded-full bg-primary/[0.05] blur-3xl" />
       </div>
       <header className="relative z-10 mb-7 flex flex-col items-center text-center sm:mb-9">
-        <div className="mb-3 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white shadow-sm">
-          <Store className="h-7 w-7" />
-        </div>
+        <img src="/logo-mark.svg" alt="" className="mb-3 h-[56px] w-[56px]" />
         <h1 className="text-xl font-bold text-on-surface">Duka POS</h1>
         <p className="mt-1 text-sm text-on-surface-variant">Select your role to sign in</p>
       </header>
@@ -103,7 +100,7 @@ function LoginShell({ children, step, role }) {
         <div className="relative z-10 flex min-h-screen flex-col p-8 xl:p-12">
           {/* Logo */}
           <div className="flex items-center gap-[12px]">
-            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm"><Store className="h-6 w-6 text-[var(--color-primary)]" /></div>
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm p-1.5"><img src="/logo-mark.svg" alt="" className="h-full w-full" /></div>
             <span className="text-[17px] font-bold text-white">Duka POS</span>
           </div>
 
@@ -155,7 +152,7 @@ function LoginShell({ children, step, role }) {
 
           {/* Mobile logo */}
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[var(--color-primary)]"><Store className="h-5 w-5 text-white" /></div>
+            <img src="/logo-mark.svg" alt="" className="h-9 w-9" />
             <span className="text-base font-bold text-ink">Duka POS</span>
           </div>
 

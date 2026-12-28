@@ -36,7 +36,7 @@ const FAQ_ITEMS = [
 function BrandMark({ inverse = false }) {
   return (
     <Link to="/" className={`inline-flex items-center gap-3 font-extrabold tracking-tight ${inverse ? 'text-white' : 'text-slate-950'}`}>
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white shadow-[0_7px_18px_rgba(22,163,74,.2)]"><Store className="h-5 w-5" /></span>
+      <img src="/logo-mark.svg" alt="" className="h-10 w-10" />
       <span>Duka<span className={`ml-1 font-semibold ${inverse ? 'text-white/60' : 'text-slate-400'}`}>POS</span></span>
     </Link>
   );

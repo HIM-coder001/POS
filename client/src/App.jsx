@@ -32,7 +32,7 @@ function AppFallback() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-canvas text-on-surface-variant/60">
       <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-sm border border-black/[0.06]">
-        <span className="material-symbols-outlined animate-spin text-primary">progress_activity</span>
+        <img src="/logo-mark.svg" alt="" className="h-9 w-9" />
         <span className="text-[13px] font-medium">Loading Duka...</span>
       </div>
     </div>

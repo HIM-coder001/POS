@@ -136,12 +136,7 @@ export default function Sidebar() {
     >
       {/* Brand Header */}
       <div className="flex items-center gap-3.5 px-5 py-4 border-b border-line/70">
-        <div
-          className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm transition-transform duration-200 hover:scale-105"
-          style={{ background: `linear-gradient(135deg, ${brandColor}, ${brandColor}dd)` }}
-        >
-          <NavIcon name="storefront" className="text-white" size={20} strokeWidth={2.2} />
-        </div>
+        <img src="/logo-mark.svg" alt="Duka" className="w-10 h-10 flex-shrink-0 transition-transform duration-200 hover:scale-105" />
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-extrabold text-on-surface tracking-tight leading-tight truncate">{bizName}</p>
           <div className="flex items-center gap-1.5 mt-0.5">
@@ -375,12 +370,7 @@ export default function Sidebar() {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-line/60">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0"
-              style={{ background: `linear-gradient(135deg, ${brandColor}, ${brandColor}dd)` }}
-            >
-              <NavIcon name="storefront" className="text-white" size={18} />
-            </div>
+            <img src="/logo-mark.svg" alt="Duka" className="w-10 h-10 flex-shrink-0" />
             <div className="min-w-0">
               <p className="text-[14px] font-extrabold text-on-surface leading-tight truncate">{bizName}</p>
               <p className="text-[11px] font-medium text-on-surface-variant/65 truncate">{user?.branch || 'Main Branch'} · {user?.role}</p>
