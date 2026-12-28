@@ -1,22 +1,44 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const { body } = require('express-validator');
+const { z } = require('zod');
 const Sale = require('../models/Sale');
 const Product = require('../models/Product');
 const Customer = require('../models/Customer');
 const BusinessSetting = require('../models/BusinessSetting');
 const StockMovement = require('../models/StockMovement');
 const MpesaCallback = require('../models/MpesaCallback');
-const { protect, adminOnly } = require('../middleware/auth');
-const validate = require('../middleware/validate');
+const Payment = require('../models/Payment');
+const { protect, adminOnly, requireRole } = require('../middleware/auth');
+const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
 const logger = require('../utils/logger');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
-const { round2, expectedStkAmount } = require('../utils/money');
+const {
+  round2,
+  expectedStkAmount,
+  toCents,
+  fromCents,
+  percentOfCents,
+  multiplyCents,
+  sumCents,
+} = require('../utils/money');
+const { withTransaction } = require('../utils/transaction');
+const { encodeCursor, decodeCursor, cursorCondition, escapeRegex } = require('../utils/pagination');
 const { dayBoundsEAT } = require('../utils/dates');
+const {
+  objectId,
+  requiredNumber,
+  optionalNumber,
+  pageParam,
+  limitParam,
+  searchParam,
+  dateParam,
+  emptyToUndefined,
+} = require('../validators/common');
 
-const routeError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+const routeError = (statusCode, message) => Object.assign(new Error(message), { statusCode, status: statusCode });
 
 const GATEWAY_FOR_METHOD = {
   cash: 'gatewayCash',
@@ -24,6 +46,102 @@ const GATEWAY_FOR_METHOD = {
   mpesa: 'gatewayMpesa',
   split: 'gatewaySplit',
 };
+
+const POPULATE_SALE = [
+  { path: 'cashier', select: 'name' },
+  { path: 'customer', select: 'name phone loyaltyPoints tier' },
+];
+
+const optionalObjectId = z.preprocess(emptyToUndefined, objectId.optional());
+
+const checkoutSchema = z.object({
+  items: z.array(z.object({
+    productId: objectId,
+    quantity: requiredNumber({ min: 1, int: true, message: 'Quantity must be an integer of at least 1' }),
+  })).min(1, 'Cart must have at least one item'),
+  paymentMethod: z.enum(['cash', 'card', 'mpesa', 'split'], { message: 'Invalid payment method' }),
+  customerId: optionalObjectId,
+  discount: optionalNumber({ min: 0, message: 'Discount must be non-negative' }),
+  pointsRedeemed: optionalNumber({ min: 0, int: true, message: 'Points must be non-negative integers' }),
+  splitPayments: z.array(z.object({
+    method: z.enum(['cash', 'card', 'mpesa']),
+    amount: requiredNumber({ min: 0 }),
+    checkoutRequestId: z.string().max(200).optional(),
+    ref: z.string().max(100).optional(),
+  })).optional(),
+  overrideToken: z.string().max(4096).optional(),
+  mpesaCheckoutRequestId: z.string().trim().max(200).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
+});
+
+const refundSchema = z.object({
+  refundReason: z.string().max(300).optional(),
+  reason: z.string().max(300).optional(),
+});
+
+const voidSchema = z.object({
+  reason: z.string().max(300).optional(),
+});
+
+const saleListQuerySchema = z.object({
+  page: pageParam(1),
+  limit: limitParam(100, 20),
+  cursor: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(500).optional()),
+  date: dateParam,
+  search: searchParam,
+  status: z.preprocess(
+    emptyToUndefined,
+    z.enum(['completed', 'refunded', 'voided']).optional()
+  ),
+});
+
+const idParamsSchema = z.object({ id: objectId });
+
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+}
+
+function checkoutFingerprint(body, user, businessId, idempotencyKey) {
+  const normalizedItems = body.items
+    .map((item) => ({ productId: String(item.productId), quantity: Number(item.quantity) }))
+    .sort((a, b) => a.productId.localeCompare(b.productId) || a.quantity - b.quantity);
+  const payload = {
+    businessId: businessId ? String(businessId) : null,
+    branch: user.branch || null,
+    items: normalizedItems,
+    paymentMethod: body.paymentMethod,
+    customer: body.customerId ? String(body.customerId) : null,
+    discount: round2(Number(body.discount) || 0),
+    pointsRedeemed: Number(body.pointsRedeemed) || 0,
+    mpesaCheckoutRequestId: body.mpesaCheckoutRequestId || null,
+    splitPayments: body.paymentMethod === 'split'
+      ? (body.splitPayments || []).map((p) => ({
+        method: p.method,
+        amount: round2(Number(p.amount)),
+        checkoutRequestId: p.checkoutRequestId || null,
+      }))
+      : null,
+    idempotencyKey,
+  };
+  return crypto.createHash('sha256').update(stableStringify(payload)).digest('hex');
+}
+
+function findSaleLean(filter) {
+  const query = Sale.findOne(filter);
+  if (query && typeof query.lean === 'function') return query.lean();
+  return query;
+}
+
+async function populateSaleDoc(sale) {
+  if (sale && typeof sale.populate === 'function') {
+    await sale.populate(POPULATE_SALE);
+  }
+  return sale;
+}
+
+const isDuplicateKey = (err) => err && (err.code === 11000 || err.code === 11001);
 
 // Validates a short-lived manager override token issued by POST /api/auth/verify-manager.
 const isValidManagerOverride = (token, user) => {
@@ -69,101 +187,100 @@ const claimMpesaPayment = async ({ checkoutRequestId, expectedAmount, saleId, re
   if (!claimed) {
     throw routeError(409, 'This M-Pesa payment has already been used for another sale.');
   }
-  // Fall back to the checkout id only when the payment was confirmed via status query
-  // and the callback carrying the receipt has not arrived yet.
   return claimed.mpesaRef || claimed.checkoutRequestId;
 };
 
 // ── POST /api/sales — create new sale (checkout) ──────────────────────────────
-router.post(
-  '/',
-  protect,
-  [
-    body('items').isArray({ min: 1 }).withMessage('Cart must have at least one item'),
-    body('items.*.productId').isMongoId().withMessage('Invalid product ID'),
-    body('items.*.quantity').isInt({ min: 1 }).withMessage('Quantity must be at least 1'),
-    body('paymentMethod').isIn(['cash', 'card', 'mpesa', 'split']).withMessage('Invalid payment method'),
-    body('discount').optional().isFloat({ min: 0 }).withMessage('Discount must be non-negative'),
-    body('pointsRedeemed').optional().isInt({ min: 0 }).withMessage('Points must be non-negative'),
-  ],
-  validate,
-  async (req, res) => {
-    // Use a Mongoose session so all DB writes are atomic.
-    // If anything fails mid-sale, all changes (stock, customer, payment claim, sale doc) are rolled back.
-    const session = await mongoose.startSession();
-    session.startTransaction();
+router.post('/', protect, validateBody(checkoutSchema), async (req, res) => {
+  const headerKey = String(req.get('idempotency-key') || '').trim();
+  const idempotencyKey = headerKey || req.body.idempotencyKey || '';
+  if (idempotencyKey.length > 128) {
+    return res.status(400).json({ message: 'Idempotency key must be at most 128 characters' });
+  }
 
-    try {
-      const {
-        items,
-        paymentMethod,
-        customerId,
-        discount = 0,
-        pointsRedeemed = 0,
-        splitPayments,
-        overrideToken,
-      } = req.body;
+  const businessId = businessIdOf(req.user);
+  const idempotencyHash = idempotencyKey
+    ? checkoutFingerprint(req.body, req.user, businessId, idempotencyKey)
+    : null;
 
-      const businessSettings = await BusinessSetting.findOne(tenantFilter(req.user)).select(
-        'vatEnabled vatRate preventOverselling allowDiscounts requireCustomerOnSale ' +
-        'gatewayCash gatewayCard gatewayMpesa gatewaySplit'
-      );
-
-      // ── Business rule: payment method must be enabled ────────────────────────
-      const gatewayField = GATEWAY_FOR_METHOD[paymentMethod];
-      if (businessSettings && businessSettings[gatewayField] === false) {
-        throw routeError(400, `${paymentMethod} payments are disabled in business settings.`);
+  try {
+    if (idempotencyKey) {
+      const existing = await findSaleLean({ businessId, idempotencyKey });
+      if (existing) {
+        if (existing.idempotencyHash === idempotencyHash) {
+          res.set('X-Idempotent-Replay', 'true');
+          return res.status(200).json(existing);
+        }
+        return res.status(409).json({ message: 'Idempotency key was already used for a different sale' });
       }
+    }
 
-      // ── Business rule: require a customer on every sale ─────────────────────
-      if (businessSettings?.requireCustomerOnSale === true && !customerId) {
-        throw routeError(400, 'A customer must be selected for every sale.');
-      }
-      if (Number(pointsRedeemed) > 0 && !customerId) {
-        throw routeError(400, 'Select a customer before redeeming loyalty points.');
-      }
+    // Settings are read-only for the checkout; keep query outside the transaction session chain.
+    const businessSettings = await BusinessSetting.findOne(tenantFilter(req.user)).select(
+      'vatEnabled vatRate preventOverselling allowDiscounts requireCustomerOnSale ' +
+      'gatewayCash gatewayCard gatewayMpesa gatewaySplit'
+    );
 
+    const {
+      items,
+      paymentMethod,
+      customerId,
+      discount = 0,
+      pointsRedeemed = 0,
+      splitPayments,
+      overrideToken,
+    } = req.body;
+
+    const gatewayField = GATEWAY_FOR_METHOD[paymentMethod];
+    if (businessSettings && businessSettings[gatewayField] === false) {
+      throw routeError(400, `${paymentMethod} payments are disabled in business settings.`);
+    }
+    if (businessSettings?.requireCustomerOnSale === true && !customerId) {
+      throw routeError(400, 'A customer must be selected for every sale.');
+    }
+    if (Number(pointsRedeemed) > 0 && !customerId) {
+      throw routeError(400, 'Select a customer before redeeming loyalty points.');
+    }
+
+    const sale = await withTransaction(async (session) => {
       const vatEnabled = businessSettings?.vatEnabled !== false;
       const vatRate = vatEnabled ? Number(businessSettings?.vatRate ?? 0) : 0;
       const enforceStock = businessSettings?.preventOverselling !== false;
-      const businessId = businessIdOf(req.user);
 
-      // ── Validate and enrich items ────────────────────────────────────────────
-      let subtotal = 0;
-      let vatableSubtotal = 0;
+      const subtotalParts = [];
+      const vatableParts = [];
       const enrichedItems = [];
       const stockMovementDrafts = [];
 
       for (const item of items) {
+        // eslint-disable-next-line no-await-in-loop
         const product = await Product.findOne({
           _id: item.productId,
           ...tenantFilter(req.user),
         }).session(session);
-        if (!product)
-          throw routeError(404, `Product ${item.productId} not found`);
-        if (enforceStock && product.stock < item.quantity)
+        if (!product) throw routeError(404, `Product ${item.productId} not found`);
+        if (enforceStock && product.stock < item.quantity) {
           throw routeError(400, `Insufficient stock for "${product.name}". Available: ${product.stock}`);
-
-        const itemSubtotal = round2(product.price * item.quantity);
-        subtotal = round2(subtotal + itemSubtotal);
-        if (product.vatApplicable !== false) {
-          vatableSubtotal = round2(vatableSubtotal + itemSubtotal);
         }
+
+        const itemSubtotalCents = multiplyCents(toCents(product.price), item.quantity);
+        subtotalParts.push(itemSubtotalCents);
+        if (product.vatApplicable !== false) vatableParts.push(itemSubtotalCents);
 
         enrichedItems.push({
           product: product._id,
           name: product.name,
           sku: product.sku,
-          price: product.price,
-          costPrice: Number(product.costPrice) || 0,
+          price: round2(product.price),
+          costPrice: round2(Number(product.costPrice) || 0),
           quantity: item.quantity,
-          subtotal: itemSubtotal,
+          subtotal: fromCents(itemSubtotalCents),
         });
 
         const stockBefore = product.stock;
-        const stockFilter = { _id: product._id, ...tenantFilter(req.user) };
-        if (enforceStock) stockFilter.stock = { $gte: item.quantity };
+        const stockFilter = { _id: product._id, ...tenantFilter(req.user), stock: { $gte: item.quantity } };
 
+        // eslint-disable-next-line no-await-in-loop
         const stockUpdate = await Product.findOneAndUpdate(
           stockFilter,
           { $inc: { stock: -item.quantity } },
@@ -186,10 +303,14 @@ router.post(
         });
       }
 
-      const vatAmount = round2(vatableSubtotal * (vatRate / 100));
+      const subtotalCents = sumCents(subtotalParts);
+      const vatableSubtotalCents = sumCents(vatableParts);
+      const vatCents = percentOfCents(vatableSubtotalCents, vatRate);
+      const subtotal = fromCents(subtotalCents);
+      const vatAmount = fromCents(vatCents);
 
-      // ── Business rule: discounts ─────────────────────────────────────────────
-      const discountAmount = round2(Number(discount) || 0);
+      const discountCents = toCents(discount);
+      const discountAmount = fromCents(discountCents);
       if (discountAmount > 0) {
         if (businessSettings?.allowDiscounts === false) {
           throw routeError(403, 'Discounts are disabled in business settings.');
@@ -199,10 +320,9 @@ router.post(
         }
       }
 
-      // ── Loyalty points redemption ────────────────────────────────────────────
       let customer = null;
-      let appliedPointsDiscount = 0;
-      const grossBeforePoints = round2(Math.max(0, subtotal + vatAmount - discountAmount));
+      let appliedPointsCents = 0;
+      const grossBeforePointsCents = Math.max(0, subtotalCents + vatCents - discountCents);
 
       if (customerId) {
         customer = await Customer.findOne({ _id: customerId, ...tenantFilter(req.user) }).session(session);
@@ -210,41 +330,45 @@ router.post(
 
         if (Number(pointsRedeemed) > 0) {
           const requestedPoints = Number(pointsRedeemed);
-          if (customer.loyaltyPoints < requestedPoints)
+          if (customer.loyaltyPoints < requestedPoints) {
             throw routeError(400, `Insufficient loyalty points. Balance: ${customer.loyaltyPoints}`);
-          // 1 point = KES 1; never redeem more than the remaining amount due
-          appliedPointsDiscount = round2(Math.min(requestedPoints, grossBeforePoints));
+          }
+          appliedPointsCents = Math.min(toCents(requestedPoints), grossBeforePointsCents);
         }
       }
 
-      const totalDiscount = round2(discountAmount + appliedPointsDiscount);
-      const grandTotal = round2(Math.max(0, subtotal + vatAmount - totalDiscount));
+      const appliedPointsDiscount = fromCents(appliedPointsCents);
+      const totalDiscount = fromCents(discountCents + appliedPointsCents);
+      const grandTotalCents = Math.max(0, subtotalCents + vatCents - discountCents - appliedPointsCents);
+      const grandTotal = fromCents(grandTotalCents);
 
-      // ── Validate split payments ──────────────────────────────────────────────
       let normalizedSplit = [];
       if (paymentMethod === 'split') {
-        if (!Array.isArray(splitPayments) || splitPayments.length === 0)
+        if (!Array.isArray(splitPayments) || splitPayments.length === 0) {
           throw routeError(400, 'Split payment breakdown details are required');
-        normalizedSplit = splitPayments.map((p) => {
-          const amount = round2(Number(p?.amount));
-          if (!['cash', 'card', 'mpesa'].includes(p?.method) || !Number.isFinite(amount) || amount <= 0) {
+        }
+        normalizedSplit = splitPayments.map((p) => ({
+          method: p.method,
+          amount: fromCents(toCents(p.amount)),
+          checkoutRequestId: p.checkoutRequestId,
+          ref: p.ref,
+        }));
+        for (const part of normalizedSplit) {
+          if (!['cash', 'card', 'mpesa'].includes(part.method) || !Number.isFinite(part.amount) || part.amount <= 0) {
             throw routeError(400, 'Each split payment needs a valid method and positive amount');
           }
-          return {
-            method: p.method,
-            amount,
-            checkoutRequestId: p.checkoutRequestId,
-            ref: p.ref,
-          };
-        });
-        const sum = round2(normalizedSplit.reduce((acc, p) => acc + p.amount, 0));
-        if (Math.abs(sum - grandTotal) > 0.05)
-          throw routeError(400, `Split payments sum (${sum.toFixed(2)}) must equal grand total (${grandTotal.toFixed(2)})`);
+        }
+        const sumCentsTotal = sumCents(normalizedSplit.map((p) => toCents(p.amount)));
+        if (Math.abs(sumCentsTotal - grandTotalCents) > 5) {
+          throw routeError(400, `Split payments sum (${fromCents(sumCentsTotal).toFixed(2)}) must equal grand total (${grandTotal.toFixed(2)})`);
+        }
       }
 
-      // ── Verify & consume M-Pesa payment(s) before writing the sale ───────────
       const saleId = new mongoose.Types.ObjectId();
       let saleMpesaRef;
+      let mpesaChargedAmount = null;
+      let roundingAdjustment = 0;
+
       if (paymentMethod === 'mpesa') {
         saleMpesaRef = await claimMpesaPayment({
           checkoutRequestId: req.body.mpesaCheckoutRequestId,
@@ -253,9 +377,13 @@ router.post(
           req,
           session,
         });
+        mpesaChargedAmount = expectedStkAmount(grandTotal);
+        roundingAdjustment = round2(mpesaChargedAmount - grandTotal);
       } else if (paymentMethod === 'split') {
+        let mpesaPartCents = 0;
         for (const part of normalizedSplit) {
           if (part.method === 'mpesa') {
+            mpesaPartCents += toCents(part.amount);
             // eslint-disable-next-line no-await-in-loop
             part.ref = await claimMpesaPayment({
               checkoutRequestId: part.checkoutRequestId,
@@ -267,10 +395,13 @@ router.post(
           }
           delete part.checkoutRequestId;
         }
+        if (mpesaPartCents > 0) {
+          mpesaChargedAmount = expectedStkAmount(fromCents(mpesaPartCents));
+          roundingAdjustment = round2(mpesaChargedAmount - fromCents(mpesaPartCents));
+        }
       }
 
-      // ── Create sale document ─────────────────────────────────────────────────
-      const [sale] = await Sale.create([{
+      const [createdSale] = await Sale.create([{
         _id: saleId,
         businessId,
         items: enrichedItems,
@@ -282,190 +413,350 @@ router.post(
         grandTotal,
         paymentMethod,
         mpesaRef: saleMpesaRef,
+        mpesaChargedAmount,
+        roundingAdjustment,
+        ...(idempotencyKey ? { idempotencyKey, idempotencyHash } : {}),
         splitPayments: paymentMethod === 'split' ? normalizedSplit : [],
-        cashier:      req.user._id,
-        cashierName:  req.user.name,
-        customer:     customerId || null,
+        cashier: req.user._id,
+        cashierName: req.user.name,
+        customer: customerId || null,
         customerName: customer ? customer.name : 'Walk-in',
-        branch:       req.user.branch,
+        branch: req.user.branch,
       }], { session });
 
-      // ── Create stock movements ───────────────────────────────────────────────
       await StockMovement.insertMany(
-        stockMovementDrafts.map(d => ({ ...d, reference: sale.receiptNumber })),
+        stockMovementDrafts.map((d) => ({ ...d, reference: createdSale.receiptNumber })),
         { session }
       );
 
-      // ── Update customer loyalty ──────────────────────────────────────────────
+      await Payment.create([{
+        businessId,
+        branch: createdSale.branch || req.user.branch || '',
+        sale: createdSale._id || saleId,
+        type: 'sale',
+        method: paymentMethod,
+        amount: grandTotal,
+        mpesaRef: saleMpesaRef || null,
+        checkoutRequestId: req.body.mpesaCheckoutRequestId || null,
+        cashier: req.user._id,
+        cashierName: req.user.name,
+      }], { session });
+
       if (customer) {
-        const pointsEarned  = Math.floor(grandTotal / 10);
+        const pointsEarned = Math.floor(grandTotalCents / 1000);
         const pointsNetChange = pointsEarned - appliedPointsDiscount;
 
         customer.loyaltyPoints += pointsNetChange;
-        customer.totalSpend    = round2(customer.totalSpend + grandTotal);
-        customer.totalVisits   += 1;
+        customer.totalSpend = fromCents(toCents(customer.totalSpend) + grandTotalCents);
+        customer.totalVisits += 1;
         customer.purchaseHistory.push({
-          saleId: sale._id,
+          saleId: createdSale._id || saleId,
           amount: grandTotal,
-          items:  enrichedItems.map(i => i.name).join(', '),
+          items: enrichedItems.map((i) => i.name).join(', '),
         });
         customer.lastPurchase = new Date();
         await customer.save({ session });
       }
 
-      // ── Commit transaction ───────────────────────────────────────────────────
-      await session.commitTransaction();
-      session.endSession();
+      return createdSale;
+    });
 
-      await sale.populate([
-        { path: 'cashier',  select: 'name' },
-        { path: 'customer', select: 'name phone loyaltyPoints tier' },
-      ]);
-
-      logger.info(`Sale created: ${sale.receiptNumber} | ${req.user.name} | KES ${grandTotal}`);
-      res.status(201).json(sale);
-
-    } catch (error) {
-      await session.abortTransaction();
-      session.endSession();
-      logger.error(`Sale creation failed: ${error.message}`);
-      res.status(error.statusCode || 500).json({
-        message: error.statusCode ? error.message : 'Unable to create sale',
-      });
+    await populateSaleDoc(sale);
+    logger.info(`Sale created: ${sale.receiptNumber} | ${req.user.name} | KES ${sale.grandTotal}`);
+    return res.status(201).json(sale);
+  } catch (error) {
+    if (idempotencyKey && isDuplicateKey(error)) {
+      const existing = await Promise.resolve(findSaleLean({ businessId, idempotencyKey })).catch(() => null);
+      if (existing) {
+        if (existing.idempotencyHash === idempotencyHash) {
+          res.set('X-Idempotent-Replay', 'true');
+          return res.status(200).json(existing);
+        }
+        return res.status(409).json({ message: 'Idempotency key was already used for a different sale' });
+      }
     }
+    const statusCode = error.statusCode || error.status || 500;
+    logger.error(`Sale creation failed: ${error.message}`);
+    return res.status(statusCode).json({
+      message: statusCode < 500 ? error.message : 'Unable to create sale',
+    });
   }
-);
+});
 
 // ── GET /api/sales — list sales ───────────────────────────────────────────────
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, validateQuery(saleListQuerySchema), async (req, res) => {
   try {
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
-    const { date } = req.query;
-    const query = tenantFilter(req.user);
+    const { page, limit, cursor, date, search, status } = req.query;
+    const baseFilter = tenantFilter(req.user);
 
     if (date) {
       const { start, end } = dayBoundsEAT(String(date));
-      query.createdAt = { $gte: start, $lte: end };
+      baseFilter.createdAt = { $gte: start, $lte: end };
+    }
+    if (status) baseFilter.status = status;
+
+    if (cursor && !decodeCursor(cursor)) {
+      return res.status(400).json({ message: 'Invalid cursor' });
     }
 
-    const total = await Sale.countDocuments(query);
-    const sales = await Sale.find(query)
-      .populate('customer', 'name phone')
-      .populate('cashier',  'name')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
+    let filter = baseFilter;
+    if (search) {
+      const rx = { $regex: escapeRegex(search), $options: 'i' };
+      filter = {
+        ...baseFilter,
+        $or: [{ receiptNumber: rx }, { customerName: rx }, { cashierName: rx }],
+      };
+    }
+    if (cursor) {
+      filter = { $and: [filter, cursorCondition(decodeCursor(cursor))] };
+    }
 
-    res.json({ sales, total, page, pages: Math.ceil(total / limit) });
+    const total = await Sale.countDocuments(filter);
+    let query = Sale.find(filter)
+      .populate('customer', 'name phone')
+      .populate('cashier', 'name');
+
+    let sales;
+    let hasMore;
+    let nextCursor;
+
+    if (cursor) {
+      const fetched = await query
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(limit + 1)
+        .lean();
+      hasMore = fetched.length > limit;
+      sales = fetched.slice(0, limit);
+      nextCursor = hasMore && sales.length ? encodeCursor(sales[sales.length - 1]) : null;
+    } else {
+      sales = await query
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit);
+      const pages = Math.ceil(total / limit);
+      hasMore = page < pages;
+      nextCursor = hasMore && sales.length ? encodeCursor(sales[sales.length - 1]) : null;
+    }
+
+    res.json({
+      sales,
+      total,
+      page,
+      pages: Math.ceil(total / limit),
+      nextCursor,
+      hasMore,
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
+  }
+});
+
+// ── GET /api/sales/:id — fetch a single tenant/branch-scoped sale ──────────────
+router.get('/:id', protect, validateParams(idParamsSchema), async (req, res) => {
+  try {
+    const sale = await Sale.findOne({ _id: req.params.id, ...tenantFilter(req.user) })
+      .populate('customer', 'name phone')
+      .populate('cashier', 'name');
+    if (!sale) return res.status(404).json({ message: 'Sale not found' });
+    return res.json(sale);
+  } catch (error) {
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // ── POST /api/sales/:id/refund — refund a completed sale ─────────────────────
-router.post('/:id/refund', protect, adminOnly, async (req, res) => {
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
+router.post('/:id/refund', protect, adminOnly, validateParams(idParamsSchema), validateBody(refundSchema), async (req, res) => {
   try {
-    const settings = await BusinessSetting.findOne(tenantFilter(req.user))
-      .select('allowRefunds').session(session);
-    if (settings && settings.allowRefunds === false) {
-      throw routeError(403, 'Refunds are disabled in business settings.');
-    }
+    const refundReason = req.body.refundReason || req.body.reason || '';
+    const updatedSale = await withTransaction(async (session) => {
+      const settingsQuery = BusinessSetting.findOne(tenantFilter(req.user)).select('allowRefunds');
+      const settings = settingsQuery && typeof settingsQuery.session === 'function'
+        ? await settingsQuery.session(session)
+        : await settingsQuery;
+      if (settings && settings.allowRefunds === false) {
+        throw routeError(403, 'Refunds are disabled in business settings.');
+      }
 
-    const sale = await Sale.findOne({ _id: req.params.id, ...tenantFilter(req.user) }).session(session);
-    if (!sale) throw routeError(404, 'Sale not found');
-    if (sale.status !== 'completed')
-      throw routeError(400, `Sale cannot be refunded — current status: ${sale.status}`);
+      const sale = await Sale.findOne({ _id: req.params.id, ...tenantFilter(req.user) }).session(session);
+      if (!sale) throw routeError(404, 'Sale not found');
+      if (sale.status !== 'completed') {
+        throw routeError(400, `Sale cannot be refunded — current status: ${sale.status}`);
+      }
 
-    const { refundReason } = req.body;
-    const businessId = businessIdOf(req.user);
-
-    // Guarded status transition so a sale can never be refunded twice.
-    const updatedSale = await Sale.findOneAndUpdate(
-      { _id: sale._id, status: 'completed' },
-      {
-        $set: {
-          status: 'refunded',
-          refundedAt: new Date(),
-          refundReason: refundReason || '',
+      const updated = await Sale.findOneAndUpdate(
+        { _id: sale._id, ...tenantFilter(req.user), status: 'completed' },
+        {
+          $set: {
+            status: 'refunded',
+            refundedAt: new Date(),
+            refundReason,
+          },
         },
-      },
-      { session, new: true }
-    );
-    if (!updatedSale) {
-      throw routeError(409, 'Sale was already refunded or updated. Please retry.');
-    }
+        { session, new: true }
+      );
+      if (!updated) throw routeError(409, 'Sale was already refunded or updated. Please retry.');
 
-    // Restore stock for each item
-    for (const item of sale.items) {
-      const product = await Product.findOne({
-        _id: item.product,
-        ...tenantFilter(req.user),
-      }).session(session);
-      if (product) {
-        const stockBefore = product.stock;
-        await Product.findOneAndUpdate(
+      for (const item of sale.items) {
+        // eslint-disable-next-line no-await-in-loop
+        const stockUpdate = await Product.findOneAndUpdate(
           { _id: item.product, ...tenantFilter(req.user) },
           { $inc: { stock: item.quantity } },
-          { session }
+          { session, new: true }
         );
-        await StockMovement.create([{
-          product: item.product,
-          productName: item.name,
+        if (stockUpdate) {
+          const balanceAfter = stockUpdate.stock;
+          // eslint-disable-next-line no-await-in-loop
+          await StockMovement.create([{
+            product: item.product,
+            productName: item.name,
+            type: 'refund',
+            quantity: item.quantity,
+            balanceBefore: balanceAfter - item.quantity,
+            balanceAfter,
+            reference: sale.receiptNumber,
+            reason: refundReason || 'Refund',
+            performedBy: req.user._id,
+            performedByName: req.user.name,
+            branch: req.user.branch,
+            businessId: businessIdOf(req.user),
+          }], { session });
+        }
+      }
+
+      if (sale.customer) {
+        const customer = await Customer.findOne({
+          _id: sale.customer,
+          ...tenantFilter(req.user),
+        }).session(session);
+        if (customer) {
+          const pointsEarned = Math.floor(sale.grandTotal / 10);
+          const pointsRedeemed = Number(sale.pointsRedeemed) || 0;
+          customer.loyaltyPoints = Math.max(0, (customer.loyaltyPoints || 0) - pointsEarned + pointsRedeemed);
+          customer.totalSpend = fromCents(Math.max(0, toCents(customer.totalSpend) - toCents(sale.grandTotal)));
+          customer.totalVisits = Math.max(0, (customer.totalVisits || 0) - 1);
+          customer.purchaseHistory = (customer.purchaseHistory || []).filter(
+            (entry) => String(entry.saleId) !== String(sale._id)
+          );
+          await customer.save({ session });
+        }
+      }
+
+      try {
+        await Payment.create([{
+          businessId: businessIdOf(req.user),
+          branch: sale.branch || req.user.branch || '',
+          sale: sale._id,
           type: 'refund',
-          quantity: item.quantity,
-          balanceBefore: stockBefore,
-          balanceAfter: stockBefore + item.quantity,
-          reference: sale.receiptNumber,
-          reason: refundReason || 'Refund',
-          performedBy: req.user._id,
-          performedByName: req.user.name,
-          branch: req.user.branch,
-          businessId,
+          method: sale.paymentMethod,
+          amount: sale.grandTotal,
+          mpesaRef: sale.mpesaRef || null,
+          cashier: req.user._id,
+          cashierName: req.user.name,
+          notes: refundReason,
         }], { session });
+      } catch (paymentError) {
+        if (!isDuplicateKey(paymentError)) throw paymentError;
       }
-    }
 
-    // Revert customer loyalty & spend
-    if (sale.customer) {
-      const customer = await Customer.findOne({
-        _id: sale.customer,
-        ...tenantFilter(req.user),
-      }).session(session);
-      if (customer) {
-        const pointsEarned = Math.floor(sale.grandTotal / 10);
-        const pointsRedeemed = Number(sale.pointsRedeemed) || 0;
-        customer.loyaltyPoints = Math.max(0, (customer.loyaltyPoints || 0) - pointsEarned + pointsRedeemed);
-        customer.totalSpend = round2(Math.max(0, (customer.totalSpend || 0) - sale.grandTotal));
-        customer.totalVisits = Math.max(0, (customer.totalVisits || 0) - 1);
-        customer.purchaseHistory = (customer.purchaseHistory || []).filter(
-          (entry) => String(entry.saleId) !== String(sale._id)
-        );
-        await customer.save({ session });
-      }
-    }
+      return updated;
+    });
 
-    await session.commitTransaction();
-    session.endSession();
-
-    await updatedSale.populate([
-      { path: 'cashier',  select: 'name' },
-      { path: 'customer', select: 'name phone loyaltyPoints tier' },
-    ]);
-
-    logger.info(`Refund processed: ${sale.receiptNumber} | by ${req.user.name}`);
-    res.json(updatedSale);
-
+    await populateSaleDoc(updatedSale);
+    logger.info(`Refund processed: ${updatedSale.receiptNumber} | by ${req.user.name}`);
+    return res.json(updatedSale);
   } catch (error) {
-    await session.abortTransaction();
-    session.endSession();
+    const statusCode = error.statusCode || error.status || 500;
     logger.error(`Refund failed: ${error.message}`);
-      res.status(error.statusCode || 500).json({
-        message: error.statusCode ? error.message : 'Unable to refund sale',
+    return res.status(statusCode).json({
+      message: statusCode < 500 ? error.message : 'Unable to refund sale',
+    });
+  }
+});
+
+// ── POST /api/sales/:id/void — void a non-M-Pesa completed sale ───────────────
+router.post('/:id/void', protect, requireRole('admin', 'manager'), validateParams(idParamsSchema), validateBody(voidSchema), async (req, res) => {
+  try {
+    const filter = { _id: req.params.id, ...tenantFilter(req.user) };
+    const existing = await findSaleLean(filter);
+    if (!existing) return res.status(404).json({ message: 'Sale not found' });
+    if (existing.status === 'voided') return res.status(200).json(existing);
+    if (existing.status === 'refunded') {
+      return res.status(409).json({ message: 'Sale has already been refunded' });
+    }
+    const hasMpesa = existing.paymentMethod === 'mpesa' ||
+      (existing.paymentMethod === 'split' && (existing.splitPayments || []).some((p) => p.method === 'mpesa'));
+    if (hasMpesa) {
+      return res.status(409).json({
+        message: 'M-Pesa sales cannot be voided in POS because money has already been transferred to Safaricom; use refund reconciliation.',
       });
+    }
+
+    const reason = req.body.reason || '';
+    const updated = await withTransaction(async (session) => {
+      for (const item of existing.items || []) {
+        // eslint-disable-next-line no-await-in-loop
+        const stockUpdate = await Product.findOneAndUpdate(
+          { _id: item.product, ...tenantFilter(req.user) },
+          { $inc: { stock: item.quantity } },
+          { session, new: true }
+        );
+        if (stockUpdate) {
+          const balanceAfter = stockUpdate.stock;
+          // eslint-disable-next-line no-await-in-loop
+          await StockMovement.create([{
+            product: item.product,
+            productName: item.name,
+            type: 'refund',
+            quantity: item.quantity,
+            balanceBefore: balanceAfter - item.quantity,
+            balanceAfter,
+            reference: existing.receiptNumber,
+            reason: reason || 'Sale voided',
+            performedBy: req.user._id,
+            performedByName: req.user.name,
+            branch: req.user.branch,
+            businessId: businessIdOf(req.user),
+          }], { session });
+        }
+      }
+
+      const updatedSale = await Sale.findOneAndUpdate(
+        { ...filter, status: 'completed' },
+        { $set: { status: 'voided', refundReason: reason, refundedAt: new Date() } },
+        { session, new: true }
+      );
+      if (!updatedSale) throw routeError(409, 'Sale was already updated. Please retry.');
+
+      try {
+        await Payment.create([{
+          businessId: businessIdOf(req.user),
+          branch: existing.branch || req.user.branch || '',
+          sale: existing._id,
+          type: 'void',
+          method: existing.paymentMethod,
+          amount: existing.grandTotal,
+          mpesaRef: existing.mpesaRef || null,
+          cashier: req.user._id,
+          cashierName: req.user.name,
+          notes: reason || 'Sale voided',
+        }], { session });
+      } catch (paymentError) {
+        if (!isDuplicateKey(paymentError)) throw paymentError;
+      }
+
+      return updatedSale;
+    });
+
+    await populateSaleDoc(updated);
+    return res.status(200).json(updated);
+  } catch (error) {
+    const statusCode = error.statusCode || error.status || 500;
+    logger.error(`Void failed: ${error.message}`);
+    return res.status(statusCode).json({
+      message: statusCode < 500 ? error.message : 'Unable to void sale',
+    });
   }
 });
 

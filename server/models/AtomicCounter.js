@@ -19,12 +19,10 @@ const Counter = mongoose.model('Counter', counterSchema);
  * Atomically increments and returns the next value for a named counter.
  * Creates the counter document if it doesn't exist yet (upsert).
  */
-const nextVal = async (name) => {
-  const doc = await Counter.findByIdAndUpdate(
-    name,
-    { $inc: { seq: 1 } },
-    { upsert: true, new: true }
-  );
+const nextVal = async (name, session = null) => {
+  const options = { upsert: true, new: true };
+  if (session) options.session = session;
+  const doc = await Counter.findByIdAndUpdate(name, { $inc: { seq: 1 } }, options);
   return doc.seq;
 };
 

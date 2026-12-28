@@ -1,13 +1,17 @@
 const express = require('express');
+const logger = require('../utils/logger');
 const router = express.Router();
+const { z } = require('zod');
 const Product = require('../models/Product');
 require('../models/Supplier'); // Register Supplier model for populate()
 const StockMovement = require('../models/StockMovement');
 const { protect, adminOnly } = require('../middleware/auth');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
-const { round2 } = require('../utils/money');
-
-const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const { toCents, fromCents, multiplyCents } = require('../utils/money');
+const { escapeRegex } = require('../utils/pagination');
+const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
+const { objectId, requiredNumber, optionalNumber, pageParam, limitParam, searchParam, emptyToUndefined } = require('../validators/common');
+const { bumpCacheNamespace } = require('../services/cache');
 
 const movementMeta = (req) => ({
   branch: req.user.branch,
@@ -16,35 +20,67 @@ const movementMeta = (req) => ({
   performedByName: req.user.name,
 });
 
+const productCacheScope = (req) => ({
+  businessId: String(businessIdOf(req.user) || ''),
+  branch: req.user?.branch || '',
+});
+
+const bumpProductCache = (req) => bumpCacheNamespace('products', productCacheScope(req));
+
+const inventoryQuerySchema = z.object({
+  page: pageParam(1),
+  limit: limitParam(100, 20),
+  status: z.preprocess(emptyToUndefined, z.string().trim().max(30).optional()),
+  search: searchParam,
+});
+
+const idParamsSchema = z.object({ id: objectId });
+const adjustSchema = z.object({
+  adjustment: requiredNumber({ min: -1000000000, max: 1000000000 }),
+  reason: z.string().max(300).optional(),
+});
+const reorderSchema = z.object({
+  reorderLevel: requiredNumber({ min: 0 }),
+});
+const purchaseOrderSchema = z.object({
+  productId: objectId,
+  quantity: requiredNumber({ min: 0.000001 }),
+  supplierId: z.preprocess(emptyToUndefined, objectId.optional()),
+  unitCost: optionalNumber({ min: 0 }),
+});
+const autoReorderSchema = z.object({
+  items: z.array(z.object({
+    productId: objectId,
+    quantity: optionalNumber({ min: 0 }),
+  })).min(1, 'Items array is required').max(500),
+});
+
 // GET /api/inventory — list all inventory with stock levels
-router.get('/', protect, adminOnly, async (req, res) => {
+router.get('/', protect, adminOnly, validateQuery(inventoryQuerySchema), async (req, res) => {
   try {
-    const { status, search } = req.query;
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const { status, search, page, limit } = req.query;
     const baseFilter = tenantFilter(req.user, { isActive: true });
     const query = { ...baseFilter };
 
     if (search) {
       const safe = escapeRegex(search);
       query.$or = [
-        { name:    { $regex: safe, $options: 'i' } },
-        { sku:     { $regex: safe, $options: 'i' } },
+        { name: { $regex: safe, $options: 'i' } },
+        { sku: { $regex: safe, $options: 'i' } },
         { barcode: { $regex: safe, $options: 'i' } },
       ];
     }
     if (status === 'low') query.$expr = { $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', '$reorderLevel'] }] };
     if (status === 'out') query.stock = 0;
-    if (status === 'ok')  query.$expr = { $gt: ['$stock', '$reorderLevel'] };
+    if (status === 'ok') query.$expr = { $gt: ['$stock', '$reorderLevel'] };
 
     const total = await Product.countDocuments(query);
     const products = await Product.find(query)
       .populate('supplier', 'name reliabilityScore')
       .skip((page - 1) * limit)
       .limit(limit)
-      .sort({ stock: 1 }); // lowest stock first
+      .sort({ stock: 1 });
 
-    // Summary stats (stock valued at cost price)
     const stats = await Product.aggregate([
       { $match: baseFilter },
       {
@@ -69,44 +105,56 @@ router.get('/', protect, adminOnly, async (req, res) => {
       stats: stats[0] || { totalValue: 0, retailValue: 0, lowStockCount: 0, outOfStockCount: 0, totalItems: 0 },
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // PUT /api/inventory/:id/adjust — stock adjustment
-router.put('/:id/adjust', protect, adminOnly, async (req, res) => {
+router.put('/:id/adjust', protect, adminOnly, validateParams(idParamsSchema), validateBody(adjustSchema), async (req, res) => {
   try {
     const { adjustment, reason } = req.body;
     const adjustVal = Number(adjustment);
     if (!Number.isFinite(adjustVal) || adjustVal === 0) {
       return res.status(400).json({ message: 'A non-zero numeric adjustment is required' });
     }
-    const product = await Product.findOne({ _id: req.params.id, ...tenantFilter(req.user) });
-    if (!product) return res.status(404).json({ message: 'Product not found' });
+    const existing = await Product.findOne({ _id: req.params.id, ...tenantFilter(req.user) });
+    if (!existing) return res.status(404).json({ message: 'Product not found' });
 
-    const stockBefore = product.stock;
-    product.stock = Math.max(0, product.stock + adjustVal);
-    await product.save();
+    const stockFilter = { _id: req.params.id, ...tenantFilter(req.user) };
+    if (adjustVal < 0) stockFilter.stock = { $gte: -adjustVal };
 
+    const product = await Product.findOneAndUpdate(
+      stockFilter,
+      { $inc: { stock: adjustVal } },
+      { new: true, runValidators: true }
+    );
+    if (!product) {
+      return res.status(400).json({ message: `Insufficient stock for "${existing.name}". Available: ${existing.stock}` });
+    }
+
+    const stockBefore = existing.stock;
     await StockMovement.create({
       product: product._id,
       productName: product.name,
       type: 'adjustment',
-      quantity: product.stock - stockBefore, // actual delta after clamping at 0
+      quantity: product.stock - stockBefore,
       balanceBefore: stockBefore,
       balanceAfter: product.stock,
       reason: reason || '',
       ...movementMeta(req),
     });
 
+    await bumpProductCache(req);
     res.json({ message: 'Stock adjusted', product });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // PUT /api/inventory/:id/reorder — update reorder level
-router.put('/:id/reorder', protect, adminOnly, async (req, res) => {
+router.put('/:id/reorder', protect, adminOnly, validateParams(idParamsSchema), validateBody(reorderSchema), async (req, res) => {
   try {
     const reorderLevel = Number(req.body.reorderLevel);
     if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
@@ -114,10 +162,11 @@ router.put('/:id/reorder', protect, adminOnly, async (req, res) => {
     }
     const product = await Product.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },
-      { reorderLevel },
+      { $set: { reorderLevel } },
       { new: true, runValidators: true }
     );
     if (!product) return res.status(404).json({ message: 'Product not found' });
+    await bumpProductCache(req);
     res.json(product);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -125,30 +174,36 @@ router.put('/:id/reorder', protect, adminOnly, async (req, res) => {
 });
 
 // POST /api/inventory/purchase-order
-router.post('/purchase-order', protect, adminOnly, async (req, res) => {
+router.post('/purchase-order', protect, adminOnly, validateBody(purchaseOrderSchema), async (req, res) => {
   try {
     const { productId, quantity, supplierId, unitCost } = req.body;
     const qty = Number(quantity);
     if (!productId || !Number.isFinite(qty) || qty <= 0) {
       return res.status(400).json({ message: 'Product and a valid quantity are required' });
     }
-    const product = await Product.findOne({ _id: productId, ...tenantFilter(req.user) });
-    if (!product) return res.status(404).json({ message: 'Product not found' });
+    const existing = await Product.findOne({ _id: productId, ...tenantFilter(req.user) });
+    if (!existing) return res.status(404).json({ message: 'Product not found' });
 
-    const stockBefore = product.stock;
-    product.stock += qty;
-    if (supplierId) {
-      product.supplier = supplierId;
-    }
+    const stockBefore = existing.stock;
+    const onHand = Math.max(0, stockBefore);
+    const totalQty = onHand + qty;
+    const setFields = {};
+    if (supplierId) setFields.supplier = supplierId;
+
     const cost = Number(unitCost);
-    if (Number.isFinite(cost) && cost > 0) {
-      const onHand = Math.max(0, stockBefore);
-      const totalQty = onHand + qty;
-      product.costPrice = totalQty > 0
-        ? round2(((Number(product.costPrice) || 0) * onHand + cost * qty) / totalQty)
-        : round2(cost);
+    if (Number.isFinite(cost) && cost > 0 && totalQty > 0) {
+      const weightedCents = Math.round(
+        (multiplyCents(toCents(existing.costPrice), onHand) + multiplyCents(toCents(cost), qty)) / totalQty
+      );
+      setFields.costPrice = fromCents(weightedCents);
     }
-    await product.save();
+
+    const product = await Product.findOneAndUpdate(
+      { _id: productId, ...tenantFilter(req.user) },
+      { $inc: { stock: qty }, ...(Object.keys(setFields).length ? { $set: setFields } : {}) },
+      { new: true, runValidators: true }
+    );
+    if (!product) return res.status(404).json({ message: 'Product not found' });
 
     const poReference = 'PO-' + Date.now();
     await StockMovement.create({
@@ -162,9 +217,11 @@ router.post('/purchase-order', protect, adminOnly, async (req, res) => {
       ...movementMeta(req),
     });
 
+    await bumpProductCache(req);
     res.json({ message: `Purchase order completed successfully. Added ${qty} units to ${product.name}.`, product });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
@@ -179,69 +236,75 @@ router.get('/reorder-queue', protect, adminOnly, async (req, res) => {
       .sort({ stock: 1 })
       .select('name sku category stock reorderLevel costPrice price image supplier branch');
 
-    const outOfStock = items.filter(p => p.stock === 0);
-    const lowStock   = items.filter(p => p.stock > 0);
+    const outOfStock = items.filter((p) => p.stock === 0);
+    const lowStock = items.filter((p) => p.stock > 0);
 
     res.json({
-      total:      items.length,
+      total: items.length,
       outOfStock: outOfStock.length,
-      lowStock:   lowStock.length,
+      lowStock: lowStock.length,
       items,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // POST /api/inventory/auto-reorder — create purchase orders for all flagged products
-router.post('/auto-reorder', protect, adminOnly, async (req, res) => {
+router.post('/auto-reorder', protect, adminOnly, validateBody(autoReorderSchema), async (req, res) => {
   try {
-    const { items } = req.body; // [{ productId, quantity }]
+    const { items } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: 'Items array is required' });
     }
 
     const results = [];
-    const errors  = [];
+    const errors = [];
 
     for (const { productId, quantity } of items) {
       try {
-        const product = await Product.findOne({ _id: productId, ...tenantFilter(req.user) });
-        if (!product) { errors.push({ productId, error: 'Not found' }); continue; }
+        const existing = await Product.findOne({ _id: productId, ...tenantFilter(req.user) });
+        if (!existing) { errors.push({ productId, error: 'Not found' }); continue; }
 
-        const qty = Number(quantity) || (product.reorderLevel * 2);
+        const qty = Number(quantity) || (existing.reorderLevel * 2);
         if (qty <= 0) { errors.push({ productId, error: 'Invalid quantity' }); continue; }
 
-        const stockBefore = product.stock;
-        product.stock += qty;
-        await product.save();
+        const updated = await Product.findOneAndUpdate(
+          { _id: productId, ...tenantFilter(req.user) },
+          { $inc: { stock: qty } },
+          { new: true }
+        );
+        if (!updated) { errors.push({ productId, error: 'Product not found' }); continue; }
 
-        const poReference = 'AUTO-PO-' + Date.now() + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+        const poReference = 'AUTO-PO-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
         await StockMovement.create({
-          product:         product._id,
-          productName:     product.name,
-          type:            'purchase',
-          quantity:        qty,
-          balanceBefore:   stockBefore,
-          balanceAfter:    product.stock,
-          reference:       poReference,
-          reason:          'Auto-reorder',
+          product: updated._id,
+          productName: updated.name,
+          type: 'purchase',
+          quantity: qty,
+          balanceBefore: existing.stock,
+          balanceAfter: updated.stock,
+          reference: poReference,
+          reason: 'Auto-reorder',
           ...movementMeta(req),
         });
 
-        results.push({ productId, name: product.name, added: qty, newStock: product.stock, reference: poReference });
+        results.push({ productId, name: updated.name, added: qty, newStock: updated.stock, reference: poReference });
       } catch (err) {
         errors.push({ productId, error: err.message });
       }
     }
 
+    if (results.length) await bumpProductCache(req);
     res.json({
-      message:   `Auto-reorder completed: ${results.length} restocked, ${errors.length} failed.`,
+      message: `Auto-reorder completed: ${results.length} restocked, ${errors.length} failed.`,
       restocked: results,
       errors,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 

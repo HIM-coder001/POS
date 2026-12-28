@@ -40,10 +40,19 @@ const saleSchema = new mongoose.Schema({
   status:  { type: String, enum: ['completed', 'refunded', 'voided'], default: 'completed' },
   refundedAt:   { type: Date },
   refundReason: { type: String },
+  // Additive hardening fields: idempotent checkout & explicit STK whole-shilling rounding audit.
+  idempotencyKey:  { type: String },
+  idempotencyHash: { type: String },
+  mpesaChargedAmount: { type: Number, default: null },
+  roundingAdjustment: { type: Number, default: 0 },
 }, { timestamps: true });
 
-saleSchema.index({ businessId: 1, branch: 1, createdAt: -1 });
-saleSchema.index({ businessId: 1, branch: 1, status: 1, createdAt: -1 });
+saleSchema.index({ businessId: 1, branch: 1, createdAt: -1, _id: -1 });
+saleSchema.index({ businessId: 1, branch: 1, status: 1, createdAt: -1, _id: -1 });
+saleSchema.index(
+  { businessId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $gt: '' } } }
+);
 
 /**
  * Auto-generate receipt number using an atomic MongoDB counter.
@@ -52,7 +61,7 @@ saleSchema.index({ businessId: 1, branch: 1, status: 1, createdAt: -1 });
  */
 saleSchema.pre('save', async function (next) {
   if (!this.receiptNumber) {
-    const seq = await nextVal('receipt');
+    const seq = await nextVal('receipt', this.$session());
     this.receiptNumber = `POS-${String(seq).padStart(5, '0')}`;
   }
   next();

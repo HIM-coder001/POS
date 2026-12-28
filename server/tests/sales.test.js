@@ -4,6 +4,7 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
   adminOnly: (req, res, next) => next(),
+  requireRole: () => (req, res, next) => next(),
 }));
 
 jest.mock('../models/Product', () => ({
@@ -23,6 +24,9 @@ jest.mock('../models/StockMovement', () => ({
 jest.mock('../models/MpesaCallback', () => ({
   findOne: jest.fn(),
   findOneAndUpdate: jest.fn(),
+}));
+jest.mock('../models/Payment', () => ({
+  create: jest.fn().mockResolvedValue([]),
 }));
 jest.mock('../models/Sale', () => {
   const ctor = jest.fn();
@@ -44,6 +48,7 @@ const BusinessSetting = require('../models/BusinessSetting');
 const StockMovement = require('../models/StockMovement');
 const MpesaCallback = require('../models/MpesaCallback');
 const Sale = require('../models/Sale');
+const Payment = require('../models/Payment');
 const salesRouter = require('../routes/sales');
 
 const app = express();
@@ -121,6 +126,7 @@ describe('POST /api/sales', () => {
     mockProduct();
     mockSaleCreate();
     StockMovement.insertMany.mockResolvedValue([]);
+    Payment.create.mockResolvedValue([]);
   });
 
   afterEach(() => {

@@ -67,6 +67,8 @@ productSchema.index({ businessId: 1, productId: 1 }, { unique: true, partialFilt
 productSchema.index({ businessId: 1, branch: 1, sku: 1 }, { unique: true, partialFilterExpression: { sku: { $type: 'string' } } });
 productSchema.index({ businessId: 1, branch: 1, barcode: 1 }, { unique: true, partialFilterExpression: { barcode: { $gt: '' } } });
 productSchema.index({ businessId: 1, branch: 1, isActive: 1, createdAt: -1 });
+productSchema.index({ businessId: 1, branch: 1, isActive: 1, createdAt: -1, _id: -1 });
+productSchema.index({ businessId: 1, branch: 1, isActive: 1, category: 1 });
 
 // ── Virtual: stock status ─────────────────────────────────────────────────────
 productSchema.virtual('stockStatus').get(function () {

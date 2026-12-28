@@ -1,15 +1,22 @@
 const express = require('express');
 const router = express.Router();
+const { z } = require('zod');
 const Product = require('../models/Product');
 require('../models/Supplier'); // Register Supplier model for populate()
+const StockMovement = require('../models/StockMovement');
 const { protect, adminOnly } = require('../middleware/auth');
 const BusinessSetting = require('../models/BusinessSetting');
 const { getPlanLimit } = require('../config/subscriptions');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
+const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
+const { objectId, requiredNumber, optionalNumber, boolish, pageParam, limitParam, cursorParam, searchParam, emptyToUndefined } = require('../validators/common');
+const { cursorCondition, decodeCursor, encodeCursor, escapeRegex } = require('../utils/pagination');
+const { cacheAside, bumpCacheNamespace } = require('../services/cache');
+const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
   'name', 'category', 'price', 'costPrice', 'image', 'unit', 'vatApplicable',
-  'reorderLevel', 'supplier', 'barcode',
+  'reorderLevel', 'supplier', 'barcode', 'sku', 'stock',
 ];
 
 const pickProductFields = (source) => PRODUCT_FIELDS.reduce((result, field) => {
@@ -17,12 +24,77 @@ const pickProductFields = (source) => PRODUCT_FIELDS.reduce((result, field) => {
   return result;
 }, {});
 
+const optionalText = (max) => z.string().trim().max(max).optional();
+const productFieldsSchema = {
+  name: z.string().trim().min(1, 'Name is required').max(200),
+  category: z.string().trim().min(1, 'Category is required').max(100),
+  price: requiredNumber({ min: 0, message: 'Price must be non-negative' }),
+  costPrice: optionalNumber({ min: 0, message: 'Cost price must be non-negative' }),
+  image: optionalText(2000),
+  unit: optionalText(50),
+  vatApplicable: boolish.optional(),
+  reorderLevel: optionalNumber({ min: 0, message: 'Reorder level must be non-negative' }),
+  supplier: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+  barcode: optionalText(100),
+  sku: optionalText(100),
+  stock: optionalNumber({ min: 0, message: 'Stock must be non-negative' }),
+};
+
+const createProductSchema = z.object({
+  ...productFieldsSchema,
+  name: productFieldsSchema.name,
+  category: productFieldsSchema.category,
+  price: productFieldsSchema.price,
+});
+const updateProductSchema = z.object(productFieldsSchema).partial();
+const idParamsSchema = z.object({ id: objectId });
+const productQuerySchema = z.object({
+  page: pageParam(1),
+  limit: limitParam(1000, 20),
+  cursor: cursorParam,
+  search: searchParam,
+  category: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+  status: z.preprocess(emptyToUndefined, z.string().trim().max(40).optional()),
+});
+
 const duplicateMessage = (err) => {
-  if (err && err.code === 11000) {
+  if (err && (err.code === 11000 || err.code === 11001)) {
     return { status: 409, message: 'A product with this SKU or barcode already exists in this branch.' };
   }
   return null;
 };
+
+const productCacheScope = (req) => ({
+  businessId: String(businessIdOf(req.user) || ''),
+  branch: req.user?.branch || '',
+});
+
+const bumpProductCache = async (req) => {
+  await bumpCacheNamespace('products', productCacheScope(req));
+};
+
+async function recordOpeningStock(req, product) {
+  const openingStock = Number(product.stock) || 0;
+  if (openingStock <= 0) return;
+  try {
+    await StockMovement.create({
+      product: product._id,
+      productName: product.name,
+      type: 'adjustment',
+      quantity: openingStock,
+      balanceBefore: 0,
+      balanceAfter: openingStock,
+      reason: 'Opening stock',
+      branch: req.user.branch,
+      businessId: businessIdOf(req.user),
+      performedBy: req.user._id,
+      performedByName: req.user.name,
+    });
+  } catch (err) {
+    // Product creation is intentionally non-transactional (works on standalone MongoDB).
+    logger.warn(`Opening stock movement failed for product ${product._id}: ${err.message}`);
+  }
+}
 
 async function ensureProductSeatAvailable(req, additional = 1) {
   const businessId = businessIdOf(req.user);
@@ -30,6 +102,7 @@ async function ensureProductSeatAvailable(req, additional = 1) {
     .select('subscriptionPlan subscriptionStatus');
   const planKey = settings?.subscriptionPlan;
   const activeStatus = settings?.subscriptionStatus;
+
   if (!planKey || activeStatus !== 'active') return;
 
   const limit = getPlanLimit(planKey, 'products');
@@ -48,53 +121,91 @@ async function ensureProductSeatAvailable(req, additional = 1) {
 }
 
 // GET /api/products — list all with search & filter
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, validateQuery(productQuerySchema), async (req, res) => {
   try {
-    const { search, category, status } = req.query;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
-    const query = tenantFilter(req.user, { isActive: true });
-
-    if (search) {
-      query.$or = [
-          { name: { $regex: String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } },
-          { sku: { $regex: String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } },
-          { barcode: { $regex: String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } },
-      ];
+    const { search, category, status, page, limit, cursor } = req.query;
+    if (cursor && !decodeCursor(cursor)) {
+      return res.status(400).json({ message: 'Invalid cursor' });
     }
-    if (category) query.category = category;
-    if (status === 'low_stock') query.$expr = { $lte: ['$stock', '$reorderLevel'] };
-    if (status === 'out_of_stock') query.stock = 0;
-    if (status === 'in_stock') query.$expr = { $gt: ['$stock', '$reorderLevel'] };
 
-    const total = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .populate('supplier', 'name')
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .sort({ createdAt: -1 });
+    const scope = productCacheScope(req);
+    const normalizedQuery = {
+      search: search || null,
+      category: category || null,
+      status: status || null,
+      page,
+      limit,
+      cursor: cursor || null,
+    };
 
-    res.json({ products, total, page: Number(page), pages: Math.ceil(total / limit) });
+    const payload = await cacheAside('products', scope, { query: normalizedQuery }, 30, async () => {
+      let filter = tenantFilter(req.user, { isActive: true });
+
+      if (search) {
+        const rx = { $regex: escapeRegex(search), $options: 'i' };
+        filter.$or = [{ name: rx }, { sku: rx }, { barcode: rx }];
+      }
+      if (category) filter.category = category;
+      if (status === 'low_stock') filter.$expr = { $lte: ['$stock', '$reorderLevel'] };
+      if (status === 'out_of_stock') filter.stock = 0;
+      if (status === 'in_stock') filter.$expr = { $gt: ['$stock', '$reorderLevel'] };
+      if (status === 'inactive') filter.isActive = false;
+      if (status === 'active') filter.isActive = true;
+
+      if (cursor) filter = { $and: [filter, cursorCondition(decodeCursor(cursor))] };
+
+      const total = await Product.countDocuments(filter);
+      let query = Product.find(filter).populate('supplier', 'name');
+      let products;
+      let hasMore;
+      let nextCursor;
+
+      if (cursor) {
+        const fetched = await query
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(limit + 1)
+          .lean();
+        hasMore = fetched.length > limit;
+        products = fetched.slice(0, limit);
+        nextCursor = hasMore && products.length ? encodeCursor(products[products.length - 1]) : null;
+      } else {
+        products = await query
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit);
+        hasMore = page < Math.ceil(total / limit);
+        nextCursor = hasMore && products.length ? encodeCursor(products[products.length - 1]) : null;
+      }
+
+      return {
+        products,
+        total,
+        page,
+        pages: Math.ceil(total / limit),
+        nextCursor,
+        hasMore,
+      };
+    });
+
+    res.json(payload);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // GET /api/products/scan/:code — barcode / SKU / productId lookup for POS scanner
-// Returns full product details + current stock status
-// Priority: barcode (exact) → SKU (exact) → productId (exact)
 router.get('/scan/:code', protect, async (req, res) => {
   try {
     const code = req.params.code.trim();
     if (!code) return res.status(400).json({ message: 'Scan code is required' });
 
-    // Try exact matches in priority order
     const product = await Product.findOne(tenantFilter(req.user, {
       isActive: true,
       $or: [
-        { barcode:   code              },
-        { sku:       code.toUpperCase() },
-        { productId: code              },
+        { barcode: code },
+        { sku: code.toUpperCase() },
+        { productId: code },
       ],
     })).populate('supplier', 'name');
 
@@ -105,34 +216,32 @@ router.get('/scan/:code', protect, async (req, res) => {
       });
     }
 
-    // Return structured response so the frontend knows what matched
     res.json({
       product: {
-        _id:         product._id,
-        productId:   product.productId,
-        sku:         product.sku,
-        barcode:     product.barcode,
-        name:        product.name,
-        category:    product.category,
-        price:       product.price,
-        costPrice:   product.costPrice,
-        stock:       product.stock,
-        reorderLevel:product.reorderLevel,
-        unit:        product.unit,
-        image:       product.image,
-        vatApplicable:product.vatApplicable,
+        _id: product._id,
+        productId: product.productId,
+        sku: product.sku,
+        barcode: product.barcode,
+        name: product.name,
+        category: product.category,
+        price: product.price,
+        costPrice: product.costPrice,
+        stock: product.stock,
+        reorderLevel: product.reorderLevel,
+        unit: product.unit,
+        image: product.image,
+        vatApplicable: product.vatApplicable,
         stockStatus: product.stockStatus,
-        supplier:    product.supplier,
-        branch:      product.branch,
+        supplier: product.supplier,
+        branch: product.branch,
       },
-      matchedBy: code === product.barcode ? 'barcode'
-               : code.toUpperCase() === product.sku ? 'sku'
-               : 'productId',
-      inStock:   product.stock > 0,
-      stock:     product.stock,
+      matchedBy: code === product.barcode ? 'barcode' : code.toUpperCase() === product.sku ? 'sku' : 'productId',
+      inStock: product.stock > 0,
+      stock: product.stock,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
@@ -145,23 +254,25 @@ router.get('/low-stock', protect, async (req, res) => {
     })).sort({ stock: 1 }).limit(50).select('name sku stock reorderLevel category image');
     res.json(items);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // GET /api/products/:id
-router.get('/:id', protect, async (req, res) => {
+router.get('/:id', protect, validateParams(idParamsSchema), async (req, res) => {
   try {
     const product = await Product.findOne({ _id: req.params.id, ...tenantFilter(req.user) }).populate('supplier', 'name');
     if (!product) return res.status(404).json({ message: 'Product not found' });
     res.json(product);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
 // POST /api/products
-router.post('/', protect, adminOnly, async (req, res) => {
+router.post('/', protect, adminOnly, validateBody(createProductSchema), async (req, res) => {
   try {
     await ensureProductSeatAvailable(req, 1);
     const product = await Product.create({
@@ -169,6 +280,8 @@ router.post('/', protect, adminOnly, async (req, res) => {
       branch: req.user.branch,
       businessId: businessIdOf(req.user),
     });
+    await recordOpeningStock(req, product);
+    await bumpProductCache(req);
     res.status(201).json(product);
   } catch (error) {
     const dup = duplicateMessage(error);
@@ -192,19 +305,25 @@ router.post('/bulk-import', protect, adminOnly, async (req, res) => {
       for (const product of products) {
         // Create one at a time so the atomic productId/SKU hooks run per row.
         // eslint-disable-next-line no-await-in-loop
-        inserted.push(await Product.create({
+        const created = await Product.create({
           ...pickProductFields(product),
           branch: req.user.branch,
           businessId: businessIdOf(req.user),
-        }));
+        });
+        inserted.push(created);
+        // eslint-disable-next-line no-await-in-loop
+        await recordOpeningStock(req, created);
       }
     } catch (err) {
-      // Roll back rows created earlier in this batch so imports are all-or-nothing.
       if (inserted.length > 0) {
-        await Product.deleteMany({ _id: { $in: inserted.map((p) => p._id) } }).catch(() => {});
+        await Product.deleteMany({
+          _id: { $in: inserted.map((p) => p._id) },
+          ...tenantFilter(req.user),
+        }).catch(() => {});
       }
       throw err;
     }
+    await bumpProductCache(req);
     res.status(201).json({ message: `Successfully imported ${inserted.length} products`, products: inserted });
   } catch (error) {
     const dup = duplicateMessage(error);
@@ -212,9 +331,8 @@ router.post('/bulk-import', protect, adminOnly, async (req, res) => {
   }
 });
 
-
 // PUT /api/products/:id
-router.put('/:id', protect, adminOnly, async (req, res) => {
+router.put('/:id', protect, adminOnly, validateParams(idParamsSchema), validateBody(updateProductSchema), async (req, res) => {
   try {
     const product = await Product.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },
@@ -222,6 +340,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
       { new: true, runValidators: true },
     );
     if (!product) return res.status(404).json({ message: 'Product not found' });
+    await bumpProductCache(req);
     res.json(product);
   } catch (error) {
     const dup = duplicateMessage(error);
@@ -230,15 +349,17 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 });
 
 // DELETE /api/products/:id (soft delete)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, adminOnly, validateParams(idParamsSchema), async (req, res) => {
   try {
     await Product.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },
       { $set: { isActive: false } },
     );
+    await bumpProductCache(req);
     res.json({ message: 'Product removed' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 

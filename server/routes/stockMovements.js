@@ -1,15 +1,27 @@
 const express = require('express');
+const logger = require('../utils/logger');
 const router = express.Router();
+const { z } = require('zod');
 const StockMovement = require('../models/StockMovement');
 const { protect, adminOnly } = require('../middleware/auth');
 const { tenantFilter } = require('../utils/tenant');
+const { validateQuery } = require('../middleware/zodValidate');
+const { objectId, pageParam, limitParam, emptyToUndefined } = require('../validators/common');
+
+const movementQuerySchema = z.object({
+  productId: z.preprocess(emptyToUndefined, objectId.optional()),
+  type: z.preprocess(
+    emptyToUndefined,
+    z.enum(['sale', 'purchase', 'adjustment', 'refund']).optional()
+  ),
+  page: pageParam(1),
+  limit: limitParam(100, 20),
+});
 
 // GET /api/stock-movements — paginated list, admin only
-router.get('/', protect, adminOnly, async (req, res) => {
+router.get('/', protect, adminOnly, validateQuery(movementQuerySchema), async (req, res) => {
   try {
-    const { productId, type } = req.query;
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const { productId, type, page, limit } = req.query;
     const query = tenantFilter(req.user);
 
     if (productId) query.product = productId;
@@ -29,7 +41,8 @@ router.get('/', protect, adminOnly, async (req, res) => {
       pages: Math.ceil(total / limit),
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 

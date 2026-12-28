@@ -21,4 +21,7 @@ const stockMovementSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+stockMovementSchema.index({ businessId: 1, branch: 1, createdAt: -1, _id: -1 });
+stockMovementSchema.index({ businessId: 1, branch: 1, product: 1, createdAt: -1 });
+
 module.exports = mongoose.model('StockMovement', stockMovementSchema);
