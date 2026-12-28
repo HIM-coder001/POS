@@ -42,10 +42,10 @@ function AppFallback() {
 export default function App() {
   return (
     <AuthProvider>
+      <BrowserRouter>
       <ThemeProvider>
       <SettingsProvider>
       <CartProvider>
-        <BrowserRouter>
           <Toaster
             position="top-right"
             toastOptions={{
@@ -86,10 +86,10 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
-        </BrowserRouter>
       </CartProvider>
       </SettingsProvider>
       </ThemeProvider>
+      </BrowserRouter>
     </AuthProvider>
   );
 }

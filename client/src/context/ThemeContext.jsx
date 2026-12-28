@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 
 /** Canonical Duka palette — single source of truth for default brand styling. */
@@ -65,41 +66,66 @@ function normalizeHex(hex, fallback = DUKA_PALETTE.primary) {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback;
 }
 
-/** Derive brand tokens for all authenticated application screens. */
-export function getBrandThemeStyle(brandColor) {
-  const [r, g, b] = hexToRgb(brandColor);
-  const linear = [r, g, b].map(channel => {
+function relativeLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map(channel => {
     const value = channel / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
-  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function toRgbTriplet(hex) {
+  return hexToRgb(hex).join(' ');
+}
+
+/** Blend a brand colour toward white until it is readable on dark surfaces. */
+function ensureDarkPrimary(hex) {
+  if (relativeLuminance(hex) >= 0.30) return hex;
+  for (let ratio = 0.1; ratio <= 0.95; ratio += 0.05) {
+    const candidate = adjustLightness(hex, ratio);
+    if (relativeLuminance(candidate) >= 0.30) return candidate;
+  }
+  return '#45D6A6';
+}
+
+/** Derive brand tokens for all authenticated application screens. */
+export function getBrandThemeStyle(brandColor, mode = 'light') {
+  const isDark = mode === 'dark';
   const isDefaultBrand = brandColor.toLowerCase() === DUKA_PALETTE.primary.toLowerCase();
+  const primary = isDark
+    ? (isDefaultBrand ? '#45D6A6' : ensureDarkPrimary(brandColor))
+    : brandColor;
+  const [r, g, b] = hexToRgb(primary);
+  const luminance = relativeLuminance(primary);
+
+  const primaryContainer = isDark
+    ? (isDefaultBrand ? '#17352B' : adjustLightness(primary, -0.68))
+    : isDefaultBrand ? DUKA_PALETTE.primaryDark : adjustLightness(brandColor, -0.25);
+  const primaryDark = isDark ? adjustLightness(primary, -0.12) : primaryContainer;
+  const onPrimaryContainer = isDark
+    ? (isDefaultBrand ? '#A6D9C5' : adjustLightness(primary, 0.65))
+    : adjustLightness(brandColor, 0.65);
 
   const vars = {
-    '--color-primary': brandColor,
+    '--color-primary': primary,
     '--color-primary-rgb': `${r} ${g} ${b}`,
-    '--color-on-primary': luminance > 0.45 ? DUKA_PALETTE.ink : '#ffffff',
+    '--color-on-primary': luminance > (isDark ? 0.25 : 0.45) ? DUKA_PALETTE.ink : '#ffffff',
   };
-  const primaryContainer = isDefaultBrand
-    ? DUKA_PALETTE.primaryDark
-    : adjustLightness(brandColor, -0.25);
-  const onPrimaryContainer = adjustLightness(brandColor, 0.65);
-  const [pcr, pcg, pcb] = hexToRgb(primaryContainer);
-  const [opcr, opcg, opcb] = hexToRgb(onPrimaryContainer);
   vars['--color-primary-container'] = primaryContainer;
-  vars['--color-primary-container-rgb'] = `${pcr} ${pcg} ${pcb}`;
-  vars['--color-primary-dark'] = primaryContainer;
+  vars['--color-primary-container-rgb'] = toRgbTriplet(primaryContainer);
+  vars['--color-primary-dark'] = primaryDark;
+  vars['--color-primary-dark-rgb'] = toRgbTriplet(primaryDark);
   vars['--color-on-primary-container'] = onPrimaryContainer;
-  vars['--color-on-primary-container-rgb'] = `${opcr} ${opcg} ${opcb}`;
-  vars['--color-primary-fixed'] = adjustLightness(brandColor, 0.80);
-  vars['--color-primary-fixed-dim'] = adjustLightness(brandColor, 0.55);
-  vars['--color-inverse-primary'] = adjustLightness(brandColor, 0.55);
-  vars['--color-surface-tint'] = brandColor;
+  vars['--color-on-primary-container-rgb'] = toRgbTriplet(onPrimaryContainer);
+  vars['--color-primary-fixed'] = adjustLightness(primary, 0.80);
+  vars['--color-primary-fixed-dim'] = adjustLightness(primary, 0.55);
+  vars['--color-inverse-primary'] = adjustLightness(primary, 0.55);
+  vars['--color-surface-tint'] = primary;
 
   // Glow / ring colours derived from primary
-  vars['--color-glow-primary'] = `rgba(${r}, ${g}, ${b}, 0.12)`;
-  vars['--color-primary-hover-bg'] = `rgba(${r}, ${g}, ${b}, 0.07)`;
-  vars['--color-primary-active-bg'] = `rgba(${r}, ${g}, ${b}, 0.08)`;
+  vars['--color-glow-primary'] = `rgba(${r}, ${g}, ${b}, ${isDark ? 0.22 : 0.12})`;
+  vars['--color-primary-hover-bg'] = `rgba(${r}, ${g}, ${b}, ${isDark ? 0.12 : 0.07})`;
+  vars['--color-primary-active-bg'] = `rgba(${r}, ${g}, ${b}, ${isDark ? 0.16 : 0.08})`;
   vars['--color-primary-20'] = `rgba(${r}, ${g}, ${b}, 0.20)`;
   return vars;
 }
@@ -144,7 +170,11 @@ const ThemeContext = createContext(null);
 const STORAGE_KEY = 'duka_brand_color';
 const MODE_STORAGE_KEY = 'duka_theme_mode';
 
+const PUBLIC_ROUTES = ['/', '/login', '/register'];
+
 export const ThemeProvider = ({ children }) => {
+  const { pathname } = useLocation();
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/reset-password');
   const [brandColor, setBrandColor] = useState(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     const previousDefault = stored?.toLowerCase() === '#16a34a' || stored?.toLowerCase() === '#00236f';
@@ -152,16 +182,24 @@ export const ThemeProvider = ({ children }) => {
   });
   const [brandColorName, setBrandColorName] = useState('Duka Green');
   const [mode, setMode] = useState(() => localStorage.getItem(MODE_STORAGE_KEY) || 'light');
+  const resolvedMode = isPublicRoute ? 'light' : mode;
 
   // Keep theme tokens on the document root so every authenticated page and shared
-  // component receives the branding color selected in Settings.
+  // component receives the branding color selected in Settings. Public marketing
+  // and auth screens always use the light tokens for reliable contrast.
+  useEffect(() => {
+    Object.assign(document.documentElement.style, getBrandThemeStyle(brandColor, resolvedMode));
+  }, [brandColor, resolvedMode]);
+
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, brandColor);
-    Object.assign(document.documentElement.style, getBrandThemeStyle(brandColor));
   }, [brandColor]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = mode;
+    document.documentElement.dataset.theme = resolvedMode;
+  }, [resolvedMode]);
+
+  useEffect(() => {
     localStorage.setItem(MODE_STORAGE_KEY, mode);
   }, [mode]);
 
@@ -189,7 +227,7 @@ export const ThemeProvider = ({ children }) => {
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ brandColor, brandColorName, setThemeColor, COLOR_PRESETS, mode, toggleMode }}>
+    <ThemeContext.Provider value={{ brandColor, brandColorName, setThemeColor, COLOR_PRESETS, mode: resolvedMode, toggleMode }}>
       {children}
     </ThemeContext.Provider>
   );

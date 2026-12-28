@@ -48,7 +48,7 @@ export function KpiCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+          <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted">
             {tone === 'warning' && <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent" />}
             <span className="truncate">{label}</span>
           </p>
@@ -59,7 +59,7 @@ export function KpiCard({
               <div className="h-3 w-20 rounded bg-surface-container" />
             </div>
           ) : (
-            <p className="mt-2 truncate text-[22px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[26px]">
+            <p className="mt-2 truncate text-[26px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[30px]">
               {value}
             </p>
           )}
@@ -77,21 +77,21 @@ export function KpiCard({
           {children ?? (
             showTrend ? (
               trend == null ? (
-                <p className="text-[11.5px] text-muted">No prior data</p>
+                <p className="text-[12.5px] text-muted">No prior data</p>
               ) : (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                  <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-bold tabular-nums ${
                     trend > 0 ? TREND_UP : trend < 0 ? TREND_DOWN : TREND_FLAT
                   }`}>
                     {trend > 0 && <TrendingUp className="h-3 w-3" aria-hidden="true" />}
                     {trend < 0 && <TrendingDown className="h-3 w-3" aria-hidden="true" />}
                     {formatTrend(trend)}
                   </span>
-                  <span className="text-[11.5px] text-muted">{trendLabel}</span>
+                  <span className="text-[12.5px] text-muted">{trendLabel}</span>
                 </div>
               )
             ) : hint ? (
-              <p className="text-[11.5px] text-muted">{hint}</p>
+              <p className="text-[12.5px] text-muted">{hint}</p>
             ) : null
           )}
         </div>
@@ -112,7 +112,7 @@ const STATUS_TONES = {
 export function StatusBadge({ tone = 'neutral', children, dot = true, className = '' }) {
   const config = STATUS_TONES[tone] ?? STATUS_TONES.neutral;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-bold leading-5 ring-1 ring-inset ${config.pill} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-bold leading-5 ring-1 ring-inset ${config.pill} ${className}`}>
       {dot && <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${config.dot}`} />}
       {children}
     </span>
@@ -159,7 +159,7 @@ export function Modal({ open, onClose, title, width = 'max-w-lg', children }) {
         }}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-line/70">
-          <h3 className="text-[15px] font-bold text-on-surface">{title}</h3>
+          <h3 className="text-[16px] font-bold text-on-surface">{title}</h3>
           <button onClick={onClose} className="btn-icon">
             <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
           </button>
@@ -177,8 +177,8 @@ export function EmptyState({ icon = 'search_off', title, message, action }) {
       <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-tint">
         <span className="material-symbols-outlined text-primary/70" style={{ fontSize: '24px' }}>{icon}</span>
       </div>
-      {title   && <p className="text-[13.5px] font-bold text-ink">{title}</p>}
-      {message && <p className="max-w-xs text-[12.5px] leading-relaxed text-muted">{message}</p>}
+      {title   && <p className="text-[15px] font-bold text-ink">{title}</p>}
+      {message && <p className="max-w-xs text-[13.5px] leading-relaxed text-muted">{message}</p>}
       {action}
     </div>
   );
@@ -203,7 +203,7 @@ export function SkeletonRows({ count = 5, cols = 5 }) {
 export function Pagination({ page, pages, total, showing, onPrev, onNext }) {
   return (
     <div
-      className="flex items-center justify-between px-4 py-3 text-[12px] text-on-surface-variant border-t border-line/60"
+      className="flex items-center justify-between px-4 py-3 text-[13px] text-on-surface-variant border-t border-line/60"
       style={{ background: 'var(--color-surface-low)' }}
     >
       <span>
@@ -213,18 +213,18 @@ export function Pagination({ page, pages, total, showing, onPrev, onNext }) {
         <button
           disabled={page <= 1}
           onClick={onPrev}
-          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-semibold hover:bg-surface-container-low disabled:opacity-40 transition-colors"
+          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-[13px] font-semibold hover:bg-surface-container-low disabled:opacity-40 transition-colors"
         >
           ‹ Prev
         </button>
-        <span className="px-3 py-1.5 rounded-lg text-[12px] font-bold text-white min-w-[32px] text-center"
+        <span className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-on-primary min-w-[32px] text-center"
           style={{ background: 'var(--color-primary)' }}>
           {page}
         </span>
         <button
           disabled={page >= pages}
           onClick={onNext}
-          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-semibold hover:bg-surface-container-low disabled:opacity-40 transition-colors"
+          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-[13px] font-semibold hover:bg-surface-container-low disabled:opacity-40 transition-colors"
         >
           Next ›
         </button>
@@ -258,7 +258,7 @@ export function Avatar({ name = 'U', size = 8, gradient = true }) {
   const sizeClass = `w-${size} h-${size}`;
   return (
     <div
-      className={`${sizeClass} rounded-xl flex items-center justify-center text-white font-bold flex-shrink-0 shadow-sm select-none
+      className={`${sizeClass} rounded-xl flex items-center justify-center text-on-primary font-bold flex-shrink-0 shadow-sm select-none
         ${gradient ? 'bg-gradient-to-br from-primary to-brand-dark' : 'bg-primary'}`}
       style={{ fontSize: `${size * 1.6}px` }}
     >

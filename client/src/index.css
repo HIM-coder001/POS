@@ -81,10 +81,15 @@
 
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-primary-dark: #00382A;
-    --color-primary-dark-rgb: 0 56 42;
-    --color-primary-container: #00382A;
-    --color-primary-container-rgb: 0 56 42;
+    --color-primary: #45D6A6;
+    --color-primary-rgb: 69 214 166;
+    --color-primary-dark: #3DBC92;
+    --color-primary-dark-rgb: 61 188 146;
+    --color-on-primary: #101828;
+    --color-primary-container: #17352B;
+    --color-primary-container-rgb: 23 53 43;
+    --color-on-primary-container: #A6D9C5;
+    --color-on-primary-container-rgb: 166 217 197;
     --color-tint: #17352B;
     --color-tint-rgb: 23 53 43;
     --color-accent: #F5B301;
@@ -145,17 +150,17 @@
     @apply inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary {
-    @apply justify-center border border-primary bg-primary text-white shadow-sm hover:-translate-y-px hover:shadow-md active:translate-y-0;
+    @apply justify-center border border-primary bg-primary text-on-primary shadow-sm hover:-translate-y-px hover:shadow-md active:translate-y-0;
     background-color: var(--color-primary);
     border-color: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--color-primary-dark);
     border-color: var(--color-primary-dark);
-    color: #fff;
+    color: var(--color-on-primary);
   }
-  .btn-primary:active:not(:disabled) { color: #fff; }
+  .btn-primary:active:not(:disabled) { color: var(--color-on-primary); }
   .btn-secondary {
     @apply justify-center border hover:border-primary/30 active:bg-primary/[0.08];
     border-color: var(--color-line);
@@ -165,7 +170,7 @@
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--color-primary);
     border-color: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
   }
   .btn-ghost {
     @apply justify-center border border-transparent bg-transparent px-3 text-on-surface-variant hover:bg-surface-container-low hover:text-ink;
@@ -177,7 +182,7 @@
 
   .table-head { @apply bg-surface-container-low text-left text-[11px] font-bold uppercase tracking-[0.07em] text-on-surface-variant; }
   .table-row { @apply transition-colors hover:bg-surface-container-low/70; }
-  .badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold leading-none; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-none; }
   .badge-green { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70; }
   .badge-amber { @apply bg-amber-50 text-amber-800 ring-1 ring-amber-200/70; }
   .badge-red { @apply bg-rose-50 text-rose-700 ring-1 ring-rose-200/70; }
@@ -295,6 +300,25 @@
 :root[data-theme='dark'] .text-violet-700,
 :root[data-theme='dark'] .text-purple-600,
 :root[data-theme='dark'] .text-purple-700 { color: #CEB5F3 !important; }
+
+/* Dark mode uses a light primary fill, so primary-filled controls need dark ink. */
+:root[data-theme='dark'] .bg-primary,
+:root[data-theme='dark'] .hover\:bg-primary:hover,
+:root[data-theme='dark'] .hover\:bg-primary-dark:hover {
+  color: var(--color-on-primary) !important;
+}
+:root[data-theme='dark'] [style*="background-color: var(--color-primary)"],
+:root[data-theme='dark'] [style*="background: var(--color-primary)"],
+:root[data-theme='dark'] [style*="background-color:var(--color-primary)"],
+:root[data-theme='dark'] [style*="background:var(--color-primary)"] {
+  color: var(--color-on-primary) !important;
+}
+:root[data-theme='dark'] [class*="focus-visible:ring-offset"]:focus-visible {
+  --tw-ring-offset-color: var(--color-surface);
+}
+:root[data-theme='dark'] .duka-logo {
+  filter: brightness(1.65) saturate(1.1);
+}
 
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar { display: none; }

@@ -143,7 +143,7 @@ export default function Sidebar() {
   };
 
   // ── shared nav link classes ────────────────────────────────────────────────
-  const linkBase = `relative flex items-center ${collapsed ? 'justify-center' : 'gap-3'} px-3 py-2.5 mx-2 w-[calc(100%-16px)] text-[13px] font-semibold rounded-lg transition-colors duration-150 cursor-pointer`;
+  const linkBase = `relative flex items-center ${collapsed ? 'justify-center' : 'gap-3'} px-3 py-2.5 mx-2 w-[calc(100%-16px)] text-[14px] font-semibold rounded-lg transition-colors duration-150 cursor-pointer`;
   const linkInactive = `${linkBase} text-muted hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25`;
   const linkActive = `${linkBase} font-bold`;
   const activeStyle = { background: 'var(--color-tint)', color: 'var(--color-primary)' };
@@ -170,7 +170,7 @@ export default function Sidebar() {
       <div className={`flex items-center border-b border-line ${collapsed ? 'flex-col gap-2 px-2 py-3' : 'gap-3 px-4 py-4'}`}>
         {collapsed ? (
           <>
-            <img src="/logo-mark.svg" alt="Duka" className="h-9 w-9 flex-shrink-0" />
+            <img src="/logo-mark.svg" alt="Duka" className="duka-logo h-9 w-9 flex-shrink-0" />
             <button
               type="button"
               onClick={() => setCollapsed(false)}
@@ -183,12 +183,12 @@ export default function Sidebar() {
           </>
         ) : (
           <>
-            <img src="/logo-mark.svg" alt="Duka" className="h-9 w-9 flex-shrink-0" />
+            <img src="/logo-mark.svg" alt="Duka" className="duka-logo h-9 w-9 flex-shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13.5px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
+              <p className="truncate text-[15px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
               <div className="mt-0.5 flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                <p className="truncate text-[11px] font-medium text-muted">{user?.branch || 'Main Branch'}</p>
+                <p className="truncate text-[12px] font-medium text-muted">{user?.branch || 'Main Branch'}</p>
               </div>
             </div>
             <button
@@ -214,7 +214,7 @@ export default function Sidebar() {
               {collapsed ? (
                 catIndex > 0 && <div className="mx-4 mb-2 border-t border-line" />
               ) : (
-                <p className="px-4 pb-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-muted/80 select-none">
+                <p className="px-4 pb-1.5 text-[12px] font-extrabold uppercase tracking-[0.14em] text-muted/80 select-none">
                   {cat.title}
                 </p>
               )}
@@ -253,7 +253,7 @@ export default function Sidebar() {
                               key={item.to}
                               to={item.to}
                               className={({ isActive }) =>
-                                `mx-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[12.5px] font-semibold cursor-pointer transition-colors duration-150
+                                `mx-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] font-semibold cursor-pointer transition-colors duration-150
                                  ${isActive ? 'font-bold' : 'text-muted hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'}`
                               }
                               style={({ isActive }) => isActive ? activeStyle : undefined}
@@ -301,7 +301,7 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-[12px] font-extrabold text-white transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-[13px] font-extrabold text-on-primary transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
               title={`${user?.name || 'Profile'} — view profile`}
               aria-label="View profile"
             >
@@ -322,7 +322,7 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-[12px] font-extrabold text-white transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-[13px] font-extrabold text-on-primary transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
               title="View profile"
               aria-label="View profile"
             >
@@ -333,8 +333,8 @@ export default function Sidebar() {
               onClick={() => navigate('/profile')}
               className="min-w-0 flex-1 text-left focus-visible:outline-none"
             >
-              <p className="truncate text-[12.5px] font-bold leading-tight text-ink">{user?.name}</p>
-              <span className="mt-0.5 inline-flex rounded bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+              <p className="truncate text-[13.5px] font-bold leading-tight text-ink">{user?.name}</p>
+              <span className="mt-0.5 inline-flex rounded bg-tint px-1.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wider text-primary">
                 {user?.role}
               </span>
             </button>
@@ -381,7 +381,7 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={() => { setMoreOpen(false); navigate(tab.to); }}
-                className="flex h-12 w-12 -mt-5 flex-col items-center justify-center rounded-xl text-white transition-all duration-150 active:scale-95 hover:opacity-95 sm:h-14 sm:w-14"
+                className="flex h-12 w-12 -mt-5 flex-col items-center justify-center rounded-xl text-on-primary transition-all duration-150 active:scale-95 hover:opacity-95 sm:h-14 sm:w-14"
                 style={{
                   background: 'var(--color-primary)',
                   boxShadow: '0 4px 12px rgba(16,24,40,0.16)',
@@ -389,7 +389,7 @@ export default function Sidebar() {
                 aria-label={tab.label}
               >
                 <NavIcon name={tab.icon} size={23} strokeWidth={2.3} />
-                <span className="mt-0.5 text-[9.5px] font-bold leading-none tracking-tight">{tab.label}</span>
+                <span className="mt-0.5 text-[11.5px] font-bold leading-none tracking-tight">{tab.label}</span>
               </button>
             </div>
           );
@@ -413,7 +413,7 @@ export default function Sidebar() {
               <NavIcon name={tab.icon} size={21} style={{ color: highlighted ? 'var(--color-primary)' : 'var(--color-muted)' }} />
             </div>
             <span
-              className="text-[10px] font-bold leading-none tracking-tight transition-colors duration-150"
+              className="text-[11.5px] font-bold leading-none tracking-tight transition-colors duration-150"
               style={{ color: highlighted ? 'var(--color-primary)' : 'var(--color-muted)' }}
             >
               {tab.label}
@@ -457,10 +457,10 @@ export default function Sidebar() {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/logo-mark.svg" alt="Duka" className="h-10 w-10 flex-shrink-0" />
+            <img src="/logo-mark.svg" alt="Duka" className="duka-logo h-10 w-10 flex-shrink-0" />
             <div className="min-w-0">
-              <p className="truncate text-[14px] font-extrabold leading-tight text-ink">{bizName}</p>
-              <p className="truncate text-[11px] font-medium text-muted">{user?.branch || 'Main Branch'} · {user?.role}</p>
+              <p className="truncate text-[15px] font-extrabold leading-tight text-ink">{bizName}</p>
+              <p className="truncate text-[12px] font-medium text-muted">{user?.branch || 'Main Branch'} · {user?.role}</p>
             </div>
           </div>
           <button
@@ -480,7 +480,7 @@ export default function Sidebar() {
             if (!visible.length) return null;
             return (
               <div key={cat.title}>
-                <p className="mb-2 px-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-muted/80">
+                <p className="mb-2 px-1 text-[12px] font-extrabold uppercase tracking-[0.14em] text-muted/80">
                   {cat.title}
                 </p>
                 <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
@@ -506,7 +506,7 @@ export default function Sidebar() {
                               {sub.icon}
                             </span>
                             <span
-                              className="w-full truncate text-[11px] font-bold leading-tight"
+                              className="w-full truncate text-[12px] font-bold leading-tight"
                               style={{ color: isActive ? 'var(--color-primary)' : 'var(--color-ink)' }}
                             >
                               {sub.label}
@@ -538,7 +538,7 @@ export default function Sidebar() {
                           {icon}
                         </span>
                         <span
-                          className="w-full truncate text-[11px] font-bold leading-tight"
+                          className="w-full truncate text-[12px] font-bold leading-tight"
                           style={{ color: isActive ? 'var(--color-primary)' : 'var(--color-ink)' }}
                         >
                           {label}
@@ -558,18 +558,18 @@ export default function Sidebar() {
               onClick={() => { setMoreOpen(false); navigate('/profile'); }}
               className="flex min-w-0 items-center gap-3 text-left transition-opacity hover:opacity-80"
             >
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-[13px] font-extrabold text-white">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-[14px] font-extrabold text-on-primary">
                 {initial}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold text-ink">{user?.name}</p>
-                <p className="mt-0.5 truncate text-[11px] capitalize text-muted">{user?.role}</p>
+                <p className="truncate text-[14px] font-bold text-ink">{user?.name}</p>
+                <p className="mt-0.5 truncate text-[12px] capitalize text-muted">{user?.role}</p>
               </div>
             </button>
             <button
               type="button"
               onClick={() => { setMoreOpen(false); handleLogout(); }}
-              className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-red-50 px-3.5 py-2 text-[12px] font-bold text-red-700 transition-colors duration-150 hover:bg-red-100"
+              className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-red-50 px-3.5 py-2 text-[13px] font-bold text-red-700 transition-colors duration-150 hover:bg-red-100"
             >
               <NavIcon name="logout" size={16} />
               Sign out

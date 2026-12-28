@@ -164,11 +164,11 @@ export default function TopNav({
 
           {/* Title */}
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[16px] font-extrabold leading-tight tracking-tight text-ink sm:text-[18px]">
+            <h2 className="truncate text-[18px] font-extrabold leading-tight tracking-tight text-ink sm:text-[20px]">
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[11px] text-muted">{subtitle}</p>
+              <p className="mt-0.5 truncate text-[12px] text-muted">{subtitle}</p>
             )}
           </div>
 
@@ -179,12 +179,12 @@ export default function TopNav({
             <button
               type="button"
               onClick={openSearch}
-              className="hidden h-9 w-[200px] items-center gap-2 rounded-lg border border-line bg-surface-low/60 px-3 text-[12.5px] text-muted transition-colors duration-150 hover:border-primary/30 hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[260px]"
+              className="hidden h-9 w-[200px] items-center gap-2 rounded-lg border border-line bg-surface-low/60 px-3 text-[13.5px] text-muted transition-colors duration-150 hover:border-primary/30 hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[260px]"
               aria-label="Search or jump to (Ctrl+K)"
             >
               <Search className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
               <span className="flex-1 truncate text-left">Search or jump to…</span>
-              <kbd className="hidden items-center rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-bold leading-none text-muted lg:inline-flex">
+              <kbd className="hidden items-center rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] font-bold leading-none text-muted lg:inline-flex">
                 ⌘K
               </kbd>
             </button>
@@ -202,14 +202,14 @@ export default function TopNav({
             <button
               type="button"
               onClick={() => navigate('/checkout')}
-              className="hidden h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3.5 text-[12.5px] font-bold text-white transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3.5 text-[13.5px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 sm:inline-flex"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               New Sale
             </button>
 
             {/* Online indicator */}
-            <div className="mr-1 hidden items-center gap-1.5 rounded-full border border-line bg-surface-low/60 px-2.5 py-1.5 text-[11px] font-bold text-muted xl:flex">
+            <div className="mr-1 hidden items-center gap-1.5 rounded-full border border-line bg-surface-low/60 px-2.5 py-1.5 text-[12px] font-bold text-muted xl:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Online
             </div>
@@ -238,14 +238,14 @@ export default function TopNav({
                   className="absolute right-[-72px] top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-[0_16px_40px_rgba(16,24,40,0.14)] animate-scale-in sm:right-0"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                    <span className="text-[13px] font-bold text-ink">Notifications</span>
+                    <span className="text-[14px] font-bold text-ink">Notifications</span>
                     {hasStockData && lowStockTotal > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[12.5px] font-bold text-amber-800">
                         <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                         {lowStockTotal} low stock
                       </span>
                     ) : (
-                      <span className="text-[11px] text-muted">Stock watch</span>
+                      <span className="text-[12px] text-muted">Stock watch</span>
                     )}
                   </div>
 
@@ -274,12 +274,12 @@ export default function TopNav({
                           >
                             <span className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${outOfStock ? 'bg-red-500' : 'bg-accent'}`} />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[12.5px] font-semibold text-ink">{product.name}</span>
-                              <span className="mt-0.5 block text-[11px] text-muted tabular-nums">
+                              <span className="block truncate text-[13.5px] font-semibold text-ink">{product.name}</span>
+                              <span className="mt-0.5 block text-[12px] text-muted tabular-nums">
                                 {outOfStock ? 'Out of stock' : `${product.stock} left`} · reorder at {product.reorderLevel ?? 0}
                               </span>
                             </span>
-                            <span className={`mt-0.5 flex-shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            <span className={`mt-0.5 flex-shrink-0 rounded-full px-1.5 py-0.5 text-[12px] font-bold ${
                               outOfStock ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'
                             }`}>
                               {outOfStock ? 'Out' : 'Low'}
@@ -293,11 +293,11 @@ export default function TopNav({
                       <span className="material-symbols-outlined text-primary/70" style={{ fontSize: 26 }}>
                         {hasStockData && lowStockTotal === 0 ? 'check_circle' : 'notifications_none'}
                       </span>
-                      <p className="text-[12.5px] font-semibold text-ink">
+                      <p className="text-[13.5px] font-semibold text-ink">
                         {hasStockData && lowStockTotal === 0 ? 'All stock levels look healthy.' : 'Nothing new right now.'}
                       </p>
                       {hasStockData && lowStockTotal > 0 && (
-                        <p className="text-[11px] text-muted">{lowStockTotal} low stock item{lowStockTotal === 1 ? '' : 's'} need attention.</p>
+                        <p className="text-[12px] text-muted">{lowStockTotal} low stock item{lowStockTotal === 1 ? '' : 's'} need attention.</p>
                       )}
                     </div>
                   )}
@@ -306,7 +306,7 @@ export default function TopNav({
                     <button
                       type="button"
                       onClick={() => { setShowNotifs(false); navigate('/inventory'); }}
-                      className="flex-1 rounded-md px-2 py-1.5 text-[11.5px] font-bold text-primary transition-colors duration-150 hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                      className="flex-1 rounded-md px-2 py-1.5 text-[12.5px] font-bold text-primary transition-colors duration-150 hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                     >
                       View low stock
                     </button>
@@ -314,7 +314,7 @@ export default function TopNav({
                       <button
                         type="button"
                         onClick={() => handleAlertClick(stockAlerts[0])}
-                        className="flex-1 rounded-md bg-primary px-2 py-1.5 text-[11.5px] font-bold text-white transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        className="flex-1 rounded-md bg-primary px-2 py-1.5 text-[12.5px] font-bold text-on-primary transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                       >
                         Quick restock
                       </button>
@@ -355,7 +355,7 @@ export default function TopNav({
                 aria-haspopup="menu"
                 aria-expanded={showProfileMenu}
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[12px] font-bold text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[13px] font-bold text-on-primary">
                   {user?.name?.[0]?.toUpperCase() || 'U'}
                 </span>
                 <ChevronDown className="hidden h-3.5 w-3.5 text-muted sm:block" aria-hidden="true" />
@@ -367,9 +367,9 @@ export default function TopNav({
                   className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 shadow-[0_16px_40px_rgba(16,24,40,0.14)] animate-scale-in"
                 >
                   <div className="mb-1 border-b border-line px-2.5 py-2">
-                    <p className="truncate text-[12.5px] font-bold text-ink">{user?.name || 'Account'}</p>
-                    {user?.email && <p className="mt-0.5 truncate text-[11px] text-muted">{user.email}</p>}
-                    <span className="mt-1.5 inline-flex rounded bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                    <p className="truncate text-[13.5px] font-bold text-ink">{user?.name || 'Account'}</p>
+                    {user?.email && <p className="mt-0.5 truncate text-[12px] text-muted">{user.email}</p>}
+                    <span className="mt-1.5 inline-flex rounded bg-tint px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wider text-primary">
                       {roleLabel}
                     </span>
                   </div>
@@ -377,7 +377,7 @@ export default function TopNav({
                     type="button"
                     role="menuitem"
                     onClick={() => { setShowProfileMenu(false); navigate('/profile'); }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
                   >
                     <UserRound className="h-4 w-4 text-muted" aria-hidden="true" />
                     Profile
@@ -387,7 +387,7 @@ export default function TopNav({
                       type="button"
                       role="menuitem"
                       onClick={() => { setShowProfileMenu(false); navigate('/settings'); }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
                     >
                       <SettingsIcon className="h-4 w-4 text-muted" aria-hidden="true" />
                       Settings
@@ -398,7 +398,7 @@ export default function TopNav({
                     type="button"
                     role="menuitem"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-red-700 transition-colors duration-150 hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-semibold text-red-700 transition-colors duration-150 hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     Sign out
@@ -431,9 +431,9 @@ export default function TopNav({
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search pages and actions…"
                 aria-label="Search pages and actions"
-                className="h-12 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted/60"
+                className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted/60"
               />
-              <kbd className="flex-shrink-0 rounded border border-line bg-surface-low px-1.5 py-0.5 text-[10px] font-bold text-muted">
+              <kbd className="flex-shrink-0 rounded border border-line bg-surface-low px-1.5 py-0.5 text-[12px] font-bold text-muted">
                 Esc
               </kbd>
             </div>
@@ -441,8 +441,8 @@ export default function TopNav({
             <div className="max-h-[340px] overflow-y-auto p-2">
               {filteredCommands.length === 0 ? (
                 <div className="px-4 py-10 text-center">
-                  <p className="text-[13px] font-bold text-ink">No matches for “{query}”</p>
-                  <p className="mt-1 text-[12px] text-muted">Try “sale”, “stock”, “report”, or “customer”.</p>
+                  <p className="text-[14px] font-bold text-ink">No matches for “{query}”</p>
+                  <p className="mt-1 text-[13px] text-muted">Try “sale”, “stock”, “report”, or “customer”.</p>
                 </div>
               ) : (
                 ['Quick actions', 'Pages'].map(group => {
@@ -450,7 +450,7 @@ export default function TopNav({
                   if (!groupItems.length) return null;
                   return (
                     <div key={group} className="mb-1.5 last:mb-0">
-                      <p className="px-2 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
+                      <p className="px-2 pb-1 pt-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-muted">
                         {group}
                       </p>
                       <div className="space-y-0.5">
@@ -473,10 +473,10 @@ export default function TopNav({
                                 <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{command.icon}</span>
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className={`block truncate text-[12.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
+                                <span className={`block truncate text-[13.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
                                   {command.label}
                                 </span>
-                                <span className="block truncate text-[11px] text-muted">{command.hint}</span>
+                                <span className="block truncate text-[12px] text-muted">{command.hint}</span>
                               </span>
                               {active && (
                                 <span className="material-symbols-outlined flex-shrink-0 text-primary/70" style={{ fontSize: 16 }}>
@@ -493,7 +493,7 @@ export default function TopNav({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-low/60 px-3.5 py-2 text-[11px] text-muted">
+            <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-low/60 px-3.5 py-2 text-[12px] text-muted">
               <span>↑↓ to navigate · Enter to open · Esc to close</span>
               <span className="font-bold text-primary">Duka</span>
             </div>
