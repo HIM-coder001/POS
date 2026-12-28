@@ -1,10 +1,13 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
-import { useTheme } from '../context/ThemeContext';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
-import { Activity, BarChart3, Boxes, ChevronDown, CircleUserRound, CreditCard, Grid2X2, LayoutDashboard, LogOut, Package, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Truck, Users, Wallet, X } from 'lucide-react';
+import {
+  Activity, BarChart3, Boxes, ChevronDown, CircleUserRound, CreditCard, Grid2X2,
+  LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, ReceiptText,
+  Settings, ShoppingBag, ShoppingCart, Store, Truck, Users, Wallet, X,
+} from 'lucide-react';
 
 const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Activity, settings: Settings, grid_view: Grid2X2, storefront: Store, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
@@ -84,17 +87,25 @@ const BOTTOM_TABS = {
   ],
 };
 
+const COLLAPSE_KEY = 'duka_sidebar_collapsed';
+
 // ─────────────────────────────────────────────────────────────────────────────
 export default function Sidebar() {
-  const { user, logout }       = useAuth();
-  const { settings }           = useSettings();
-  const { brandColor }         = useTheme();
-  const navigate               = useNavigate();
-  const location               = useLocation();
+  const { user, logout } = useAuth();
+  const { settings }     = useSettings();
+  const navigate         = useNavigate();
+  const location         = useLocation();
 
   const [bizName,       setBizName]       = useState('Duka POS');
   const [purchasesOpen, setPurchasesOpen] = useState(false);
   const [moreOpen,      setMoreOpen]      = useState(false); // bottom-bar "More" sheet
+  const [collapsed,     setCollapsed]     = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (!user) return;
@@ -102,6 +113,14 @@ export default function Sidebar() {
       .then(({ data }) => setBizName(data?.name || settings?.name || 'Duka POS'))
       .catch(() => {});
   }, [user, settings?.name]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
+    } catch {
+      // ignore storage failures
+    }
+  }, [collapsed]);
 
   // Lock scroll when More sheet is open
   useEffect(() => {
@@ -111,82 +130,137 @@ export default function Sidebar() {
     return () => { document.body.style.overflow = prev; };
   }, [moreOpen]);
 
-  // Close More sheet on route change
-  useEffect(() => { setMoreOpen(false); }, [location.pathname]);
-
   const shouldExpandPurchases =
     location.pathname === '/purchases' || location.pathname === '/suppliers';
 
   const role       = user?.role ?? 'cashier';
   const bottomTabs = BOTTOM_TABS[role] ?? BOTTOM_TABS.cashier;
+  const initial    = user?.name?.[0]?.toUpperCase() || 'U';
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
 
   // ── shared nav link classes ────────────────────────────────────────────────
-  const linkBase     = 'relative flex items-center gap-3 px-3 py-2.5 mx-2 text-[13px] font-semibold rounded-xl transition-all duration-150 cursor-pointer w-[calc(100%-16px)]';
-  const linkInactive = `${linkBase} text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40`;
-  const linkActive   = `${linkBase} font-bold`;
+  const linkBase = `relative flex items-center ${collapsed ? 'justify-center' : 'gap-3'} px-3 py-2.5 mx-2 w-[calc(100%-16px)] text-[13px] font-semibold rounded-lg transition-colors duration-150 cursor-pointer`;
+  const linkInactive = `${linkBase} text-muted hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25`;
+  const linkActive = `${linkBase} font-bold`;
+  const activeStyle = { background: 'var(--color-tint)', color: 'var(--color-primary)' };
+
+  const ActiveBar = () => (
+    <span
+      className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full"
+      style={{ background: 'var(--color-primary)' }}
+    />
+  );
 
   // ── Desktop sidebar ────────────────────────────────────────────────────────
   const DesktopSidebar = (
     <aside
-      className="hidden lg:flex flex-col h-screen w-[272px] flex-shrink-0 sticky top-0 z-30 select-none"
+      className={`hidden lg:flex flex-col h-screen flex-shrink-0 sticky top-0 z-30 select-none transition-[width] duration-200 ease-out ${
+        collapsed ? 'w-[76px]' : 'w-[264px]'
+      }`}
       style={{
         background: 'var(--color-surface)',
         borderRight: '1px solid var(--color-line)',
       }}
     >
       {/* Brand Header */}
-      <div className="flex items-center gap-3.5 px-5 py-4 border-b border-line/70">
-        <img src="/logo-mark.svg" alt="Duka" className="w-10 h-10 flex-shrink-0 transition-transform duration-200 hover:scale-105" />
-        <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-extrabold text-on-surface tracking-tight leading-tight truncate">{bizName}</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <p className="text-[11px] font-medium text-on-surface-variant/70 truncate">{user?.branch || 'Main Branch'}</p>
-          </div>
-        </div>
+      <div className={`flex items-center border-b border-line ${collapsed ? 'flex-col gap-2 px-2 py-3' : 'gap-3 px-4 py-4'}`}>
+        {collapsed ? (
+          <>
+            <img src="/logo-mark.svg" alt="Duka" className="h-9 w-9 flex-shrink-0" />
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-low hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+            >
+              <PanelLeftOpen size={16} aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <>
+            <img src="/logo-mark.svg" alt="Duka" className="h-9 w-9 flex-shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13.5px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                <p className="truncate text-[11px] font-medium text-muted">{user?.branch || 'Main Branch'}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-low hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+            >
+              <PanelLeftClose size={16} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto no-scrollbar py-3 space-y-4">
-        {NAV.map(cat => {
+      <nav className={`no-scrollbar flex-1 overflow-y-auto ${collapsed ? 'space-y-2 px-0 py-3' : 'space-y-4 py-3'}`}>
+        {NAV.map((cat, catIndex) => {
           const visible = cat.items.filter(({ roles }) => !roles || roles.includes(role));
           if (!visible.length) return null;
           return (
             <div key={cat.title}>
-              <p className="px-5 pb-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-on-surface-variant/50 select-none">
-                {cat.title}
-              </p>
-              <div className="space-y-0.5">
+              {collapsed ? (
+                catIndex > 0 && <div className="mx-4 mb-2 border-t border-line" />
+              ) : (
+                <p className="px-4 pb-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-muted/80 select-none">
+                  {cat.title}
+                </p>
+              )}
+              <div className="space-y-1">
                 {visible.map(({ to, icon, label, submenu }) =>
                   submenu ? (
                     <div key={to}>
                       <button
                         type="button"
-                        onClick={() => setPurchasesOpen(v => !v)}
-                        className={`${linkBase} ${shouldExpandPurchases || purchasesOpen ? 'text-on-surface bg-surface-container-low/70' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'}`}
+                        onClick={() => {
+                          if (collapsed) {
+                            navigate('/purchases');
+                          } else {
+                            setPurchasesOpen(v => !v);
+                          }
+                        }}
+                        className={`${linkBase} ${shouldExpandPurchases || (!collapsed && purchasesOpen) ? 'font-bold' : 'text-muted hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'}`}
+                        style={shouldExpandPurchases || (!collapsed && purchasesOpen) ? activeStyle : undefined}
+                        title={collapsed ? label : undefined}
+                        aria-label={collapsed ? label : undefined}
+                        aria-expanded={collapsed ? undefined : (shouldExpandPurchases || purchasesOpen)}
                       >
-                        <NavIcon name={icon} size={20} />
-                        <span className="flex-1 text-left">{label}</span>
-                        <NavIcon name="expand_more" size={16} className={`text-on-surface-variant/50 transition-transform ${shouldExpandPurchases || purchasesOpen ? 'rotate-180' : ''}`} />
+                        {(shouldExpandPurchases || (!collapsed && purchasesOpen)) && <ActiveBar />}
+                        <NavIcon name={icon} size={20} style={{ color: shouldExpandPurchases || (!collapsed && purchasesOpen) ? 'var(--color-primary)' : undefined }} />
+                        {!collapsed && (
+                          <>
+                            <span className="flex-1 text-left">{label}</span>
+                            <NavIcon name="expand_more" size={16} className={`text-muted transition-transform duration-150 ${shouldExpandPurchases || purchasesOpen ? 'rotate-180' : ''}`} />
+                          </>
+                        )}
                       </button>
-                      {(shouldExpandPurchases || purchasesOpen) && (
-                        <div className="ml-7 pl-3 space-y-0.5 my-1 border-l-2 border-line/50">
+                      {!collapsed && (shouldExpandPurchases || purchasesOpen) && (
+                        <div className="my-1 ml-7 space-y-1 border-l border-line pl-3">
                           {submenu.map(item => (
                             <NavLink
                               key={item.to}
                               to={item.to}
                               className={({ isActive }) =>
-                                `flex items-center gap-2.5 px-3 py-2 mx-1 text-[12.5px] font-semibold rounded-xl cursor-pointer transition-all duration-150
-                                 ${isActive ? 'font-bold' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'}`
+                                `mx-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[12.5px] font-semibold cursor-pointer transition-colors duration-150
+                                 ${isActive ? 'font-bold' : 'text-muted hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'}`
                               }
-                              style={({ isActive }) => isActive ? {
-                                background: `${brandColor}14`,
-                                color: brandColor,
-                              } : {}}
+                              style={({ isActive }) => isActive ? activeStyle : undefined}
                             >
                               {({ isActive }) => (
                                 <>
-                                  <NavIcon name={item.icon} size={17} style={{ color: isActive ? brandColor : undefined }} />
+                                  <NavIcon name={item.icon} size={17} style={{ color: isActive ? 'var(--color-primary)' : undefined }} />
                                   <span>{item.label}</span>
                                 </>
                               )}
@@ -199,22 +273,16 @@ export default function Sidebar() {
                     <NavLink
                       key={to}
                       to={to}
+                      title={collapsed ? label : undefined}
+                      aria-label={collapsed ? label : undefined}
                       className={({ isActive }) => isActive ? linkActive : linkInactive}
-                      style={({ isActive }) => isActive ? {
-                        background: `${brandColor}14`,
-                        color: brandColor,
-                      } : {}}
+                      style={({ isActive }) => isActive ? activeStyle : undefined}
                     >
                       {({ isActive }) => (
                         <>
-                          {isActive && (
-                            <span
-                              className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-5 rounded-r-full"
-                              style={{ background: brandColor }}
-                            />
-                          )}
-                          <NavIcon name={icon} size={20} style={{ color: isActive ? brandColor : undefined }} />
-                          <span className="truncate">{label}</span>
+                          {isActive && <ActiveBar />}
+                          <NavIcon name={icon} size={20} style={{ color: isActive ? 'var(--color-primary)' : undefined }} />
+                          {!collapsed && <span className="truncate">{label}</span>}
                         </>
                       )}
                     </NavLink>
@@ -227,35 +295,60 @@ export default function Sidebar() {
       </nav>
 
       {/* User Footer */}
-      <div className="p-3 border-t border-line/70">
-        <div className="flex items-center gap-3 p-2 rounded-xl bg-surface-container-low/40 hover:bg-surface-container-low transition-colors">
-          <button
-            type="button"
-            onClick={() => navigate('/profile')}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-extrabold text-[13px] flex-shrink-0 shadow-sm hover:opacity-90 transition-opacity"
-            style={{ background: brandColor }}
-            title="View Profile"
-          >
-            {user?.name?.[0]?.toUpperCase() || 'U'}
-          </button>
-          <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate('/profile')}>
-            <p className="text-[13px] font-bold text-on-surface truncate leading-tight">{user?.name}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-black/[0.04] text-on-surface-variant/70">
+      <div className={`border-t border-line ${collapsed ? 'p-2' : 'p-3'}`}>
+        {collapsed ? (
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-[12px] font-extrabold text-white transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              title={`${user?.name || 'Profile'} — view profile`}
+              aria-label="View profile"
+            >
+              {initial}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <NavIcon name="logout" size={16} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-lg p-1.5 transition-colors duration-150 hover:bg-surface-low">
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-[12px] font-extrabold text-white transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              title="View profile"
+              aria-label="View profile"
+            >
+              {initial}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              className="min-w-0 flex-1 text-left focus-visible:outline-none"
+            >
+              <p className="truncate text-[12.5px] font-bold leading-tight text-ink">{user?.name}</p>
+              <span className="mt-0.5 inline-flex rounded bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                 {user?.role}
               </span>
-            </div>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <NavIcon name="logout" size={17} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => { logout(); navigate('/'); }}
-            className="p-2 rounded-lg text-on-surface-variant/50 hover:text-error hover:bg-red-500/10 transition-colors"
-            title="Sign out"
-            aria-label="Logout"
-          >
-            <NavIcon name="logout" size={18} />
-          </button>
-        </div>
+        )}
       </div>
     </aside>
   );
@@ -265,12 +358,11 @@ export default function Sidebar() {
     <nav
       className="lg:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around px-2 py-1.5 select-none"
       style={{
-        background: 'rgba(var(--color-surface-rgb) / 0.94)',
+        background: 'rgba(var(--color-surface-rgb) / 0.96)',
         borderTop: '1px solid var(--color-line)',
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 4px)',
         backdropFilter: 'blur(24px)',
         WebkitBackdropFilter: 'blur(24px)',
-        boxShadow: '0 -4px 20px rgba(0,0,0,0.06)',
       }}
     >
       {bottomTabs.map(tab => {
@@ -284,21 +376,20 @@ export default function Sidebar() {
         const highlighted  = isActive || isMoreActive;
 
         if (tab.primary) {
-          // Center Elevated FAB for POS
           return (
             <div key="pos-fab" className="flex items-center justify-center px-1">
               <button
                 type="button"
                 onClick={() => { setMoreOpen(false); navigate(tab.to); }}
-                className="flex flex-col items-center justify-center w-12 h-12 sm:w-14 sm:h-14 -mt-5 rounded-2xl text-white transition-all duration-200 active:scale-90 hover:scale-105"
+                className="flex h-12 w-12 -mt-5 flex-col items-center justify-center rounded-xl text-white transition-all duration-150 active:scale-95 hover:opacity-95 sm:h-14 sm:w-14"
                 style={{
-                  background: `linear-gradient(135deg, ${brandColor}, ${brandColor}dd)`,
-                  boxShadow: `0 6px 20px ${brandColor}55`,
+                  background: 'var(--color-primary)',
+                  boxShadow: '0 4px 12px rgba(16,24,40,0.16)',
                 }}
                 aria-label={tab.label}
               >
-                <NavIcon name={tab.icon} size={24} strokeWidth={2.4} />
-                <span className="text-[9.5px] font-bold tracking-tight leading-none mt-0.5">{tab.label}</span>
+                <NavIcon name={tab.icon} size={23} strokeWidth={2.3} />
+                <span className="mt-0.5 text-[9.5px] font-bold leading-none tracking-tight">{tab.label}</span>
               </button>
             </div>
           );
@@ -312,23 +403,18 @@ export default function Sidebar() {
               if (isMore) { setMoreOpen(v => !v); }
               else { setMoreOpen(false); navigate(tab.to); }
             }}
-            className="flex-1 flex flex-col items-center justify-center py-1 gap-1 transition-all active:scale-95 min-w-0 min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-xl"
+            className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1 transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
             aria-label={tab.label}
           >
-            {/* Active pill indicator */}
             <div
-              className="flex items-center justify-center h-7 px-3 rounded-full transition-all duration-200"
-              style={{
-                background: highlighted ? `${brandColor}18` : 'transparent',
-              }}
+              className="flex h-7 items-center justify-center rounded-full px-3 transition-colors duration-150"
+              style={{ background: highlighted ? 'var(--color-tint)' : 'transparent' }}
             >
-              <NavIcon name={tab.icon} size={22} style={{ color: highlighted ? brandColor : 'var(--color-muted)' }} />
+              <NavIcon name={tab.icon} size={21} style={{ color: highlighted ? 'var(--color-primary)' : 'var(--color-muted)' }} />
             </div>
             <span
-              className="text-[10px] font-bold leading-none tracking-tight transition-colors duration-200"
-              style={{
-                color: highlighted ? brandColor : 'var(--color-muted)',
-              }}
+              className="text-[10px] font-bold leading-none tracking-tight transition-colors duration-150"
+              style={{ color: highlighted ? 'var(--color-primary)' : 'var(--color-muted)' }}
             >
               {tab.label}
             </span>
@@ -353,33 +439,34 @@ export default function Sidebar() {
 
       {/* Sheet */}
       <div
-        className={`lg:hidden fixed left-0 right-0 z-[60] rounded-t-3xl overflow-hidden transition-transform duration-300 ease-out
+        className={`lg:hidden fixed left-0 right-0 z-[60] rounded-t-2xl overflow-hidden transition-transform duration-300 ease-out
           ${moreOpen ? 'translate-y-0' : 'translate-y-full'}`}
         style={{
           bottom: 'calc(58px + env(safe-area-inset-bottom, 0px))',
           background: 'var(--color-surface)',
-          boxShadow: '0 -10px 48px rgba(0,0,0,0.22)',
+          borderTop: '1px solid var(--color-line)',
+          boxShadow: '0 -8px 32px rgba(16,24,40,0.16)',
           maxHeight: '80vh',
         }}
       >
         {/* Handle */}
-        <div className="flex justify-center pt-3 pb-1 cursor-grab" onClick={() => setMoreOpen(false)}>
-          <div className="w-12 h-1.5 rounded-full bg-on-surface-variant/25" />
+        <div className="flex justify-center pb-1 pt-3 cursor-grab" onClick={() => setMoreOpen(false)}>
+          <div className="h-1.5 w-12 rounded-full bg-muted/30" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-line/60">
-          <div className="flex items-center gap-3 min-w-0">
-            <img src="/logo-mark.svg" alt="Duka" className="w-10 h-10 flex-shrink-0" />
+        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <img src="/logo-mark.svg" alt="Duka" className="h-10 w-10 flex-shrink-0" />
             <div className="min-w-0">
-              <p className="text-[14px] font-extrabold text-on-surface leading-tight truncate">{bizName}</p>
-              <p className="text-[11px] font-medium text-on-surface-variant/65 truncate">{user?.branch || 'Main Branch'} · {user?.role}</p>
+              <p className="truncate text-[14px] font-extrabold leading-tight text-ink">{bizName}</p>
+              <p className="truncate text-[11px] font-medium text-muted">{user?.branch || 'Main Branch'} · {user?.role}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMoreOpen(false)}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
             aria-label="Close"
           >
             <NavIcon name="close" size={20} />
@@ -387,16 +474,16 @@ export default function Sidebar() {
         </div>
 
         {/* Nav grid */}
-        <div className="overflow-y-auto px-4 py-4 space-y-4" style={{ maxHeight: 'calc(80vh - 120px)' }}>
+        <div className="space-y-4 overflow-y-auto px-4 py-4" style={{ maxHeight: 'calc(80vh - 120px)' }}>
           {NAV.map(cat => {
             const visible = cat.items.filter(({ roles }) => !roles || roles.includes(role));
             if (!visible.length) return null;
             return (
               <div key={cat.title}>
-                <p className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-on-surface-variant/50 mb-2 px-1">
+                <p className="mb-2 px-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-muted/80">
                   {cat.title}
                 </p>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                   {visible.map(({ to, icon, label, submenu }) => {
                     if (submenu) {
                       return submenu.map(sub => {
@@ -406,21 +493,21 @@ export default function Sidebar() {
                             key={sub.to}
                             type="button"
                             onClick={() => { setMoreOpen(false); navigate(sub.to); }}
-                            className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl transition-all duration-150 active:scale-95 text-center"
+                            className="flex flex-col items-center justify-center gap-1.5 rounded-xl p-3 text-center transition-colors duration-150 active:scale-95"
                             style={{
-                              background: isActive ? `${brandColor}18` : 'var(--color-surface-low)',
-                              border: isActive ? `1.5px solid ${brandColor}40` : '1px solid transparent',
+                              background: isActive ? 'var(--color-tint)' : 'var(--color-surface-low)',
+                              border: isActive ? '1px solid var(--color-primary)' : '1px solid transparent',
                             }}
                           >
                             <span
                               className={`material-symbols-outlined ${isActive ? 'icon-fill' : ''}`}
-                              style={{ fontSize: '22px', color: isActive ? brandColor : 'var(--color-muted)' }}
+                              style={{ fontSize: '22px', color: isActive ? 'var(--color-primary)' : 'var(--color-muted)' }}
                             >
                               {sub.icon}
                             </span>
                             <span
-                              className="text-[11px] font-bold leading-tight truncate w-full"
-                              style={{ color: isActive ? brandColor : 'var(--color-ink)' }}
+                              className="w-full truncate text-[11px] font-bold leading-tight"
+                              style={{ color: isActive ? 'var(--color-primary)' : 'var(--color-ink)' }}
                             >
                               {sub.label}
                             </span>
@@ -438,21 +525,21 @@ export default function Sidebar() {
                         key={to}
                         type="button"
                         onClick={() => { setMoreOpen(false); navigate(to); }}
-                        className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl transition-all duration-150 active:scale-95 text-center"
+                        className="flex flex-col items-center justify-center gap-1.5 rounded-xl p-3 text-center transition-colors duration-150 active:scale-95"
                         style={{
-                          background: isActive ? `${brandColor}18` : 'var(--color-surface-low)',
-                          border: isActive ? `1.5px solid ${brandColor}40` : '1px solid transparent',
+                          background: isActive ? 'var(--color-tint)' : 'var(--color-surface-low)',
+                          border: isActive ? '1px solid var(--color-primary)' : '1px solid transparent',
                         }}
                       >
                         <span
                           className={`material-symbols-outlined ${isActive ? 'icon-fill' : ''}`}
-                          style={{ fontSize: '22px', color: isActive ? brandColor : 'var(--color-muted)' }}
+                          style={{ fontSize: '22px', color: isActive ? 'var(--color-primary)' : 'var(--color-muted)' }}
                         >
                           {icon}
                         </span>
                         <span
-                          className="text-[11px] font-bold leading-tight truncate w-full"
-                          style={{ color: isActive ? brandColor : 'var(--color-ink)' }}
+                          className="w-full truncate text-[11px] font-bold leading-tight"
+                          style={{ color: isActive ? 'var(--color-primary)' : 'var(--color-ink)' }}
                         >
                           {label}
                         </span>
@@ -465,27 +552,24 @@ export default function Sidebar() {
           })}
 
           {/* User Account Row */}
-          <div className="pt-3 border-t border-line/60 flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
             <button
               type="button"
               onClick={() => { setMoreOpen(false); navigate('/profile'); }}
-              className="flex items-center gap-3 min-w-0 text-left hover:opacity-80 transition-opacity"
+              className="flex min-w-0 items-center gap-3 text-left transition-opacity hover:opacity-80"
             >
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-extrabold text-[13px] flex-shrink-0 shadow-sm"
-                style={{ background: brandColor }}
-              >
-                {user?.name?.[0]?.toUpperCase() || 'U'}
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-[13px] font-extrabold text-white">
+                {initial}
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-bold text-on-surface truncate">{user?.name}</p>
-                <p className="text-[11px] text-on-surface-variant/60 capitalize mt-0.5">{user?.role}</p>
+                <p className="truncate text-[13px] font-bold text-ink">{user?.name}</p>
+                <p className="mt-0.5 truncate text-[11px] capitalize text-muted">{user?.role}</p>
               </div>
             </button>
             <button
               type="button"
-              onClick={() => { logout(); navigate('/'); }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] font-bold text-error bg-red-500/10 hover:bg-red-500/20 transition-colors shrink-0"
+              onClick={() => { setMoreOpen(false); handleLogout(); }}
+              className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-red-50 px-3.5 py-2 text-[12px] font-bold text-red-700 transition-colors duration-150 hover:bg-red-100"
             >
               <NavIcon name="logout" size={16} />
               Sign out
@@ -509,7 +593,3 @@ export default function Sidebar() {
     </>
   );
 }
-
-
-
-
