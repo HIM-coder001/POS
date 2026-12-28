@@ -12,8 +12,13 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { requestManagerOverride } from '../lib/managerOverride';
 import { round2, stkAmount } from '../lib/money';
+import { ErrorBanner } from '../components/ui';
+import { createIdempotencyKey, createOrderId, fingerprintCart } from '../lib/idempotency';
+import { getApiErrorMessage } from '../services/apiError';
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared with MobilePOSScreen
 export const CATEGORIES = ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'];
+// eslint-disable-next-line react-refresh/only-export-components -- shared with MobilePOSScreen
 export const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
 const FAV_KEY = 'duka_fav_products';
 const loadFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } };
@@ -91,6 +96,15 @@ export default function Checkout() {
   // Checkout workflow states
   const [activePaymentMethod, setActivePaymentMethod] = useState('cash');
   const [cashReceived, setCashReceived] = useState('');
+  const [saleError, setSaleError] = useState('');
+
+  // Synchronous double-submit locks + stable idempotency/attempt refs
+  const saleLockRef = useRef(false);
+  const stkLockRef = useRef(false);
+  const splitStkLockRef = useRef(false);
+  const saleIdemRef = useRef({ key: null, fingerprint: '' });
+  const stkAttemptRef = useRef({ phone: '', amount: 0, orderId: null, key: null });
+  const splitStkAttemptRef = useRef({ phone: '', amount: 0, orderId: null, key: null });
 
   // Favourites
   const [favIds, setFavIds] = useState(loadFavs);
@@ -317,6 +331,12 @@ export default function Checkout() {
   };
 
   const finishSale = (data) => {
+    saleIdemRef.current = { key: null, fingerprint: '' };
+    stkAttemptRef.current = { phone: '', amount: 0, orderId: null, key: null };
+    splitStkAttemptRef.current = { phone: '', amount: 0, orderId: null, key: null };
+    stkLockRef.current = false;
+    splitStkLockRef.current = false;
+    setSaleError('');
     setSplitCash(0);
     setSplitCard(0);
     setSplitMpesa(0);
@@ -339,12 +359,35 @@ export default function Checkout() {
     }
   };
 
+  const getSaleIdempotencyKey = (method, splitPayments, checkoutRequestId) => {
+    const baseFingerprint = fingerprintCart({
+      items,
+      paymentMethod: method,
+      customerId: selectedCustomer?._id,
+      discount: discountAmount,
+      pointsRedeemed: maxPointsToRedeem,
+      splitPayments,
+    });
+    const effectiveFingerprint = method === 'mpesa'
+      ? `${baseFingerprint}|stk:${checkoutRequestId || ''}`
+      : baseFingerprint;
+    if (saleIdemRef.current.key && saleIdemRef.current.fingerprint === effectiveFingerprint) {
+      return saleIdemRef.current.key;
+    }
+    const key = createIdempotencyKey();
+    saleIdemRef.current = { key, fingerprint: effectiveFingerprint };
+    return key;
+  };
+
   const completeSale = async (method, { checkoutRequestId, overrideToken } = {}) => {
+    if (saleLockRef.current) return false;
     if (!items.length) { toast.error('Cart is empty'); return false; }
-    const prep = await prepareSale();
-    if (!prep) return false;
-    setCompletingLoading(true);
+    saleLockRef.current = true;
     try {
+      const prep = await prepareSale();
+      if (!prep) return false;
+      setCompletingLoading(true);
+      setSaleError('');
       const payload = {
         items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
         paymentMethod: method,
@@ -354,15 +397,80 @@ export default function Checkout() {
         overrideToken: overrideToken || prep.overrideToken,
       };
       if (method === 'mpesa') payload.mpesaCheckoutRequestId = checkoutRequestId;
-      const { data } = await api.post('/sales', payload);
+      const idempotencyKey = getSaleIdempotencyKey(method, undefined, checkoutRequestId);
+      payload.idempotencyKey = idempotencyKey;
+      const { data } = await api.post('/sales', payload, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      });
       toast.success('Sale completed');
       await clearCart(true);
       finishSale(data);
       return true;
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Sale failed');
+      const message = getApiErrorMessage(err, 'Sale failed. Please try again.');
+      setSaleError(message);
+      toast.error(message);
       return false;
-    } finally { setCompletingLoading(false); }
+    } finally {
+      setCompletingLoading(false);
+      saleLockRef.current = false;
+    }
+  };
+
+  const handleCompleteSplitSale = async () => {
+    if (saleLockRef.current) return false;
+    if (!items.length) { toast.error('Cart is empty'); return false; }
+    const totalPaid = Number(splitCash) + Number(splitCard) + Number(splitMpesa);
+    if (Math.abs(totalPaid - finalGrandTotal) > 0.05) {
+      toast.error('Split amounts do not balance with total.');
+      return false;
+    }
+    if (splitMpesa > 0 && !splitMpesaPaid) {
+      toast.error('M-Pesa payment is pending.');
+      return false;
+    }
+    saleLockRef.current = true;
+    try {
+      const prep = await prepareSale();
+      if (!prep) return false;
+      setCompletingLoading(true);
+      setSaleError('');
+      const splitPayments = [
+        { method: 'cash', amount: round2(Number(splitCash)) },
+        { method: 'card', amount: round2(Number(splitCard)) },
+        {
+          method: 'mpesa',
+          amount: round2(Number(splitMpesa)),
+          checkoutRequestId: splitMpesaCheckoutId,
+        },
+      ].filter(p => p.amount > 0);
+
+      const idempotencyKey = getSaleIdempotencyKey('split', splitPayments);
+      const { data } = await api.post('/sales', {
+        items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
+        paymentMethod: 'split',
+        discount: discountAmount,
+        pointsRedeemed: maxPointsToRedeem,
+        customerId: selectedCustomer?._id,
+        overrideToken: prep.overrideToken,
+        splitPayments,
+        idempotencyKey,
+      }, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      });
+      toast.success('Split sale completed');
+      await clearCart(true);
+      finishSale(data);
+      return true;
+    } catch (err) {
+      const message = getApiErrorMessage(err, 'Sale failed. Please try again.');
+      setSaleError(message);
+      toast.error(message);
+      return false;
+    } finally {
+      setCompletingLoading(false);
+      saleLockRef.current = false;
+    }
   };
 
   const stopMpesaPolling = () => {
@@ -374,11 +482,41 @@ export default function Checkout() {
     stopMpesaPolling();
     mpesaTerminalRef.current = null;
     mpesaQueryRef.current = null;
+    stkLockRef.current = false;
+    stkAttemptRef.current = { phone: '', amount: 0, orderId: null, key: null };
     setMpesaStatus(null);
     setMpesaCountdown(60);
     setMpesaRef('');
     setMpesaSaleError('');
     setMpesaLoading(false);
+  };
+
+  // Release STK locks once a push attempt reaches a terminal state.
+  useEffect(() => {
+    if (mpesaStatus && mpesaStatus !== 'waiting') {
+      stkLockRef.current = false;
+    }
+  }, [mpesaStatus]);
+
+  useEffect(() => {
+    if (splitMpesaStatus && splitMpesaStatus !== 'waiting') {
+      splitStkLockRef.current = false;
+    }
+  }, [splitMpesaStatus]);
+
+  const getStkAttempt = (ref, prefix, phone, amount) => {
+    const current = ref.current;
+    if (current.orderId && current.key && current.phone === phone && Number(current.amount) === Number(amount)) {
+      return current;
+    }
+    const attempt = {
+      phone,
+      amount: Number(amount),
+      orderId: createOrderId(prefix),
+      key: createIdempotencyKey(),
+    };
+    ref.current = attempt;
+    return attempt;
   };
 
   // ── Direct Daraja query (fallback if callback URL not reachable) ──────────
@@ -413,16 +551,25 @@ export default function Checkout() {
   };
 
   const handleMpesa = async () => {
+    if (stkLockRef.current || mpesaLoading || mpesaStatus === 'waiting' || mpesaStatus === 'processing') return;
     if (!mpesaPhone) return toast.error('Enter M-Pesa phone number');
-    const prep = await prepareSale();
-    if (!prep) return;
-    setMpesaLoading(true);
+    stkLockRef.current = true;
+    let pushStarted = false;
     try {
+      const prep = await prepareSale();
+      if (!prep) return;
+      const amount = stkAmount(finalGrandTotal);
+      const attempt = getStkAttempt(stkAttemptRef, 'POS', mpesaPhone, amount);
+      setMpesaLoading(true);
       const { data } = await api.post('/mpesa/stk-push', {
         phone: mpesaPhone,
-        amount: stkAmount(finalGrandTotal),
-        orderId: `POS-${Date.now()}`,
+        amount,
+        orderId: attempt.orderId,
+        idempotencyKey: attempt.key,
+      }, {
+        headers: { 'Idempotency-Key': attempt.key },
       });
+      pushStarted = true;
 
       const checkoutId = data.checkoutRequestId;
       mpesaQueryRef.current = checkoutId;
@@ -506,8 +653,10 @@ export default function Checkout() {
       }, 3000);
 
     } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to send STK push. Please try again.'));
+    } finally {
       setMpesaLoading(false);
-      toast.error(err.response?.data?.message || 'Failed to send STK push');
+      if (!pushStarted) stkLockRef.current = false;
     }
   };
 
@@ -521,6 +670,8 @@ export default function Checkout() {
   const resetSplitMpesaState = () => {
     stopSplitMpesaPolling();
     splitMpesaTerminalRef.current = null;
+    splitStkLockRef.current = false;
+    splitStkAttemptRef.current = { phone: '', amount: 0, orderId: null, key: null };
     setSplitMpesaStatus(null);
     setSplitMpesaCountdown(60);
     setSplitMpesaRef('');
@@ -531,6 +682,7 @@ export default function Checkout() {
 
   const markSplitMpesaCancelled = () => {
     splitMpesaTerminalRef.current = 'cancelled';
+    splitStkLockRef.current = false;
     stopSplitMpesaPolling();
     setSplitMpesaStatus('cancelled');
     setSplitMpesaCountdown(0);
@@ -541,17 +693,26 @@ export default function Checkout() {
   };
 
   const handleSplitMpesa = async () => {
+    if (splitStkLockRef.current || splitMpesaLoading || splitMpesaStatus === 'waiting' || splitMpesaStatus === 'processing') return;
     if (!splitMpesaPhone) return toast.error('Enter phone number');
-    const prep = await prepareSale();
-    if (!prep) return;
     if (Number(splitMpesa) <= 0) return toast.error('Enter an M-Pesa amount first');
-    setSplitMpesaLoading(true);
+    splitStkLockRef.current = true;
+    let pushStarted = false;
     try {
+      const prep = await prepareSale();
+      if (!prep) return;
+      const amount = stkAmount(splitMpesa);
+      const attempt = getStkAttempt(splitStkAttemptRef, 'POS-SPLIT', splitMpesaPhone, amount);
+      setSplitMpesaLoading(true);
       const { data } = await api.post('/mpesa/stk-push', {
         phone: splitMpesaPhone,
-        amount: stkAmount(splitMpesa),
-        orderId: `POS-SPLIT-${Date.now()}`,
+        amount,
+        orderId: attempt.orderId,
+        idempotencyKey: attempt.key,
+      }, {
+        headers: { 'Idempotency-Key': attempt.key },
       });
+      pushStarted = true;
       const checkoutId = data.checkoutRequestId;
       setSplitMpesaCheckoutId(checkoutId);
       setSplitMpesaRef('');
@@ -601,8 +762,10 @@ export default function Checkout() {
         }
       }, 3000);
     } catch (err) {
+      toast.error(getApiErrorMessage(err, 'M-Pesa STK push failed. Please try again.'));
+    } finally {
       setSplitMpesaLoading(false);
-      toast.error(err.response?.data?.message || 'M-Pesa STK push failed');
+      if (!pushStarted) splitStkLockRef.current = false;
     }
   };
 
@@ -791,7 +954,7 @@ export default function Checkout() {
                       <p className="text-[13px] text-on-surface-variant uppercase tracking-wider mb-unit">{p.category}</p>
                       <h3 className="text-body-sm font-semibold text-on-surface line-clamp-1 mb-auto">{p.name}</h3>
                       <div className="mt-sm flex items-center justify-between">
-                        <p className="font-mono text-primary font-bold">{fmt(p.price)}</p>
+                        <p className="font-mono tabular-nums text-primary font-bold">{fmt(p.price)}</p>
                         <span className="material-symbols-outlined text-primary-fixed-dim group-hover:text-primary transition-colors">add_circle</span>
                       </div>
                     </div>
@@ -989,7 +1152,7 @@ export default function Checkout() {
                   <div className="flex-1 min-w-0">
                     <h4 className="text-[15px] font-semibold text-on-surface truncate leading-tight">{item.name}</h4>
                     <div className="flex items-center gap-[6px] mt-0.5">
-                      <p className="text-[13px] text-on-surface-variant font-mono">{fmt(item.price)}</p>
+                      <p className="text-[13px] text-on-surface-variant font-mono tabular-nums">{fmt(item.price)}</p>
                       {enforceStock && item.quantity >= item.stock && (
                         <span className="text-[12px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
                       )}
@@ -1002,7 +1165,7 @@ export default function Checkout() {
                       className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[15px] font-bold leading-none">
                       −
                     </button>
-                    <span className="w-6 text-center text-[13px] font-bold text-on-surface">{item.quantity}</span>
+                    <span className="w-6 text-center text-[13px] font-bold tabular-nums text-on-surface">{item.quantity}</span>
                     <button
                       onClick={() => updateQty(item._id, item.quantity + 1)}
                       disabled={enforceStock && item.quantity >= item.stock}
@@ -1012,7 +1175,7 @@ export default function Checkout() {
                     </button>
                   </div>
                   {/* Line total */}
-                  <p className="text-[13px] font-mono font-bold text-primary w-20 text-right flex-shrink-0">
+                  <p className="text-[13px] font-mono tabular-nums font-bold text-primary w-20 text-right flex-shrink-0">
                     {fmt(item.price * item.quantity)}
                   </p>
                 </div>
@@ -1030,7 +1193,7 @@ export default function Checkout() {
                     onChange={e => setDiscount(Number(e.target.value))}
                     disabled={settings?.allowDiscounts === false}
                     placeholder={settings?.allowDiscounts === false ? 'Discounts disabled' : 'Discount (KES)'}
-                    className="input pl-9 text-[15px] h-9 disabled:opacity-50" />
+                    className="input pl-9 text-[15px] tabular-nums h-9 disabled:opacity-50" />
                 </div>
               </div>
 
@@ -1039,28 +1202,28 @@ export default function Checkout() {
                 {settings?.vatEnabled !== false && (
                   <div className="flex justify-between text-[13px] text-on-surface-variant">
                     <span>VAT ({vatRate}%)</span>
-                    <span className="font-mono font-medium">{fmt(vatAmount)}</span>
+                    <span className="font-mono tabular-nums font-medium">{fmt(vatAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[13px] text-on-surface-variant">
                   <span>Subtotal</span>
-                  <span className="font-mono font-medium">{fmt(subtotal)}</span>
+                  <span className="font-mono tabular-nums font-medium">{fmt(subtotal)}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-[13px] text-tertiary">
                     <span>Discount</span>
-                    <span className="font-mono font-medium">− {fmt(discount)}</span>
+                    <span className="font-mono tabular-nums font-medium">− {fmt(discount)}</span>
                   </div>
                 )}
                 {maxPointsToRedeem > 0 && (
                   <div className="flex justify-between text-[13px] text-purple-600 font-bold">
                     <span>Points Redeemed</span>
-                    <span className="font-mono font-medium">− {fmt(maxPointsToRedeem)}</span>
+                    <span className="font-mono tabular-nums font-medium">− {fmt(maxPointsToRedeem)}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center pt-[6px] border-t border-outline-variant">
                   <span className="font-bold text-on-surface text-[14px]">Grand Total</span>
-                  <span className="font-mono text-primary text-[17px] font-bold">{fmt(finalGrandTotal)}</span>
+                  <span className="font-mono tabular-nums text-primary text-[17px] font-bold">{fmt(finalGrandTotal)}</span>
                 </div>
               </div>
 
@@ -1072,6 +1235,7 @@ export default function Checkout() {
                     if (customerRequired && !selectedCustomer) return toast.error('Select or register a customer for this sale.');
                     // auto-select first enabled payment method
                     if (enabledMethods.length > 0) setActivePaymentMethod(enabledMethods[0].id);
+                    setSaleError('');
                     setPaymentModal(true);
                   }}
                   disabled={items.length === 0}
@@ -1100,7 +1264,7 @@ export default function Checkout() {
                 <div>
                   <h3 className="text-title-md font-bold text-on-surface">Checkout & Payment</h3>
                   <p className="text-[13px] text-on-surface-variant">
-                    {selectedCustomer ? `Customer: ${selectedCustomer.name} · ` : ''}Total Due: <strong className="text-primary font-mono">{fmt(finalGrandTotal)}</strong>
+                    {selectedCustomer ? `Customer: ${selectedCustomer.name} · ` : ''}Total Due: <strong className="text-primary font-mono tabular-nums">{fmt(finalGrandTotal)}</strong>
                   </p>
                 </div>
               </div>
@@ -1121,6 +1285,7 @@ export default function Checkout() {
                     key={method.id}
                     type="button"
                     onClick={() => {
+                      setSaleError('');
                       setActivePaymentMethod(method.id);
                     }}
                     className={`flex items-center gap-[8px] px-[12px] py-[10px] rounded-xl text-[14px] font-semibold whitespace-nowrap transition-all w-full flex-shrink-0
@@ -1182,6 +1347,21 @@ export default function Checkout() {
                   />
                 </div>{/* end scrollable content */}
 
+                {/* Sale error banner above pay button area (no blind STK retry for M-Pesa) */}
+                {saleError && (
+                  <div className="flex-shrink-0 px-5 pt-3" style={{ background: 'var(--color-surface)' }}>
+                    <ErrorBanner
+                      message={saleError}
+                      onDismiss={() => setSaleError('')}
+                      onRetry={activePaymentMethod === 'mpesa' ? undefined : () => {
+                        setSaleError('');
+                        if (activePaymentMethod === 'split') handleCompleteSplitSale();
+                        else completeSale(activePaymentMethod);
+                      }}
+                    />
+                  </div>
+                )}
+
                 {/* Footer — fixed at bottom */}
                 {activePaymentMethod !== 'mpesa' && (
                   <div className="flex-shrink-0 px-5 pb-5 pt-3 border-t border-line/60 flex gap-3"
@@ -1198,47 +1378,7 @@ export default function Checkout() {
                     {activePaymentMethod === 'split' ? (
                       <button
                         type="button"
-                        onClick={async () => {
-                          const totalPaid = Number(splitCash) + Number(splitCard) + Number(splitMpesa);
-                          if (Math.abs(totalPaid - finalGrandTotal) > 0.05) {
-                            return toast.error('Split amounts do not balance with total.');
-                          }
-                          if (splitMpesa > 0 && !splitMpesaPaid) {
-                            return toast.error('M-Pesa payment is pending.');
-                          }
-                          const prep = await prepareSale();
-                          if (!prep) return;
-
-                          setCompletingLoading(true);
-                          try {
-                            const splitPayments = [
-                              { method: 'cash', amount: round2(Number(splitCash)) },
-                              { method: 'card', amount: round2(Number(splitCard)) },
-                              {
-                                method: 'mpesa',
-                                amount: round2(Number(splitMpesa)),
-                                checkoutRequestId: splitMpesaCheckoutId,
-                              },
-                            ].filter(p => p.amount > 0);
-
-                            const { data } = await api.post('/sales', {
-                              items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
-                              paymentMethod: 'split',
-                              discount: discountAmount,
-                              pointsRedeemed: maxPointsToRedeem,
-                              customerId: selectedCustomer?._id,
-                              overrideToken: prep.overrideToken,
-                              splitPayments,
-                            });
-                            toast.success('Split sale completed');
-                            await clearCart(true);
-                            finishSale(data);
-                          } catch (err) {
-                            toast.error(err.response?.data?.message || 'Sale failed');
-                          } finally {
-                            setCompletingLoading(false);
-                          }
-                        }}
+                        onClick={handleCompleteSplitSale}
                         disabled={
                           completingLoading ||
                           Math.abs(Number(splitCash) + Number(splitCard) + Number(splitMpesa) - finalGrandTotal) > 0.05 ||
@@ -1371,7 +1511,7 @@ export default function Checkout() {
                       <p className="text-[12px] font-medium text-on-surface-variant">Items:</p>
                       <div className="max-h-24 overflow-y-auto space-y-1 mt-1 pr-1">
                         {sale.items.map(item => (
-                          <div key={item._id} className="flex justify-between text-[12px] font-mono text-on-surface-variant">
+                          <div key={item._id} className="flex justify-between text-[12px] font-mono tabular-nums text-on-surface-variant">
                             <span className="truncate max-w-[200px]">{item.name} x{item.quantity}</span>
                             <span>{fmt(item.price * item.quantity)}</span>
                           </div>
@@ -1537,7 +1677,7 @@ export default function Checkout() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-[13px] font-bold text-primary">{fmt(p.price)}</span>
+                      <span className="font-mono tabular-nums text-[13px] font-bold text-primary">{fmt(p.price)}</span>
                       <button
                         type="button"
                         className="px-2.5 py-1 rounded-lg text-[12px] font-bold bg-primary text-on-primary shadow-sm flex items-center gap-1"

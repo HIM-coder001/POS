@@ -32,7 +32,7 @@ export default function ReceiptModal({
         <div
           id="print-receipt-container"
           data-testid="receipt-container"
-          className="bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono text-[13px] flex flex-col gap-sm print:border-0 print:p-0"
+          className="bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono tabular-nums text-[13px] flex flex-col gap-sm print:border-0 print:p-0"
           style={{
             fontFamily: settings.receiptFontType || 'Arial',
             fontSize: { small: '10pt', medium: '12pt', large: '14pt' }[settings.receiptFontSize] || '12pt',

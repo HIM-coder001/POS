@@ -6,6 +6,8 @@ import { useSettings } from '../context/SettingsContext';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { PLAN_DEFINITIONS, getPlanPrice, formatPlanLimit } from '../lib/subscriptions';
+import { createOrderId, createIdempotencyKey } from '../lib/idempotency';
+import { getApiErrorMessage } from '../services/apiError';
 
 export default function Plans() {
   const [searchParams] = useSearchParams();
@@ -25,6 +27,8 @@ export default function Plans() {
   const timerRef = useRef(null);
   const terminalRef = useRef(null);
   const checkoutRequestIdRef = useRef('');
+  const payLockRef = useRef(false);
+  const stkAttemptRef = useRef({ fingerprint: '', orderId: null, key: null });
 
   const currentPlanKey = settings.subscriptionPlan || null;
   const currentStatus = settings.subscriptionStatus || 'none';
@@ -60,6 +64,7 @@ export default function Plans() {
     });
     await refreshSettings();
     setPaymentState('success');
+    stkAttemptRef.current = { fingerprint: '', orderId: null, key: null };
     setMessage(`${selectedPlan.name} plan activated successfully.`);
     toast.success(`${selectedPlan.name} plan activated`);
   };
@@ -103,18 +108,31 @@ export default function Plans() {
   };
 
   const handlePayNow = async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || payLockRef.current || sending || paymentState === 'waiting') return;
     if (!phoneNumber) return toast.error('Enter the phone number to receive the M-Pesa prompt');
 
+    payLockRef.current = true;
     setSending(true);
     setMessage('');
 
     try {
-      const orderId = `SUB-${effectivePlanKey.toUpperCase()}-${Date.now()}`;
+      const attemptFingerprint = `${effectivePlanKey}|${effectiveBillingCycle}|${phoneNumber}|${paymentAmount}`;
+      let attempt = stkAttemptRef.current;
+      if (!attempt.orderId || !attempt.key || attempt.fingerprint !== attemptFingerprint) {
+        attempt = {
+          fingerprint: attemptFingerprint,
+          orderId: createOrderId('SUB'),
+          key: createIdempotencyKey(),
+        };
+        stkAttemptRef.current = attempt;
+      }
       const { data } = await api.post('/mpesa/stk-push', {
         phone: phoneNumber,
         amount: paymentAmount,
-        orderId,
+        orderId: attempt.orderId,
+        idempotencyKey: attempt.key,
+      }, {
+        headers: { 'Idempotency-Key': attempt.key },
       });
 
       checkoutRequestIdRef.current = data.checkoutRequestId;
@@ -151,10 +169,13 @@ export default function Plans() {
         }
       }, 3000);
     } catch (err) {
-      setSending(false);
+      const msg = getApiErrorMessage(err, 'Failed to send the payment prompt. Please try again.');
       setPaymentState('failed');
-      setMessage(err.response?.data?.message || 'Failed to send the payment prompt.');
-      toast.error(err.response?.data?.message || 'Failed to send the payment prompt');
+      setMessage(msg);
+      toast.error(msg);
+    } finally {
+      payLockRef.current = false;
+      setSending(false);
     }
   };
 
@@ -162,6 +183,8 @@ export default function Plans() {
     terminalRef.current = 'cancelled';
     stopPaymentPolling();
     checkoutRequestIdRef.current = '';
+    payLockRef.current = false;
+    stkAttemptRef.current = { fingerprint: '', orderId: null, key: null };
     setPaymentState('cancelled');
     setCountdown(0);
     setSending(false);
@@ -238,7 +261,7 @@ export default function Plans() {
                       {isCurrent && <span className="text-[13px] font-bold text-primary">Current</span>}
                     </div>
 
-                    <div className="text-headline-sm font-black text-primary">
+                    <div className="text-headline-sm font-black tabular-nums text-primary">
                       KES {getPlanPrice(plan.key, effectiveBillingCycle).toLocaleString('en-KE')}
                       <span className="text-body-sm font-normal text-on-surface-variant">
                         {effectiveBillingCycle === 'monthly' ? '/mo' : '/yr'}
@@ -246,7 +269,7 @@ export default function Plans() {
                     </div>
 
                     {effectiveBillingCycle === 'yearly' && (
-                      <p className="text-body-sm text-success font-semibold">
+                      <p className="text-body-sm text-success font-semibold tabular-nums">
                         Save KES {plan.monthly * 2}
                       </p>
                     )}
@@ -306,7 +329,7 @@ export default function Plans() {
               </div>
               <div className="flex justify-between text-[15px]">
                 <span className="text-on-surface-variant">Amount</span>
-                <span className="font-semibold text-primary">KES {paymentAmount.toLocaleString('en-KE')}</span>
+                <span className="font-semibold tabular-nums text-primary">KES {paymentAmount.toLocaleString('en-KE')}</span>
               </div>
               <div className="flex justify-between text-[15px]">
                 <span className="text-on-surface-variant">Current</span>
@@ -336,11 +359,14 @@ export default function Plans() {
                   <p className="font-bold">Waiting for payment confirmation</p>
                 </div>
                 <p className="text-[15px] text-emerald-800">
-                  Check {phoneNumber} and enter your PIN. The request expires in {countdown}s.
+                  Check {phoneNumber} and enter your PIN. The request expires in <span className="tabular-nums">{countdown}</span>s.
                 </p>
                 <div className="flex items-center gap-sm">
                   <button onClick={handleCancelPayment} className="btn-secondary text-[13px] py-sm">Cancel</button>
                 </div>
+                <p className="text-[13px] text-on-surface-variant leading-relaxed">
+                  Stopping checks on this screen does not cancel an STK push already sent by Safaricom. Confirm on the customer’s phone before sending another.
+                </p>
               </div>
             )}
 

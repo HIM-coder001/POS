@@ -275,7 +275,7 @@ export default function MobilePOSScreen({
                     <p className="text-[15px] font-semibold text-on-surface truncate">{p.name}</p>
                     <p className="text-on-surface-variant text-[13px]">{p.stock} in stock</p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <p className="text-[15px] font-bold text-on-surface">{fmt(p.price)}</p>
+                      <p className="text-[15px] font-bold tabular-nums text-on-surface">{fmt(p.price)}</p>
                       <button
                         type="button"
                         aria-label={`Add ${p.name} to cart`}
@@ -323,8 +323,8 @@ export default function MobilePOSScreen({
               <span className="material-symbols-outlined text-on-surface-variant" style={{ fontSize: '18px' }}>
                 shopping_bag
               </span>
-              <span className="text-[15px] font-bold text-on-surface">{itemCount}</span>
-              <span className="text-[15px] font-extrabold text-on-surface truncate">{fmt(grandTotal)}</span>
+              <span className="text-[15px] font-bold tabular-nums text-on-surface">{itemCount}</span>
+              <span className="text-[15px] font-extrabold tabular-nums text-on-surface truncate">{fmt(grandTotal)}</span>
             </div>
           </div>
 
