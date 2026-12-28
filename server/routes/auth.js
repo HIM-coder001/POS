@@ -5,20 +5,46 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const nodemailer = require('nodemailer');
 const { body } = require('express-validator');
+const { z } = require('zod');
 const User = require('../models/User');
 const BusinessSetting = require('../models/BusinessSetting');
+const RefreshSession = require('../models/RefreshSession');
 const { protect, adminOnly } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
+const { validateBody } = require('../middleware/zodValidate');
 const validate = require('../middleware/validate');
 const logger = require('../utils/logger');
-const { isProduction, isDevelopment } = require('../config/runtime');
+const { isProduction } = require('../config/runtime');
 const { businessFilter, businessIdOf } = require('../utils/tenant');
 
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 const generateOtp = () => String(crypto.randomInt(100000, 1000000));
 const TRUSTED_DEVICE_COOKIE = 'duka_trusted_device';
 const TRUSTED_DEVICE_DAYS = 30;
 const TRUSTED_DEVICE_MS = TRUSTED_DEVICE_DAYS * 24 * 60 * 60 * 1000;
+const REFRESH_COOKIE_NAME = 'duka_refresh_token';
+const refreshTokenTtlMs = () => (Number(process.env.REFRESH_TOKEN_TTL_DAYS) || 7) * 24 * 3600 * 1000;
+
+const refreshSameSite = () => {
+  const value = String(process.env.REFRESH_COOKIE_SAMESITE || 'strict').toLowerCase();
+  return ['strict', 'lax', 'none'].includes(value) ? value : 'strict';
+};
+
+const refreshCookieBaseOptions = () => {
+  const sameSite = refreshSameSite();
+  return {
+    httpOnly: true,
+    sameSite,
+    secure: isProduction() || sameSite === 'none',
+    path: '/api/auth',
+  };
+};
+
+const refreshCookieOptions = () => ({
+  ...refreshCookieBaseOptions(),
+  maxAge: refreshTokenTtlMs(),
+});
 
 const trustedCookieOptions = () => ({
   httpOnly: true,
@@ -29,9 +55,20 @@ const trustedCookieOptions = () => ({
 });
 
 const readCookie = (req, name) => {
-  const entry = String(req.headers.cookie || '').split(';').map(value => value.trim())
-    .find(value => value.startsWith(`${name}=`));
-  return entry ? entry.slice(name.length + 1) : '';
+  const header = req && req.headers ? req.headers.cookie : '';
+  if (!header || typeof header !== 'string') return '';
+  for (const part of header.split(';')) {
+    const entry = part.trim();
+    const eq = entry.indexOf('=');
+    if (eq <= 0 || entry.slice(0, eq).trim() !== name) continue;
+    const rawValue = entry.slice(eq + 1).trim();
+    try {
+      return decodeURIComponent(rawValue);
+    } catch {
+      return rawValue;
+    }
+  }
+  return '';
 };
 
 const clearTrustedDeviceCookie = (res) => res.clearCookie(TRUSTED_DEVICE_COOKIE, {
@@ -40,6 +77,28 @@ const clearTrustedDeviceCookie = (res) => res.clearCookie(TRUSTED_DEVICE_COOKIE,
   sameSite: isProduction() ? 'none' : 'lax',
   path: '/api/auth',
 });
+
+const setRefreshCookie = (res, token) =>
+  res.cookie(REFRESH_COOKIE_NAME, token, refreshCookieOptions());
+
+const clearRefreshCookie = (res) =>
+  res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieBaseOptions());
+
+// Raw token is set only on the HttpOnly cookie; callers never put it in JSON.
+const issueRefreshSession = async (user, familyId, req, res, rawToken) => {
+  const token = rawToken || crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashToken(token);
+  await RefreshSession.create({
+    user: user._id,
+    businessId: user.businessId || null,
+    branch: user.branch || '',
+    tokenHash,
+    familyId: familyId || crypto.randomUUID(),
+    expiresAt: new Date(Date.now() + refreshTokenTtlMs()),
+  });
+  setRefreshCookie(res, token);
+  return token;
+};
 
 const loginPayload = (user) => ({
   _id: user._id,
@@ -69,6 +128,9 @@ const transporter = nodemailer.createTransport({
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 20000,
   // Only disable cert check in development
   ...(!isProduction() && {
     tls: { rejectUnauthorized: false },
@@ -176,6 +238,7 @@ router.post(
       if (trustedDevice) {
         trustedDevice.lastUsedAt = now;
         await user.save();
+        await issueRefreshSession(user, undefined, req, res);
         return res.json({ ...loginPayload(user), trustedDevice: true });
       }
       if (deviceToken) clearTrustedDeviceCookie(res);
@@ -199,20 +262,15 @@ router.post(
         });
       }
 
-      // In development, log the OTP to the console
-      if (isDevelopment()) {
-        logger.debug(`📧 OTP for ${email}: ${otp}`);
-      }
-
       res.json({
         otpSent: true,
         email,
         name: user.name,
         role: user.role,
-        message: isDevelopment()
-          ? `Verification code generated (Check server console)`
+        message: !isProduction()
+          ? 'Verification code generated (dev mode)'
           : `Verification code sent to ${email}`,
-        ...(isDevelopment() && { devOtp: otp }),
+        ...(!isProduction() && { devOtp: otp }),
       });
     } catch (error) {
       logger.error(`Login error: ${error.message}`);
@@ -220,6 +278,85 @@ router.post(
     }
   }
 );
+
+const sessionBodySchema = z.object({}).strip();
+
+// ── POST /api/auth/refresh — rotate opaque refresh cookie & issue access JWT ──
+router.post('/refresh', validateBody(sessionBodySchema), async (req, res, next) => {
+  try {
+    const rawToken = readCookie(req, REFRESH_COOKIE_NAME);
+    if (!rawToken) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Not authorized, no refresh token' });
+    }
+    if (rawToken.length < 20 || rawToken.length > 200 || !/^[A-Za-z0-9_-]+$/.test(rawToken)) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Invalid or expired refresh session' });
+    }
+
+    const tokenHash = hashToken(rawToken);
+    const session = await RefreshSession.findOne({ tokenHash });
+
+    if (session && session.revokedAt) {
+      await RefreshSession.updateMany(
+        { familyId: session.familyId },
+        { $set: { revokedAt: new Date(), revokedReason: 'reuse_detected' } }
+      );
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Session reuse detected. Please log in again.' });
+    }
+
+    if (!session || new Date(session.expiresAt).getTime() <= Date.now()) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Invalid or expired refresh session' });
+    }
+
+    const user = await User.findById(session.user);
+    if (!user || !user.isActive) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Invalid or expired refresh session' });
+    }
+
+    const nextRawToken = crypto.randomBytes(32).toString('base64url');
+    const nextHash = hashToken(nextRawToken);
+    const claimed = await RefreshSession.findOneAndUpdate(
+      { _id: session._id, revokedAt: null },
+      { $set: { revokedAt: new Date(), replacedByHash: nextHash } },
+      { new: true }
+    );
+
+    if (!claimed) {
+      await RefreshSession.updateMany(
+        { familyId: session.familyId },
+        { $set: { revokedAt: new Date(), revokedReason: 'reuse_detected' } }
+      );
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Session reuse detected. Please log in again.' });
+    }
+
+    await issueRefreshSession(user, session.familyId, req, res, nextRawToken);
+    return res.json(loginPayload(user));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// ── POST /api/auth/logout — idempotent refresh session revocation ─────────────
+router.post('/logout', validateBody(sessionBodySchema), async (req, res) => {
+  const rawToken = readCookie(req, REFRESH_COOKIE_NAME);
+  if (rawToken) {
+    try {
+      await RefreshSession.updateOne(
+        { tokenHash: hashToken(rawToken), revokedAt: null },
+        { $set: { revokedAt: new Date(), revokedReason: 'logout' } }
+      );
+    } catch (error) {
+      logger.warn(`Logout session revocation failed: ${error.message}`);
+    }
+  }
+  clearRefreshCookie(res);
+  return res.status(200).json({ message: 'Logged out' });
+});
 
 // ── POST /api/auth/verify-otp — step 2: verify OTP, return JWT ───────────────
 router.post(
@@ -275,6 +412,7 @@ router.post(
         clearTrustedDeviceCookie(res);
       }
       await user.save();
+      await issueRefreshSession(user, undefined, req, res);
 
       res.json(loginPayload(user));
     } catch (error) {
@@ -315,16 +453,10 @@ router.post(
         });
       }
 
-      if (isDevelopment()) {
-        logger.debug(`📧 Resent OTP for ${email}: ${otp}`);
-      }
-
-      res.json({
-        message: 'New code sent',
-        ...(isDevelopment() && { devOtp: otp }),
-      });
+      res.json({ message: 'New code sent', ...(!isProduction() && { devOtp: otp }) });
     } catch (error) {
-      res.status(500).json({ message: error.message });
+      logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+      res.status(500).json({ message: 'Internal Server Error' });
     }
   }
 );
@@ -390,6 +522,7 @@ router.post(
         logger.warn(`Default settings creation failed during signup: ${err.message}`);
       }
 
+      await issueRefreshSession(user, undefined, req, res);
       res.status(201).json({
         _id:          user._id,
         name:         user.name,
@@ -421,6 +554,14 @@ router.post(
   async (req, res) => {
     try {
       const { name, email, password, role, branch } = req.body;
+      if (req.user.role === 'manager') {
+        if (role === 'admin') {
+          return res.status(403).json({ message: 'Managers cannot create admin accounts' });
+        }
+        if (req.user.branch && branch && branch !== req.user.branch) {
+          return res.status(403).json({ message: 'Managers can only assign users to their own branch' });
+        }
+      }
       const exists = await User.findOne({ email });
       if (exists) return res.status(400).json({ message: 'User already exists' });
 
@@ -438,7 +579,8 @@ router.post(
         token: generateToken(user._id),
       });
     } catch (error) {
-      res.status(500).json({ message: error.message });
+      logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+      res.status(500).json({ message: 'Internal Server Error' });
     }
   }
 );
@@ -475,7 +617,8 @@ router.post(
 
       res.json({ message: 'If that email exists, a reset link has been sent.' });
     } catch (error) {
-      res.status(500).json({ message: error.message });
+      logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+      res.status(500).json({ message: 'Internal Server Error' });
     }
   }
 );
@@ -504,7 +647,8 @@ router.post(
 
       res.json({ message: 'Password reset successful. You can now log in.' });
     } catch (error) {
-      res.status(500).json({ message: error.message });
+      logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+      res.status(500).json({ message: 'Internal Server Error' });
     }
   }
 );
@@ -538,7 +682,8 @@ router.post('/verify-manager', protect, authLimiter, async (req, res) => {
 
     res.json({ success: true, message: 'Override approved', managerName: user.name, overrideToken });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
@@ -572,7 +717,8 @@ router.put(
         setupComplete: updatedUser.setupComplete,
       });
     } catch (error) {
-      res.status(500).json({ message: error.message });
+      logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+      res.status(500).json({ message: 'Internal Server Error' });
     }
   }
 );

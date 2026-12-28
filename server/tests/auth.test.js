@@ -23,6 +23,13 @@ jest.mock('../utils/logger', () => ({
 }));
 
 jest.mock('../models/User');
+jest.mock('../models/RefreshSession', () => ({
+  create: jest.fn().mockResolvedValue({ _id: 'refresh-session-1' }),
+  findOne: jest.fn().mockResolvedValue(null),
+  findOneAndUpdate: jest.fn().mockResolvedValue(null),
+  updateOne: jest.fn().mockResolvedValue({ acknowledged: true }),
+  updateMany: jest.fn().mockResolvedValue({ acknowledged: true }),
+}));
 
 const crypto = require('crypto');
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');

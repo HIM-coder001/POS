@@ -1,30 +1,46 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+const SAFE_USER_SELECT = '-password -otpHash -trustedDevices -passwordResetToken -passwordResetExpires';
+
 const protect = async (req, res, next) => {
-  let token;
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password -otpHash -trustedDevices');
-      if (!req.user || !req.user.isActive) {
-        return res.status(401).json({ message: 'Not authorized' });
-      }
-      next();
-    } catch (error) {
-      return res.status(401).json({ message: 'Not authorized, token failed' });
-    }
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Not authorized, no token' });
   }
-  if (!token) return res.status(401).json({ message: 'Not authorized, no token' });
+
+  const token = header.slice(7).trim();
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ message: 'Not authorized, token failed' });
+  }
+
+  if (!decoded || !decoded.id || decoded.purpose) {
+    return res.status(401).json({ message: 'Not authorized, invalid token scope' });
+  }
+
+  try {
+    req.user = await User.findById(decoded.id).select(SAFE_USER_SELECT);
+  } catch (error) {
+    return next(error);
+  }
+
+  if (!req.user || !req.user.isActive) {
+    return res.status(401).json({ message: 'Not authorized' });
+  }
+  return next();
 };
 
-const adminOnly = (req, res, next) => {
-  if (req.user && (req.user.role === 'admin' || req.user.role === 'manager')) {
-    next();
-  } else {
-    res.status(403).json({ message: 'Access denied: Managers/Admins only' });
+const requireRole = (...roles) => (req, res, next) => {
+  const allowed = roles.length === 1 && Array.isArray(roles[0]) ? roles[0] : roles;
+  if (req.user && allowed.includes(req.user.role)) {
+    return next();
   }
+  return res.status(403).json({ message: `Access denied: requires role ${allowed.join(' or ')}` });
 };
 
-module.exports = { protect, adminOnly };
+const adminOnly = requireRole('admin', 'manager');
+
+module.exports = { protect, adminOnly, requireRole, authorize: requireRole };
