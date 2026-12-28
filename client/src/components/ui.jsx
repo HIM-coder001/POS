@@ -56,58 +56,58 @@ export function KpiCard({
   return (
     <Wrapper
       {...(interactive ? { type: 'button', onClick } : {})}
-      className={`group flex w-full flex-col rounded-xl border border-line bg-surface p-4 sm:p-5 text-left transition-colors duration-150 ${
+      className={`group flex w-full flex-col rounded-2xl border border-line bg-surface p-5 text-left transition-all duration-150 ${
         interactive
-          ? 'hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
-          : ''
+          ? 'shadow-sm hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
+          : 'shadow-sm'
       } ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted">
-            {tone === 'warning' && <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent" />}
+          <p className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">
+            {tone === 'warning' && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-accent" />}
             <span className="truncate">{label}</span>
           </p>
 
           {loading ? (
-            <div className="mt-2.5 animate-pulse space-y-2">
-              <div className="h-7 w-32 max-w-full rounded-md bg-surface-container" />
-              <div className="h-3 w-20 rounded bg-surface-container" />
+            <div className="mt-3 animate-pulse space-y-2.5">
+              <div className="h-9 w-36 max-w-full rounded-lg bg-surface-container" />
+              <div className="h-3.5 w-24 rounded bg-surface-container" />
             </div>
           ) : (
-            <p className="mt-2 truncate text-[26px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[30px]">
+            <p className="mt-2.5 truncate text-[30px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[34px]">
               {value}
             </p>
           )}
         </div>
 
         {icon && (
-          <div className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${iconTone}`}>
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{icon}</span>
+          <div className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl transition-colors duration-150 ${iconTone}`}>
+            <span className="material-symbols-outlined" style={{ fontSize: 23 }}>{icon}</span>
           </div>
         )}
       </div>
 
       {!loading && (
-        <div className="mt-3 min-h-[22px]">
+        <div className="mt-3.5 min-h-[24px]">
           {children ?? (
             showTrend ? (
               trend == null ? (
-                <p className="text-[12.5px] text-muted">No prior data</p>
+                <p className="text-[13.5px] text-muted">No prior data</p>
               ) : (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-bold tabular-nums ${
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[13px] font-bold tabular-nums ${
                     trend > 0 ? TREND_UP : trend < 0 ? TREND_DOWN : TREND_FLAT
                   }`}>
-                    {trend > 0 && <TrendingUp className="h-3 w-3" aria-hidden="true" />}
-                    {trend < 0 && <TrendingDown className="h-3 w-3" aria-hidden="true" />}
+                    {trend > 0 && <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {trend < 0 && <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}
                     {formatTrend(trend)}
                   </span>
-                  <span className="text-[12.5px] text-muted">{trendLabel}</span>
+                  <span className="text-[13.5px] text-muted">{trendLabel}</span>
                 </div>
               )
             ) : hint ? (
-              <p className="text-[12.5px] text-muted">{hint}</p>
+              <p className="text-[13.5px] text-muted">{hint}</p>
             ) : null
           )}
         </div>
@@ -128,7 +128,7 @@ const STATUS_TONES = {
 export function StatusBadge({ tone = 'neutral', children, dot = true, className = '' }) {
   const config = STATUS_TONES[tone] ?? STATUS_TONES.neutral;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-bold leading-5 ring-1 ring-inset ${config.pill} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-bold leading-6 ring-1 ring-inset ${config.pill} ${className}`}>
       {dot && <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${config.dot}`} />}
       {children}
     </span>
@@ -166,7 +166,7 @@ export function PageLayout({
           alertsLoading={alertsLoading}
           onQuickRestock={onQuickRestock}
         />
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 xl:px-10 py-5 sm:py-6 space-y-5 pb-24 lg:pb-6">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 xl:px-8 py-6 sm:py-7 space-y-6 pb-28 lg:pb-8">
           {children}
         </main>
       </div>
@@ -255,13 +255,13 @@ export function Modal({ open, onClose, title, width = 'max-w-lg', children }) {
         className={`w-full ${width} rounded-xl border border-line animate-scale-in max-h-[90vh] overflow-y-auto focus:outline-none`}
         style={{ background: 'var(--color-surface)' }}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line">
-          <h3 id={titleId} className="text-[16px] font-bold text-ink">{title}</h3>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+          <h3 id={titleId} className="text-[19px] font-bold tracking-tight text-ink">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Close dialog" className="btn-icon">
             <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '20px' }}>close</span>
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-6">{children}</div>
       </div>
     </div>
   );
@@ -274,8 +274,8 @@ export function EmptyState({ icon = 'search_off', title, message, action }) {
       <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-tint">
         <span className="material-symbols-outlined text-primary/70" style={{ fontSize: '24px' }}>{icon}</span>
       </div>
-      {title   && <p className="text-[15px] font-bold text-ink">{title}</p>}
-      {message && <p className="max-w-xs text-[13.5px] leading-relaxed text-muted">{message}</p>}
+      {title   && <p className="text-[17px] font-bold text-ink">{title}</p>}
+      {message && <p className="max-w-xs text-[15px] leading-relaxed text-muted">{message}</p>}
       {action}
     </div>
   );
@@ -376,7 +376,7 @@ export function Pagination({ page = 1, pages, total, showing, onPrev, onNext, ha
 
   return (
     <div
-      className="flex items-center justify-between px-4 py-3 text-[13px] text-muted border-t border-line tabular-nums"
+      className="flex items-center justify-between px-5 py-3.5 text-[14px] text-muted border-t border-line tabular-nums"
       style={{ background: 'var(--color-surface-low)' }}
     >
       <span className="tabular-nums">{label}</span>
@@ -385,11 +385,11 @@ export function Pagination({ page = 1, pages, total, showing, onPrev, onNext, ha
           type="button"
           disabled={prevDisabled}
           onClick={onPrev}
-          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-ink tabular-nums text-[13px] font-semibold hover:bg-surface-low disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          className="px-3.5 py-1.5 rounded-xl border border-line bg-surface text-ink tabular-nums text-[14px] font-semibold hover:bg-surface-low disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           ‹ Prev
         </button>
-        <span className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-on-primary min-w-[32px] text-center tabular-nums"
+        <span className="px-3 py-1.5 rounded-xl text-[14px] font-bold text-on-primary min-w-[34px] text-center tabular-nums"
           style={{ background: 'var(--color-primary)' }}>
           {currentPage}
         </span>
@@ -397,7 +397,7 @@ export function Pagination({ page = 1, pages, total, showing, onPrev, onNext, ha
           type="button"
           disabled={nextDisabled}
           onClick={onNext}
-          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-ink tabular-nums text-[13px] font-semibold hover:bg-surface-low disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          className="px-3.5 py-1.5 rounded-xl border border-line bg-surface text-ink tabular-nums text-[14px] font-semibold hover:bg-surface-low disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           Next ›
         </button>

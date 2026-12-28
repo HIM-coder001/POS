@@ -346,31 +346,31 @@ export default function TopNav({
           borderBottom: '1px solid var(--color-line)',
         }}
       >
-        <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 sm:min-h-[64px] sm:gap-4 sm:px-6 xl:px-10">
+        <div className="flex min-h-[68px] items-center justify-between gap-3 px-4 sm:min-h-[72px] sm:gap-4 sm:px-6 xl:px-8">
 
           {/* Title */}
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[18px] font-extrabold leading-tight tracking-tight text-ink sm:text-[20px]">
+            <h2 className="truncate text-[21px] font-extrabold leading-tight tracking-tight text-ink sm:text-[24px]">
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[12px] text-muted">{subtitle}</p>
+              <p className="mt-1 truncate text-[14px] font-medium text-muted">{subtitle}</p>
             )}
           </div>
 
           {/* Right controls */}
-          <div className="flex flex-shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="flex flex-shrink-0 items-center gap-1 sm:gap-2">
 
             {/* Global search trigger */}
             <button
               type="button"
               onClick={openSearch}
-              className="hidden h-9 w-[200px] items-center gap-2 rounded-lg border border-line bg-surface-low/60 px-3 text-[13.5px] text-muted transition-colors duration-150 hover:border-primary/30 hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[260px]"
+              className="hidden h-11 w-[210px] items-center gap-2.5 rounded-xl border border-line bg-surface-low/70 px-3.5 text-[14.5px] text-muted transition-colors duration-150 hover:border-primary/35 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[280px]"
               aria-label={`Search or jump to (${shortcutLabel})`}
             >
-              <Search className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+              <Search className="h-[18px] w-[18px] flex-shrink-0" aria-hidden="true" />
               <span className="flex-1 truncate text-left">Search or jump to…</span>
-              <kbd className="hidden items-center rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] font-bold leading-none text-muted lg:inline-flex">
+              <kbd className="hidden items-center rounded-md border border-line bg-surface px-1.5 py-1 text-[12px] font-bold leading-none text-muted lg:inline-flex">
                 {shortcutLabel}
               </kbd>
             </button>
@@ -388,15 +388,15 @@ export default function TopNav({
             <button
               type="button"
               onClick={() => navigate('/checkout')}
-              className="hidden h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3.5 text-[13.5px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 sm:inline-flex"
+              className="hidden h-11 items-center gap-2 rounded-xl border border-primary bg-primary px-4 text-[14.5px] font-bold text-on-primary shadow-sm transition-all duration-150 hover:border-primary-dark hover:bg-primary-dark hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 sm:inline-flex"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
               New Sale
             </button>
 
             {/* Online indicator */}
-            <div className="mr-1 hidden items-center gap-1.5 rounded-full border border-line bg-surface-low/60 px-2.5 py-1.5 text-[12px] font-bold text-muted xl:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            <div className="mr-1 hidden items-center gap-2 rounded-full border border-line bg-surface-low/60 px-3 py-2 text-[13px] font-bold text-muted xl:flex">
+              <span className="h-2 w-2 rounded-full bg-primary" />
               Online
             </div>
 
@@ -542,7 +542,7 @@ export default function TopNav({
                 aria-haspopup="menu"
                 aria-expanded={showProfileMenu}
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[13px] font-bold text-on-primary">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-[14.5px] font-extrabold text-on-primary">
                   {user?.name?.[0]?.toUpperCase() || 'U'}
                 </span>
                 <ChevronDown className="hidden h-3.5 w-3.5 text-muted sm:block" aria-hidden="true" />
