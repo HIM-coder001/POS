@@ -1,20 +1,60 @@
 const express = require('express');
+const logger = require('../utils/logger');
 const router = express.Router();
-const { body } = require('express-validator');
+const { z } = require('zod');
 const Expense = require('../models/Expense');
 const { protect, adminOnly } = require('../middleware/auth');
-const validate = require('../middleware/validate');
+const { validateBody, validateQuery } = require('../middleware/zodValidate');
+const { requiredNumber, dateParam } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
+const { round2 } = require('../utils/money');
+const { dayBoundsEAT } = require('../utils/dates');
+
+const isoDateString = (message) =>
+  z.string().trim().min(1, message).max(40)
+    .regex(/^\d{4}-\d{2}-\d{2}/, 'Date must be a valid ISO 8601 date')
+    .refine((value) => !Number.isNaN(Date.parse(value)), message);
+
+const expenseCreateSchema = z.object({
+  category: z.string().trim().min(1, 'Category is required').max(100, 'Category must be at most 100 characters'),
+  description: z.string().max(500, 'Description must be at most 500 characters').optional(),
+  amount: requiredNumber({
+    min: 0.01,
+    max: 999999999.99,
+    message: 'Amount must be a number between 0.01 and 999999999.99',
+  }),
+  date: isoDateString('Date is required'),
+}).strip();
+
+const expenseUpdateSchema = expenseCreateSchema.partial();
+
+const expenseQuerySchema = z.object({
+  from: dateParam,
+  to: dateParam,
+  dateFrom: dateParam,
+  dateTo: dateParam,
+  startDate: dateParam,
+  endDate: dateParam,
+}).strip();
 
 // GET /api/expenses — list all expenses sorted by date descending
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, validateQuery(expenseQuerySchema), async (req, res) => {
   try {
-    const expenses = await Expense.find(tenantFilter(req.user))
+    const filter = tenantFilter(req.user);
+    const startStr = req.query.from || req.query.dateFrom || req.query.startDate;
+    const endStr = req.query.to || req.query.dateTo || req.query.endDate;
+    if (startStr || endStr) {
+      filter.date = {};
+      if (startStr) filter.date.$gte = dayBoundsEAT(startStr.slice(0, 10)).start;
+      if (endStr) filter.date.$lte = dayBoundsEAT(endStr.slice(0, 10)).end;
+    }
+    const expenses = await Expense.find(filter)
       .populate('createdBy', 'name')
       .sort({ date: -1 });
     res.json(expenses);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
@@ -23,23 +63,7 @@ router.post(
   '/',
   protect,
   adminOnly,
-  [
-    body('category')
-      .notEmpty().withMessage('Category is required')
-      .isString().withMessage('Category must be a string')
-      .isLength({ max: 100 }).withMessage('Category must be at most 100 characters'),
-    body('description')
-      .optional()
-      .isString().withMessage('Description must be a string')
-      .isLength({ max: 500 }).withMessage('Description must be at most 500 characters'),
-    body('amount')
-      .notEmpty().withMessage('Amount is required')
-      .isFloat({ min: 0.01, max: 999999999.99 }).withMessage('Amount must be a number between 0.01 and 999999999.99'),
-    body('date')
-      .notEmpty().withMessage('Date is required')
-      .isISO8601().withMessage('Date must be a valid ISO 8601 date'),
-  ],
-  validate,
+  validateBody(expenseCreateSchema),
   async (req, res) => {
     try {
       const { category, description, amount, date } = req.body;
@@ -47,7 +71,7 @@ router.post(
       const expense = new Expense({
         category,
         description,
-        amount,
+        amount: round2(amount),
         date,
         branch: req.user.branch,
         businessId: businessIdOf(req.user),
@@ -59,10 +83,33 @@ router.post(
 
       res.status(201).json(expense);
     } catch (error) {
-      res.status(500).json({ message: error.message });
+      logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+      res.status(500).json({ message: 'Internal Server Error' });
     }
   }
 );
+
+// PUT /api/expenses/:id — update an expense (admin/manager only)
+router.put('/:id', protect, adminOnly, validateBody(expenseUpdateSchema), async (req, res) => {
+  try {
+    const updates = {};
+    for (const key of ['category', 'description', 'amount', 'date']) {
+      if (req.body[key] !== undefined) {
+        updates[key] = key === 'amount' ? round2(req.body[key]) : req.body[key];
+      }
+    }
+    const expense = await Expense.findOneAndUpdate(
+      { _id: req.params.id, ...tenantFilter(req.user) },
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+    if (!expense) return res.status(404).json({ message: 'Expense not found' });
+    res.json(expense);
+  } catch (error) {
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
+  }
+});
 
 // DELETE /api/expenses/:id — delete an expense by ID (admin/manager only)
 router.delete('/:id', protect, adminOnly, async (req, res) => {
@@ -73,7 +120,8 @@ router.delete('/:id', protect, adminOnly, async (req, res) => {
     }
     res.json({ message: 'Expense deleted' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 

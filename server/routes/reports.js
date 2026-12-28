@@ -7,7 +7,10 @@ const Expense = require('../models/Expense');
 const Customer = require('../models/Customer');
 const StockMovement = require('../models/StockMovement');
 const EODReconciliation = require('../models/EODReconciliation');
+const { z } = require('zod');
 const { protect, adminOnly } = require('../middleware/auth');
+const { validateBody, validateQuery } = require('../middleware/zodValidate');
+const { emptyToUndefined, pageParam, limitParam, searchParam } = require('../validators/common');
 const logger = require('../utils/logger');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { round2 } = require('../utils/money');
@@ -16,6 +19,70 @@ const {
 } = require('../utils/dates');
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const isCalendarDateString = (value) => {
+  const dayPart = String(value).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayPart)) return false;
+  const [y, m, d] = dayPart.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
+
+const queryDate = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().max(40).refine(isCalendarDateString, 'Invalid date').optional()
+);
+
+const periodParam = z.preprocess(
+  emptyToUndefined,
+  z.enum(['day', 'daily', 'week', 'weekly', 'month', 'monthly', 'quarter']).optional()
+);
+
+const rangeQuerySchema = z.object({ from: queryDate, to: queryDate, period: periodParam }).strip();
+
+const salesQuerySchema = rangeQuerySchema.extend({ page: pageParam(1), limit: limitParam(100, 20) });
+
+const inventoryQuerySchema = z.object({
+  search: searchParam,
+  category: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+  page: pageParam(1),
+  limit: limitParam(100, 20),
+}).strip();
+
+const auditQuerySchema = rangeQuerySchema.extend({
+  search: searchParam,
+  action: z.preprocess(emptyToUndefined, z.string().max(40).optional()),
+  entity: z.preprocess(emptyToUndefined, z.string().max(40).optional()),
+  page: pageParam(1),
+  limit: limitParam(100, 20),
+});
+
+const eodDateQuerySchema = z.object({ date: queryDate }).strip();
+
+const eodListQuerySchema = z.object({
+  from: queryDate,
+  to: queryDate,
+  page: pageParam(1),
+  limit: limitParam(100, 30),
+}).strip();
+
+const eodReconcileBodySchema = z.object({
+  date: z.string().trim().max(10).optional(),
+  physicalCash: z.union([z.number(), z.string()]).optional(),
+  physicalCard: z.union([z.number(), z.string()]).optional(),
+  physicalMpesa: z.union([z.number(), z.string()]).optional(),
+  notes: z.string().max(500).optional(),
+  closedBy: z.string().max(100).optional(),
+}).strip();
+
+const checkEodDateFormat = (req, res, next) => {
+  const raw = req.body && req.body.date ? String(req.body.date).slice(0, 10) : null;
+  if (raw && !isCalendarDateString(raw)) {
+    return res.status(400).json({ message: 'date must be in YYYY-MM-DD format' });
+  }
+  return next();
+};
 
 function buildDateRange(from, to, period) {
   if (from && to) {
@@ -33,7 +100,7 @@ function buildDateRange(from, to, period) {
   if (period === 'quarter') {
     const [y, m] = todayStr.split('-').map(Number);
     startDate = new Date(Date.UTC(y, m - 3, 1) - 3 * 60 * 60 * 1000);
-  } else if (period === 'week') {
+  } else if (period === 'week' || period === 'weekly') {
     startDate = dayBoundsEAT(addDays(todayStr, -7)).start;
   } else {
     startDate = monthBoundsEAT().start;
@@ -65,7 +132,7 @@ const saleProfitPipeline = (match) => ([
   },
 ]);
 
-router.get('/', protect, adminOnly, async (req, res) => {
+router.get('/', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { period = 'month', from, to } = req.query;
@@ -169,7 +236,7 @@ router.get('/', protect, adminOnly, async (req, res) => {
         totalCost: round2(rawStats.totalCost || 0),
         grossProfit,
         txCount: rawStats.txCount || 0,
-        avgTransaction: rawStats.avgTransaction || 0,
+        avgTransaction: round2(rawStats.avgTransaction || 0),
       },
       categoryBreakdown,
       bestSellers,
@@ -184,11 +251,9 @@ router.get('/', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/sales', protect, adminOnly, async (req, res) => {
+router.get('/sales', protect, adminOnly, validateQuery(salesQuerySchema), async (req, res) => {
   try {
-    const { from, to, period = 'month' } = req.query;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const { from, to, period = 'month', page, limit } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
     const match = { ...tenantFilter(req.user), createdAt: { $gte: startDate, $lte: endDate }, status: 'completed' };
     const total = await Sale.countDocuments(match);
@@ -199,7 +264,7 @@ router.get('/sales', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/daily-sales', protect, adminOnly, async (req, res) => {
+router.get('/daily-sales', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -225,7 +290,7 @@ router.get('/daily-sales', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/end-of-day', protect, adminOnly, async (req, res) => {
+router.get('/end-of-day', protect, adminOnly, validateQuery(eodDateQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { date } = req.query;
@@ -244,11 +309,9 @@ router.get('/end-of-day', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/inventory', protect, adminOnly, async (req, res) => {
+router.get('/inventory', protect, adminOnly, validateQuery(inventoryQuerySchema), async (req, res) => {
   try {
-    const { search, category } = req.query;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const { search, category, page, limit } = req.query;
     const query = tenantFilter(req.user, { isActive: true });
     if (search) {
       const safe = escapeRegex(search);
@@ -263,7 +326,7 @@ router.get('/inventory', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/purchases', protect, adminOnly, async (req, res) => {
+router.get('/purchases', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -305,7 +368,7 @@ router.get('/purchases', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/expenses', protect, adminOnly, async (req, res) => {
+router.get('/expenses', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -331,7 +394,7 @@ router.get('/expenses', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/customers', protect, adminOnly, async (req, res) => {
+router.get('/customers', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -370,7 +433,7 @@ router.get('/customers', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/pnl', protect, adminOnly, async (req, res) => {
+router.get('/pnl', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -453,12 +516,10 @@ router.get('/pnl', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/audit-trail', protect, adminOnly, async (req, res) => {
+router.get('/audit-trail', protect, adminOnly, validateQuery(auditQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
-    const { from, to, period = 'month', search, action, entity } = req.query;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const { from, to, period = 'month', search, action, entity, page, limit } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
 
     if (entity && entity !== 'all' && String(entity).toLowerCase() !== 'sale') {
@@ -535,7 +596,7 @@ const paymentComponentExpr = (method) => ({
   ],
 });
 
-router.post('/eod-reconcile', protect, adminOnly, async (req, res) => {
+router.post('/eod-reconcile', protect, adminOnly, checkEodDateFormat, validateBody(eodReconcileBodySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { date, physicalCash, physicalCard, physicalMpesa, notes, closedBy } = req.body;
@@ -623,11 +684,9 @@ router.post('/eod-reconcile', protect, adminOnly, async (req, res) => {
   }
 });
 
-router.get('/eod-reconcile', protect, adminOnly, async (req, res) => {
+router.get('/eod-reconcile', protect, adminOnly, validateQuery(eodListQuerySchema), async (req, res) => {
   try {
-    const { from, to } = req.query;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
+    const { from, to, page, limit } = req.query;
     const query = tenantFilter(req.user);
     if (from || to) {
       query.date = {};

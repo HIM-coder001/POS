@@ -1,16 +1,40 @@
 const express = require('express');
 const router = express.Router();
+const { z } = require('zod');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
 const { protect, adminOnly } = require('../middleware/auth');
+const { validateBody, validateQuery } = require('../middleware/zodValidate');
+const { searchParam } = require('../validators/common');
 const { businessFilter, businessIdOf, tenantFilter } = require('../utils/tenant');
+const { escapeRegex } = require('../utils/pagination');
 
-const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const categoryCreateSchema = z.object({
+  name: z.string().trim().min(1, 'Category name is required').max(100),
+  description: z.string().max(500).optional(),
+}).strip();
+
+const categoryUpdateSchema = categoryCreateSchema.partial();
+
+const categoryQuerySchema = z.object({
+  search: searchParam,
+}).strip();
+
+const requireCategoryName = (req, res, next) => {
+  if (!req.body || typeof req.body.name !== 'string' || !req.body.name.trim()) {
+    return res.status(400).json({ message: 'Category name is required' });
+  }
+  return next();
+};
 
 // GET /api/categories — list all active categories with product count
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, validateQuery(categoryQuerySchema), async (req, res) => {
   try {
-    const categories = await Category.find(businessFilter(req.user, { isActive: true })).sort({ name: 1 });
+    const filter = businessFilter(req.user, { isActive: true });
+    if (req.query.search) {
+      filter.name = { $regex: escapeRegex(req.query.search), $options: 'i' };
+    }
+    const categories = await Category.find(filter).sort({ name: 1 });
 
     // Attach product count to each category (current branch)
     const withCounts = await Promise.all(
@@ -27,11 +51,10 @@ router.get('/', protect, async (req, res) => {
 });
 
 // POST /api/categories — create a new category
-router.post('/', protect, adminOnly, async (req, res) => {
+router.post('/', protect, adminOnly, requireCategoryName, validateBody(categoryCreateSchema), async (req, res) => {
   try {
-    const { name, description } = req.body;
-    if (!name || !String(name).trim()) return res.status(400).json({ message: 'Category name is required' });
-    const cleanName = String(name).trim();
+    const { description } = req.body;
+    const cleanName = req.body.name.trim();
 
     const existing = await Category.findOne(businessFilter(req.user, {
       name: { $regex: `^${escapeRegex(cleanName)}$`, $options: 'i' },
@@ -50,7 +73,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
 });
 
 // PUT /api/categories/:id — update category name/description
-router.put('/:id', protect, adminOnly, async (req, res) => {
+router.put('/:id', protect, adminOnly, validateBody(categoryUpdateSchema), async (req, res) => {
   try {
     const { name, description } = req.body;
     const category = await Category.findOne(businessFilter(req.user, { _id: req.params.id }));

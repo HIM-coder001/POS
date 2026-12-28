@@ -5,7 +5,9 @@ const Product = require('../models/Product');
 const Purchase = require('../models/Purchase');
 const Expense = require('../models/Expense');
 const Customer = require('../models/Customer');
+const { z } = require('zod');
 const { protect, adminOnly } = require('../middleware/auth');
+const { validateQuery } = require('../middleware/zodValidate');
 const { tenantFilter } = require('../utils/tenant');
 const { round2 } = require('../utils/money');
 const {
@@ -13,7 +15,7 @@ const {
 } = require('../utils/dates');
 
 // GET /api/dashboard
-router.get('/', protect, adminOnly, async (req, res) => {
+router.get('/', protect, adminOnly, validateQuery(z.object({}).strip()), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
 

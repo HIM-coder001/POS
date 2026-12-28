@@ -1,18 +1,76 @@
 const express = require('express');
+const logger = require('../utils/logger');
 const router = express.Router();
 const mongoose = require('mongoose');
-const { body } = require('express-validator');
+const { z } = require('zod');
 const Purchase = require('../models/Purchase');
 const Supplier = require('../models/Supplier');
 const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
 const { protect, adminOnly } = require('../middleware/auth');
-const validate = require('../middleware/validate');
+const { validateBody } = require('../middleware/zodValidate');
+const { emptyToUndefined, objectId, requiredNumber, optionalNumber } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
-const { round2 } = require('../utils/money');
+const { round2, toCents, fromCents, sumCents } = require('../utils/money');
 
 const PURCHASE_STATUSES = ['draft', 'sent', 'partial', 'received', 'cancelled'];
 const PAYMENT_METHODS = ['cash', 'bank', 'mobile_money', 'card', 'credit', 'mixed'];
+
+const isoDateString = (message) =>
+  z.string().trim().min(1, message).max(40)
+    .regex(/^\d{4}-\d{2}-\d{2}/, message)
+    .refine((value) => !Number.isNaN(Date.parse(value)), message);
+
+const optionalDateString = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().max(40)
+    .regex(/^\d{4}-\d{2}-\d{2}/, 'Invalid date format')
+    .refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid date')
+    .optional()
+);
+
+const purchaseItemSchema = z.object({
+  productId: z.preprocess(emptyToUndefined, objectId.optional()),
+  product: z.preprocess(emptyToUndefined, objectId.optional()),
+  productName: z.string().trim().min(1, 'Each item must have a product name').max(200),
+  quantity: requiredNumber({ int: true, min: 1, message: 'Each item quantity must be an integer >= 1' }),
+  unitCost: requiredNumber({ min: 0.01, max: 1e12, message: 'Each item unit cost must be a number > 0' }),
+  quantityReceived: optionalNumber({ min: 0, max: 1e12 }),
+  batchNumber: z.string().max(100).optional(),
+  expiryDate: optionalDateString,
+}).strip();
+
+const purchaseCreateSchema = z.object({
+  supplier: objectId,
+  items: z.array(purchaseItemSchema).min(1, 'Items must be a non-empty array'),
+  purchaseDate: isoDateString('Purchase date must be a valid ISO 8601 date'),
+  status: z.string().max(30).optional(),
+  paymentMethod: z.string().max(40).optional(),
+  paidAmount: optionalNumber({ max: 1e12 }),
+  taxAmount: optionalNumber({ max: 1e12 }),
+  shippingCost: optionalNumber({ max: 1e12 }),
+  additionalCharges: optionalNumber({ max: 1e12 }),
+  discountAmount: optionalNumber({ max: 1e12 }),
+  amountReceived: optionalNumber({ max: 1e12 }),
+  dueDate: optionalDateString,
+  expectedDeliveryDate: optionalDateString,
+  referenceNumber: z.string().trim().max(120).optional(),
+  warehouse: z.string().max(120).optional(),
+  location: z.string().max(120).optional(),
+  supplierInvoiceNumber: z.string().trim().max(120).optional(),
+  notes: z.string().max(2000).optional(),
+  internalNotes: z.string().max(2000).optional(),
+  attachments: z.array(z.object({
+    name: z.string().max(255).optional(),
+    url: z.string().max(1500).optional(),
+    type: z.string().max(100).optional(),
+  }).strip()).max(20).optional(),
+}).strip();
+
+const purchasePaymentSchema = z.object({
+  amount: z.unknown(),
+  paymentMethod: z.string().max(40).optional(),
+}).strip();
 
 const derivePaymentStatus = (paidAmount, totalCost) => {
   if (paidAmount <= 0) return 'unpaid';
@@ -31,7 +89,8 @@ router.get('/', protect, async (req, res) => {
 
     res.json(purchases);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
@@ -80,7 +139,8 @@ router.get('/summary', protect, adminOnly, async (req, res) => {
       bySupplier,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
@@ -88,26 +148,7 @@ router.post(
   '/',
   protect,
   adminOnly,
-  [
-    body('supplier')
-      .notEmpty().withMessage('Supplier is required')
-      .isMongoId().withMessage('Supplier must be a valid ID'),
-    body('items')
-      .isArray({ min: 1 }).withMessage('Items must be a non-empty array'),
-    body('items.*.productName')
-      .notEmpty().withMessage('Each item must have a product name'),
-    body('items.*.productId')
-      .optional()
-      .isMongoId().withMessage('Each item productId must be a valid ID'),
-    body('items.*.quantity')
-      .isInt({ min: 1 }).withMessage('Each item quantity must be an integer >= 1'),
-    body('items.*.unitCost')
-      .isFloat({ gt: 0 }).withMessage('Each item unit cost must be a number > 0'),
-    body('purchaseDate')
-      .notEmpty().withMessage('Purchase date is required')
-      .isISO8601().withMessage('Purchase date must be a valid ISO 8601 date'),
-  ],
-  validate,
+  validateBody(purchaseCreateSchema),
   async (req, res) => {
     let session = null;
     try {
@@ -166,7 +207,7 @@ router.post(
         }
 
         normalizedItems.push({
-          product: item.productId || undefined,
+          product: item.productId || item.product || undefined,
           productName: String(item.productName || '').trim(),
           quantity,
           unitCost,
@@ -177,11 +218,12 @@ router.post(
         });
       }
 
-      const itemsSubtotal = round2(
-        normalizedItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0)
+      const itemsSubtotalCents = sumCents(
+        normalizedItems.map((item) => toCents(item.unitCost) * Math.trunc(item.quantity))
       );
-      const charges = round2(taxAmount + shippingCost + additionalCharges - discountAmount);
-      const expectedTotal = round2(Math.max(0, itemsSubtotal + charges));
+      const itemsSubtotal = fromCents(itemsSubtotalCents);
+      const chargesCents = toCents(taxAmount) + toCents(shippingCost) + toCents(additionalCharges) - toCents(discountAmount);
+      const expectedTotal = fromCents(Math.max(0, itemsSubtotalCents + chargesCents));
       if (paidAmount > expectedTotal + 0.01) {
         return res.status(400).json({ message: 'paidAmount cannot exceed the purchase total' });
       }
@@ -297,7 +339,7 @@ router.post(
 );
 
 // ── PUT /api/purchases/:id/payment — record a supplier payment ────────────────
-router.put('/:id/payment', protect, adminOnly, async (req, res) => {
+router.put('/:id/payment', protect, adminOnly, validateBody(purchasePaymentSchema), async (req, res) => {
   try {
     const purchase = await Purchase.findOne({ _id: req.params.id, ...tenantFilter(req.user) });
     if (!purchase) return res.status(404).json({ message: 'Purchase not found' });
@@ -308,7 +350,7 @@ router.put('/:id/payment', protect, adminOnly, async (req, res) => {
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ message: 'A positive payment amount is required' });
     }
-    const outstanding = round2(Math.max(0, purchase.totalCost - (Number(purchase.paidAmount) || 0)));
+    const outstanding = fromCents(Math.max(0, toCents(purchase.totalCost) - toCents(purchase.paidAmount || 0)));
     if (amount > outstanding + 0.01) {
       return res.status(400).json({ message: `Payment exceeds outstanding balance of KES ${outstanding.toLocaleString()}` });
     }
@@ -318,8 +360,8 @@ router.put('/:id/payment', protect, adminOnly, async (req, res) => {
       }
       purchase.paymentMethod = req.body.paymentMethod;
     }
-    purchase.paidAmount = round2((Number(purchase.paidAmount) || 0) + amount);
-    purchase.balanceDue = round2(Math.max(0, purchase.totalCost - purchase.paidAmount));
+    purchase.paidAmount = fromCents(toCents(purchase.paidAmount || 0) + toCents(amount));
+    purchase.balanceDue = fromCents(Math.max(0, toCents(purchase.totalCost) - toCents(purchase.paidAmount)));
     purchase.paymentStatus = derivePaymentStatus(purchase.paidAmount, purchase.totalCost);
     await purchase.save();
 
