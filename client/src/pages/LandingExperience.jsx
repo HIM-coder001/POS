@@ -83,15 +83,15 @@ export default function LandingExperience() {
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#f7faf7] font-sans text-slate-900" style={{
-      '--color-primary': '#16804b', '--color-primary-rgb': '22, 128, 75',
-      '--color-primary-container': '#11683d', '--color-primary-container-rgb': '17, 104, 61',
-      '--color-on-primary': '#ffffff', '--color-canvas': '#f7faf7', '--color-canvas-rgb': '247, 250, 247',
-      '--color-surface': '#ffffff', '--color-surface-rgb': '255, 255, 255', '--color-surface-low': '#f1f6f2',
-      '--color-surface-low-rgb': '241, 246, 242', '--color-surface-container': '#eaf2ec', '--color-surface-container-rgb': '234, 242, 236',
-      '--color-surface-high': '#e2ece5', '--color-surface-high-rgb': '226, 236, 229', '--color-surface-highest': '#d8e5dc',
-      '--color-surface-highest-rgb': '216, 229, 220', '--color-ink': '#14231a', '--color-ink-rgb': '20, 35, 26',
-      '--color-muted': '#64736a', '--color-muted-rgb': '100, 115, 106', '--color-line': '#e1e9e3',
-      '--color-line-rgb': '225, 233, 227', '--color-outline': '#cbd8ce', '--color-outline-rgb': '203, 216, 206',
+      '--color-primary': '#16804b', '--color-primary-rgb': '22 128 75',
+      '--color-primary-container': '#11683d', '--color-primary-container-rgb': '17 104 61',
+      '--color-on-primary': '#ffffff', '--color-canvas': '#f7faf7', '--color-canvas-rgb': '247 250 247',
+      '--color-surface': '#ffffff', '--color-surface-rgb': '255 255 255', '--color-surface-low': '#f1f6f2',
+      '--color-surface-low-rgb': '241 246 242', '--color-surface-container': '#eaf2ec', '--color-surface-container-rgb': '234 242 236',
+      '--color-surface-high': '#e2ece5', '--color-surface-high-rgb': '226 236 229', '--color-surface-highest': '#d8e5dc',
+      '--color-surface-highest-rgb': '216 229 220', '--color-ink': '#14231a', '--color-ink-rgb': '20 35 26',
+      '--color-muted': '#64736a', '--color-muted-rgb': '100 115 106', '--color-line': '#e1e9e3',
+      '--color-line-rgb': '225 233 227', '--color-outline': '#cbd8ce', '--color-outline-rgb': '203 216 206',
     }}>
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
         <div className="section-shell flex h-[72px] items-center justify-between gap-6">

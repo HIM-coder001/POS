@@ -77,7 +77,7 @@ export function getBrandThemeStyle(brandColor) {
 
   const vars = {
     '--color-primary': brandColor,
-    '--color-primary-rgb': `${r}, ${g}, ${b}`,
+    '--color-primary-rgb': `${r} ${g} ${b}`,
     '--color-on-primary': luminance > 0.45 ? DUKA_PALETTE.ink : '#ffffff',
   };
   const primaryContainer = isDefaultBrand
@@ -87,10 +87,10 @@ export function getBrandThemeStyle(brandColor) {
   const [pcr, pcg, pcb] = hexToRgb(primaryContainer);
   const [opcr, opcg, opcb] = hexToRgb(onPrimaryContainer);
   vars['--color-primary-container'] = primaryContainer;
-  vars['--color-primary-container-rgb'] = `${pcr}, ${pcg}, ${pcb}`;
+  vars['--color-primary-container-rgb'] = `${pcr} ${pcg} ${pcb}`;
   vars['--color-primary-dark'] = primaryContainer;
   vars['--color-on-primary-container'] = onPrimaryContainer;
-  vars['--color-on-primary-container-rgb'] = `${opcr}, ${opcg}, ${opcb}`;
+  vars['--color-on-primary-container-rgb'] = `${opcr} ${opcg} ${opcb}`;
   vars['--color-primary-fixed'] = adjustLightness(brandColor, 0.80);
   vars['--color-primary-fixed-dim'] = adjustLightness(brandColor, 0.55);
   vars['--color-inverse-primary'] = adjustLightness(brandColor, 0.55);

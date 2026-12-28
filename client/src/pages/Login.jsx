@@ -363,9 +363,9 @@ function OtpStep({ otpData, onBack, onVerified }) {
             className="w-[50px] h-[58px] text-center text-[22px] font-black rounded-2xl border-2 outline-none transition-all"
             style={{
               borderColor:error?'#ef4444':digit?'var(--color-primary)':'rgba(0,0,0,0.10)',
-              background:digit?'rgba(var(--color-primary-rgb),0.05)':'white',
+              background:digit?'rgb(var(--color-primary-rgb) / 0.05)':'white',
               color:digit?'var(--color-primary)':'#191c1e',
-              boxShadow:digit?'0 0 0 3px rgba(var(--color-primary-rgb),0.10)':'none',
+              boxShadow:digit?'0 0 0 3px rgb(var(--color-primary-rgb) / 0.10)':'none',
             }} />
         ))}
       </div>
