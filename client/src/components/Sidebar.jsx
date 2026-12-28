@@ -5,11 +5,11 @@ import { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
   Activity, BarChart3, Boxes, ChevronDown, CircleUserRound, CreditCard, Grid2X2,
-  LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, ReceiptText,
+  Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, ReceiptText,
   Settings, ShoppingBag, ShoppingCart, Store, Truck, Users, Wallet, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Activity, settings: Settings, grid_view: Grid2X2, storefront: Store, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Activity, settings: Settings, grid_view: Grid2X2, storefront: Store, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -47,6 +47,7 @@ const NAV = [
   {
     title: 'Finance',
     items: [
+      { to: '/finance',  icon: 'account_balance', label: 'Finance',  roles: ['admin', 'manager'] },
       { to: '/reports',  icon: 'analytics', label: 'Reports',  roles: ['admin', 'manager'] },
       { to: '/payments', icon: 'payments',  label: 'Payments', roles: ['admin', 'manager', 'cashier'] },
       { to: '/expenses', icon: 'money_off', label: 'Expenses', roles: ['admin', 'manager'] },

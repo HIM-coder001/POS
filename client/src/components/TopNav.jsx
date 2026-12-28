@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, ChevronDown, LogOut, Moon, Plus, Search, Settings as SettingsIcon,
   Sun, UserRound,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import api from '../services/api';
 
 const ALL_ROLES = ['admin', 'manager', 'cashier'];
 const MANAGER_ROLES = ['admin', 'manager'];
@@ -24,12 +25,15 @@ const COMMANDS = [
   { group: 'Pages', label: 'Purchases', hint: 'Purchase orders and receiving', icon: 'shopping_cart', to: '/purchases', keywords: 'purchase orders suppliers receiving', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Suppliers', hint: 'Supplier directory', icon: 'local_shipping', to: '/suppliers', keywords: 'vendors suppliers', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Reports', hint: 'Sales and inventory analytics', icon: 'analytics', to: '/reports', keywords: 'analytics export insights', roles: MANAGER_ROLES },
+  { group: 'Pages', label: 'Finance', hint: 'Cash reconciliation and register audit', icon: 'account_balance', to: '/finance', keywords: 'finance cash reconciliation register till drawer', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Payments', hint: 'Payment records', icon: 'payments', to: '/payments', keywords: 'mpesa cash card transactions', roles: ALL_ROLES },
   { group: 'Pages', label: 'Expenses', hint: 'Track operating expenses', icon: 'money_off', to: '/expenses', keywords: 'costs spending bills', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Profile', hint: 'Your account details', icon: 'account_circle', to: '/profile', keywords: 'account user me', roles: ALL_ROLES },
   { group: 'Pages', label: 'Plans', hint: 'Subscription and billing', icon: 'workspace_premium', to: '/plans', keywords: 'subscription billing plan', roles: ['admin'] },
   { group: 'Pages', label: 'Settings', hint: 'Workspace and store settings', icon: 'settings', to: '/settings', keywords: 'preferences store configuration', roles: MANAGER_ROLES },
 ];
+
+const PALETTE_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function TopNav({
   title,
@@ -43,44 +47,116 @@ export default function TopNav({
   const { user, logout } = useAuth();
   const { mode, toggleMode } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [liveResults, setLiveResults] = useState({ products: [], customers: [] });
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [selfAlerts, setSelfAlerts] = useState([]);
+  const [selfLoaded, setSelfLoaded] = useState(false);
+
+  const [isMac] = useState(() => {
+    if (typeof navigator === 'undefined') return false;
+    const probe = `${navigator.platform || ''} ${navigator.userAgent || ''}`;
+    return /Mac|iPhone|iPad|iPod/i.test(probe);
+  });
+  const shortcutLabel = isMac ? '⌘K' : 'Ctrl K';
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
   const searchInputRef = useRef(null);
+  const paletteRef = useRef(null);
+  const paletteListRef = useRef(null);
+  const lastTriggerRef = useRef(null);
+  const reqIdRef = useRef(0);
+  const prevPathRef = useRef(location.pathname);
 
   const role = user?.role || 'cashier';
+  const canFetchStock = user?.role === 'admin' || user?.role === 'manager';
+  const shouldSelfFetchStock = lowStockCount === undefined && canFetchStock;
   const hasStockData = lowStockCount !== undefined && lowStockCount !== null;
-  const lowStockTotal = Number(lowStockCount || 0);
+  const effectiveAlerts = stockAlerts.length > 0 ? stockAlerts : selfAlerts;
+  const lowStockTotal = Number(lowStockCount != null ? lowStockCount : selfAlerts.length) || 0;
+  const effectiveAlertsLoading = alertsLoading || (shouldSelfFetchStock && !selfLoaded);
   const canManageSettings = MANAGER_ROLES.includes(role);
   const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
 
-  // ── Keyboard shortcuts ──────────────────────────────────────────────────────
+  // ── Low-stock self fetch (when parent doesn't supply lowStockCount) ─────────
+  useEffect(() => {
+    if (!shouldSelfFetchStock) return undefined;
+    let active = true;
+
+    const fetchLowStock = () => {
+      api.get('/products/low-stock')
+        .then(({ data }) => {
+          if (!active) return;
+          const items = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.products) ? data.products : [];
+          setSelfAlerts(items);
+          setSelfLoaded(true);
+        })
+        .catch(() => {
+          if (active) setSelfLoaded(true);
+        });
+    };
+
+    fetchLowStock();
+    const interval = window.setInterval(fetchLowStock, 60000);
+    window.addEventListener('focus', fetchLowStock);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', fetchLowStock);
+    };
+  }, [shouldSelfFetchStock]);
+
+  const openSearch = useCallback((event) => {
+    const trigger = event?.currentTarget || (typeof document !== 'undefined' ? document.activeElement : null);
+    if (trigger && trigger !== document.body) lastTriggerRef.current = trigger;
+    setQuery('');
+    setActiveIndex(0);
+    setShowNotifs(false);
+    setShowProfileMenu(false);
+    setSearchOpen(true);
+  }, []);
+
+  const closeSearch = useCallback(({ restoreFocus = false } = {}) => {
+    setSearchOpen(false);
+    setQuery('');
+    if (restoreFocus && lastTriggerRef.current) {
+      const target = lastTriggerRef.current;
+      window.setTimeout(() => target?.isConnected !== false && target?.focus?.(), 0);
+    }
+  }, []);
+
+  // ── Global Ctrl/Cmd+K shortcut ───────────────────────────────────────────────
   useEffect(() => {
     const handler = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setQuery('');
-        setActiveIndex(0);
-        setShowNotifs(false);
-        setShowProfileMenu(false);
-        setSearchOpen(true);
-        return;
+        openSearch();
       }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [openSearch]);
+
+  useEffect(() => {
+    if (searchOpen) return undefined;
+    const handler = (event) => {
       if (event.key === 'Escape') {
-        setSearchOpen(false);
         setShowNotifs(false);
         setShowProfileMenu(false);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [searchOpen]);
 
   useEffect(() => {
     const handler = (event) => {
@@ -91,11 +167,28 @@ export default function TopNav({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  // Lock scroll & focus input while palette is open
   useEffect(() => {
     if (!searchOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const timer = window.setTimeout(() => searchInputRef.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [searchOpen]);
+
+  // Close palette on route change
+  useEffect(() => {
+    if (prevPathRef.current === location.pathname) return undefined;
+    prevPathRef.current = location.pathname;
+    const timer = window.setTimeout(() => {
+      setSearchOpen(false);
+      setQuery('');
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname]);
 
   const filteredCommands = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -106,36 +199,127 @@ export default function TopNav({
     });
   }, [query, role]);
 
-  const openSearch = () => {
-    setQuery('');
-    setActiveIndex(0);
-    setShowNotifs(false);
-    setShowProfileMenu(false);
-    setSearchOpen(true);
-  };
+  // ── Debounced live search for products & customers ─────────────────────────
+  const trimmedQuery = query.trim();
 
-  const closeSearch = () => {
+  useEffect(() => {
+    if (!searchOpen || trimmedQuery.length < 2) {
+      const timer = window.setTimeout(() => {
+        setLiveResults({ products: [], customers: [] });
+        setLiveLoading(false);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    const timer = window.setTimeout(async () => {
+      const reqId = ++reqIdRef.current;
+      setLiveLoading(true);
+      const [prodRes, custRes] = await Promise.all([
+        api.get('/products', { params: { search: trimmedQuery, limit: 5 } }).catch(() => null),
+        api.get('/customers', { params: { search: trimmedQuery, limit: 5 } }).catch(() => null),
+      ]);
+      if (reqIdRef.current !== reqId) return;
+      const prodData = prodRes?.data;
+      const custData = custRes?.data;
+      const products = Array.isArray(prodData)
+        ? prodData
+        : Array.isArray(prodData?.products) ? prodData.products : [];
+      const customers = Array.isArray(custData)
+        ? custData
+        : Array.isArray(custData?.customers) ? custData.customers : [];
+      setLiveResults({ products: products.slice(0, 5), customers: customers.slice(0, 5) });
+      setLiveLoading(false);
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+      reqIdRef.current += 1;
+    };
+  }, [trimmedQuery, searchOpen]);
+
+  const sections = useMemo(() => {
+    const result = [];
+    for (const group of ['Quick actions', 'Pages']) {
+      const cmds = filteredCommands.filter(command => command.group === group);
+      if (cmds.length) {
+        result.push({
+          label: group,
+          items: cmds.map(command => ({ key: `cmd-${group}-${command.label}`, type: 'command', data: command })),
+        });
+      }
+    }
+    if (trimmedQuery.length >= 2) {
+      if (liveResults.products.length) {
+        result.push({
+          label: 'Products',
+          items: liveResults.products.map(p => ({ key: `prod-${p._id}`, type: 'product', data: p })),
+        });
+      }
+      if (liveResults.customers.length) {
+        result.push({
+          label: 'Customers',
+          items: liveResults.customers.map(c => ({ key: `cust-${c._id}`, type: 'customer', data: c })),
+        });
+      }
+    }
+    return result;
+  }, [filteredCommands, trimmedQuery, liveResults]);
+
+  const flatItems = useMemo(() => sections.flatMap(section => section.items), [sections]);
+  const safeActiveIndex = flatItems.length ? Math.min(activeIndex, flatItems.length - 1) : 0;
+
+  // Keep highlighted option visible
+  useEffect(() => {
+    if (!searchOpen) return;
+    const activeEl = paletteListRef.current?.querySelector('[data-active="true"]');
+    activeEl?.scrollIntoView?.({ block: 'nearest' });
+  }, [safeActiveIndex, searchOpen, flatItems.length]);
+
+  const runItem = useCallback((item) => {
+    if (!item) return;
     setSearchOpen(false);
     setQuery('');
-  };
+    if (item.type === 'command') navigate(item.data.to);
+    else if (item.type === 'product') navigate(canManageSettings ? '/products' : '/checkout');
+    else navigate('/customers');
+  }, [canManageSettings, navigate]);
 
-  const runCommand = (command) => {
-    closeSearch();
-    navigate(command.to);
-  };
-
-  const handleSearchKeyDown = (event) => {
-    if (!filteredCommands.length) return;
+  const handlePaletteKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSearch({ restoreFocus: true });
+      return;
+    }
+    if (event.key === 'Tab') {
+      const panel = paletteRef.current;
+      if (!panel) return;
+      const focusables = Array.from(panel.querySelectorAll(PALETTE_FOCUSABLE))
+        .filter(el => !el.hidden);
+      if (!focusables.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (!flatItems.length) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex(index => Math.min(index + 1, filteredCommands.length - 1));
+      setActiveIndex((safeActiveIndex + 1) % flatItems.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex(index => Math.max(index - 1, 0));
+      setActiveIndex((safeActiveIndex - 1 + flatItems.length) % flatItems.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const command = filteredCommands[activeIndex] || filteredCommands[0];
-      if (command) runCommand(command);
+      runItem(flatItems[safeActiveIndex] || flatItems[0]);
     }
   };
 
@@ -150,6 +334,8 @@ export default function TopNav({
     logout();
     navigate('/');
   };
+
+  let flatCursor = -1;
 
   return (
     <>
@@ -180,20 +366,20 @@ export default function TopNav({
               type="button"
               onClick={openSearch}
               className="hidden h-9 w-[200px] items-center gap-2 rounded-lg border border-line bg-surface-low/60 px-3 text-[13.5px] text-muted transition-colors duration-150 hover:border-primary/30 hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[260px]"
-              aria-label="Search or jump to (Ctrl+K)"
+              aria-label={`Search or jump to (${shortcutLabel})`}
             >
               <Search className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
               <span className="flex-1 truncate text-left">Search or jump to…</span>
               <kbd className="hidden items-center rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] font-bold leading-none text-muted lg:inline-flex">
-                ⌘K
+                {shortcutLabel}
               </kbd>
             </button>
             <button
               type="button"
               onClick={openSearch}
-              className="btn-icon md:hidden"
+              className="btn-icon focus-visible:ring-2 focus-visible:ring-primary/30 md:hidden"
               aria-label="Search"
-              title="Search (Ctrl+K)"
+              title={`Search (${shortcutLabel})`}
             >
               <Search className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
@@ -222,26 +408,30 @@ export default function TopNav({
                   setShowNotifs(v => !v);
                   setShowProfileMenu(false);
                 }}
-                className="btn-icon relative"
-                aria-label={lowStockTotal > 0 ? `Notifications, ${lowStockTotal} low stock alerts` : 'Notifications'}
+                className="btn-icon relative focus-visible:ring-2 focus-visible:ring-primary/30"
+                aria-label={lowStockTotal > 0 ? `Notifications, ${lowStockTotal} low stock alerts` : 'Notifications, no low stock alerts'}
                 aria-haspopup="true"
                 aria-expanded={showNotifs}
               >
                 <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
                 {lowStockTotal > 0 && (
-                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-surface" />
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-extrabold leading-none text-[#101828] tabular-nums ring-2 ring-surface">
+                    {lowStockTotal > 99 ? '99+' : lowStockTotal}
+                  </span>
                 )}
               </button>
 
               {showNotifs && (
                 <div
-                  className="absolute right-[-72px] top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-[0_16px_40px_rgba(16,24,40,0.14)] animate-scale-in sm:right-0"
+                  className="absolute right-[-72px] top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface animate-scale-in sm:right-0"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
                     <span className="text-[14px] font-bold text-ink">Notifications</span>
-                    {hasStockData && lowStockTotal > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[12.5px] font-bold text-amber-800">
-                        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                    {lowStockTotal > 0 || hasStockData ? (
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums ${
+                        lowStockTotal > 0 ? 'bg-amber-50 text-amber-800' : 'bg-surface-low text-muted'
+                      }`}>
+                        {lowStockTotal > 0 && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
                         {lowStockTotal} low stock
                       </span>
                     ) : (
@@ -249,7 +439,7 @@ export default function TopNav({
                     )}
                   </div>
 
-                  {alertsLoading ? (
+                  {effectiveAlertsLoading ? (
                     <div className="space-y-3 px-4 py-4">
                       {Array(3).fill(0).map((_, i) => (
                         <div key={i} className="flex items-center gap-3 animate-pulse">
@@ -261,16 +451,16 @@ export default function TopNav({
                         </div>
                       ))}
                     </div>
-                  ) : stockAlerts.length > 0 ? (
+                  ) : effectiveAlerts.length > 0 ? (
                     <div className="max-h-[248px] overflow-y-auto py-1">
-                      {stockAlerts.slice(0, 4).map(product => {
+                      {effectiveAlerts.slice(0, 4).map(product => {
                         const outOfStock = product.stock === 0;
                         return (
                           <button
                             key={product._id}
                             type="button"
                             onClick={() => handleAlertClick(product)}
-                            className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
+                            className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                           >
                             <span className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${outOfStock ? 'bg-red-500' : 'bg-accent'}`} />
                             <span className="min-w-0 flex-1">
@@ -291,14 +481,11 @@ export default function TopNav({
                   ) : (
                     <div className="flex flex-col items-center gap-1.5 px-4 py-7 text-center">
                       <span className="material-symbols-outlined text-primary/70" style={{ fontSize: 26 }}>
-                        {hasStockData && lowStockTotal === 0 ? 'check_circle' : 'notifications_none'}
+                        {lowStockTotal === 0 && (hasStockData || selfLoaded) ? 'check_circle' : 'notifications_none'}
                       </span>
                       <p className="text-[13.5px] font-semibold text-ink">
-                        {hasStockData && lowStockTotal === 0 ? 'All stock levels look healthy.' : 'Nothing new right now.'}
+                        {lowStockTotal === 0 && (hasStockData || selfLoaded) ? 'All stock levels look healthy.' : 'Nothing new right now.'}
                       </p>
-                      {hasStockData && lowStockTotal > 0 && (
-                        <p className="text-[12px] text-muted">{lowStockTotal} low stock item{lowStockTotal === 1 ? '' : 's'} need attention.</p>
-                      )}
                     </div>
                   )}
 
@@ -310,10 +497,10 @@ export default function TopNav({
                     >
                       View low stock
                     </button>
-                    {onQuickRestock && stockAlerts.length > 0 && (
+                    {onQuickRestock && effectiveAlerts.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => handleAlertClick(stockAlerts[0])}
+                        onClick={() => handleAlertClick(effectiveAlerts[0])}
                         className="flex-1 rounded-md bg-primary px-2 py-1.5 text-[12.5px] font-bold text-on-primary transition-colors duration-150 hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                       >
                         Quick restock
@@ -328,7 +515,7 @@ export default function TopNav({
             <button
               type="button"
               onClick={toggleMode}
-              className="btn-icon hidden sm:inline-flex"
+              className="btn-icon hidden focus-visible:ring-2 focus-visible:ring-primary/30 sm:inline-flex"
               title={mode === 'dark' ? 'Light mode' : 'Dark mode'}
               aria-label={mode === 'dark' ? 'Use light theme' : 'Use dark theme'}
             >
@@ -364,7 +551,7 @@ export default function TopNav({
               {showProfileMenu && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 shadow-[0_16px_40px_rgba(16,24,40,0.14)] animate-scale-in"
+                  className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 animate-scale-in"
                 >
                   <div className="mb-1 border-b border-line px-2.5 py-2">
                     <p className="truncate text-[13.5px] font-bold text-ink">{user?.name || 'Account'}</p>
@@ -410,17 +597,19 @@ export default function TopNav({
         </div>
       </header>
 
-      {/* Global command search */}
+      {/* Global command + live search */}
       {searchOpen && (
         <div
           className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 px-4 pt-[12vh] backdrop-blur-[2px]"
           onMouseDown={event => { if (event.target === event.currentTarget) closeSearch(); }}
         >
           <div
+            ref={paletteRef}
             role="dialog"
             aria-modal="true"
             aria-label="Global search"
-            className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-surface shadow-[0_24px_64px_rgba(16,24,40,0.22)] animate-scale-in"
+            onKeyDown={handlePaletteKeyDown}
+            className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-surface animate-scale-in"
           >
             <div className="flex items-center gap-2.5 border-b border-line px-4">
               <Search className="h-4 w-4 flex-shrink-0 text-muted" aria-hidden="true" />
@@ -428,9 +617,13 @@ export default function TopNav({
                 ref={searchInputRef}
                 value={query}
                 onChange={event => { setQuery(event.target.value); setActiveIndex(0); }}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Search pages and actions…"
-                aria-label="Search pages and actions"
+                placeholder="Search products, customers, pages…"
+                aria-label="Search products, customers, pages and actions"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="global-search-listbox"
+                aria-autocomplete="list"
+                aria-activedescendant={flatItems[safeActiveIndex] ? `option-${flatItems[safeActiveIndex].key}` : undefined}
                 className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted/60"
               />
               <kbd className="flex-shrink-0 rounded border border-line bg-surface-low px-1.5 py-0.5 text-[12px] font-bold text-muted">
@@ -438,62 +631,76 @@ export default function TopNav({
               </kbd>
             </div>
 
-            <div className="max-h-[340px] overflow-y-auto p-2">
-              {filteredCommands.length === 0 ? (
+            <div ref={paletteListRef} id="global-search-listbox" role="listbox" aria-label="Search results" className="max-h-[340px] overflow-y-auto p-2">
+              {flatItems.length === 0 ? (
                 <div className="px-4 py-10 text-center">
-                  <p className="text-[14px] font-bold text-ink">No matches for “{query}”</p>
-                  <p className="mt-1 text-[13px] text-muted">Try “sale”, “stock”, “report”, or “customer”.</p>
+                  <p className="text-[14px] font-bold text-ink">
+                    {liveLoading ? 'Searching…' : `No matches for “${query}”`}
+                  </p>
+                  <p className="mt-1 text-[13px] text-muted">Try “sale”, “stock”, “report”, a product name, or a customer.</p>
                 </div>
               ) : (
-                ['Quick actions', 'Pages'].map(group => {
-                  const groupItems = filteredCommands.filter(command => command.group === group);
-                  if (!groupItems.length) return null;
-                  return (
-                    <div key={group} className="mb-1.5 last:mb-0">
-                      <p className="px-2 pb-1 pt-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-muted">
-                        {group}
-                      </p>
-                      <div className="space-y-0.5">
-                        {groupItems.map(command => {
-                          const index = filteredCommands.indexOf(command);
-                          const active = index === activeIndex;
-                          return (
-                            <button
-                              key={`${command.group}-${command.label}`}
-                              type="button"
-                              onMouseEnter={() => setActiveIndex(index)}
-                              onClick={() => runCommand(command)}
-                              className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none ${
-                                active ? 'bg-tint' : 'hover:bg-surface-low'
-                              }`}
-                            >
-                              <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
-                                active ? 'bg-surface text-primary' : 'bg-surface-low text-muted'
-                              }`}>
-                                <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{command.icon}</span>
+                sections.map(section => (
+                  <div key={section.label} className="mb-1.5 last:mb-0">
+                    <p className="px-2 pb-1 pt-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-muted">
+                      {section.label}
+                    </p>
+                    <div className="space-y-0.5">
+                      {section.items.map(item => {
+                        flatCursor += 1;
+                        const index = flatCursor;
+                        const active = index === safeActiveIndex;
+                        const icon = item.type === 'command'
+                          ? item.data.icon
+                          : item.type === 'product' ? 'inventory_2' : 'person';
+                        const titleText = item.data.label || item.data.name || 'Untitled';
+                        let subText = item.data.hint || '';
+                        if (item.type === 'product') {
+                          const bits = [item.data.sku, item.data.category].filter(Boolean);
+                          subText = bits.length ? bits.join(' · ') : 'Product';
+                        } else if (item.type === 'customer') {
+                          subText = item.data.phone || item.data.email || 'Customer';
+                        }
+
+                        return (
+                          <div
+                            key={item.key}
+                            id={`option-${item.key}`}
+                            role="option"
+                            aria-selected={active}
+                            data-active={active ? 'true' : 'false'}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            onClick={() => runItem(item)}
+                            className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 ${
+                              active ? 'bg-tint' : 'hover:bg-surface-low'
+                            }`}
+                          >
+                            <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
+                              active ? 'bg-surface text-primary' : 'bg-surface-low text-muted'
+                            }`}>
+                              <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 17 }}>{icon}</span>
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block truncate text-[13.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
+                                {titleText}
                               </span>
-                              <span className="min-w-0 flex-1">
-                                <span className={`block truncate text-[13.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
-                                  {command.label}
-                                </span>
-                                <span className="block truncate text-[12px] text-muted">{command.hint}</span>
+                              {subText && <span className="block truncate text-[12px] text-muted">{subText}</span>}
+                            </span>
+                            {active && (
+                              <span className="material-symbols-outlined flex-shrink-0 text-primary/70" aria-hidden="true" style={{ fontSize: 16 }}>
+                                subdirectory_arrow_left
                               </span>
-                              {active && (
-                                <span className="material-symbols-outlined flex-shrink-0 text-primary/70" style={{ fontSize: 16 }}>
-                                  subdirectory_arrow_left
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })
+                  </div>
+                ))
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-low/60 px-3.5 py-2 text-[12px] text-muted">
+            <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-low px-3.5 py-2 text-[12px] text-muted">
               <span>↑↓ to navigate · Enter to open · Esc to close</span>
               <span className="font-bold text-primary">Duka</span>
             </div>

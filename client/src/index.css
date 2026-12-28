@@ -123,9 +123,10 @@
   /* Shared application UI primitives. Sidebar pages use these classes so controls,
      tables and cards keep a consistent visual language across the product. */
   .card {
-    @apply rounded-2xl border shadow-card;
+    @apply rounded-xl border;
     background-color: var(--color-surface);
     border-color: var(--color-line);
+    box-shadow: none;
   }
 
   .input {
@@ -150,7 +151,7 @@
     @apply inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary {
-    @apply justify-center border border-primary bg-primary text-on-primary shadow-sm hover:-translate-y-px hover:shadow-md active:translate-y-0;
+    @apply justify-center border border-primary bg-primary text-on-primary;
     background-color: var(--color-primary);
     border-color: var(--color-primary);
     color: var(--color-on-primary);
@@ -180,7 +181,10 @@
   }
   .btn-icon:hover:not(:disabled) { color: var(--color-primary); }
 
-  .table-head { @apply bg-surface-container-low text-left text-[11px] font-bold uppercase tracking-[0.07em] text-on-surface-variant; }
+  .table-head {
+    @apply text-left text-[11px] font-bold uppercase tracking-[0.07em] text-on-surface-variant;
+    background-color: var(--color-surface-low);
+  }
   .table-row { @apply transition-colors hover:bg-surface-container-low/70; }
   .badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-none; }
   .badge-green { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70; }
@@ -205,7 +209,7 @@
 
   /* kpi card used in Inventory */
   .kpi-card {
-    @apply card p-5 flex flex-col gap-3 hover:shadow-card-hover transition-shadow duration-200;
+    @apply card p-5 flex flex-col gap-3;
   }
 
   /* ── Section header ──────────────────────────────────────────────── */
@@ -409,6 +413,24 @@
   .input-inset {
     box-shadow: inset 0 1px 3px rgba(0,0,0,0.06);
   }
+
+  /* Opt-in sticky table headers: wrap a table (or overflow container) in .table-sticky,
+     or give thead its existing .table-head class. */
+  .table-sticky { position: relative; }
+  .table-sticky > table > thead,
+  .table-sticky table > thead,
+  .table-sticky thead,
+  .table-sticky thead.table-head,
+  thead.table-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: var(--color-surface-low);
+  }
+}
+
+code, pre, .font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Print styles ─────────────────────────────────────────────────────── */

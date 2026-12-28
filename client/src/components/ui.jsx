@@ -1,6 +1,7 @@
 /**
  * Shared micro-components used across all pages.
  */
+import { useEffect, useId, useRef } from 'react';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import Sidebar from './Sidebar';
 import TopNav  from './TopNav';
@@ -8,6 +9,21 @@ import TopNav  from './TopNav';
 const TREND_FLAT = 'bg-surface-low text-muted';
 const TREND_UP = 'bg-tint text-primary';
 const TREND_DOWN = 'bg-red-50 text-red-700';
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+function getFocusable(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR))
+    .filter(el => el.getAttribute('aria-hidden') !== 'true' && !el.hidden);
+}
 
 function formatTrend(value) {
   const rounded = Math.round(Number(value) * 10) / 10;
@@ -40,9 +56,9 @@ export function KpiCard({
   return (
     <Wrapper
       {...(interactive ? { type: 'button', onClick } : {})}
-      className={`group flex w-full flex-col rounded-xl border border-line bg-surface p-4 sm:p-5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-all duration-150 ${
+      className={`group flex w-full flex-col rounded-xl border border-line bg-surface p-4 sm:p-5 text-left transition-colors duration-150 ${
         interactive
-          ? 'hover:border-primary/30 hover:shadow-[0_4px_12px_rgba(16,24,40,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
+          ? 'hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
           : ''
       } ${className}`}
     >
@@ -122,19 +138,34 @@ export function StatusBadge({ tone = 'neutral', children, dot = true, className 
 // ── Skeleton card ─────────────────────────────────────────────────────────────
 export function SkeletonCard({ className = '', children }) {
   return (
-    <div aria-hidden="true" className={`animate-pulse rounded-xl bg-surface-container/70 ${className}`}>
+    <div aria-hidden="true" className={`animate-pulse rounded-xl border border-line bg-surface-container/70 ${className}`}>
       {children}
     </div>
   );
 }
 
 // ── Page layout shell ─────────────────────────────────────────────────────────
-export function PageLayout({ title, subtitle, children }) {
+export function PageLayout({
+  title,
+  subtitle,
+  children,
+  lowStockCount,
+  stockAlerts,
+  alertsLoading,
+  onQuickRestock,
+}) {
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <TopNav title={title} subtitle={subtitle} />
+        <TopNav
+          title={title}
+          subtitle={subtitle}
+          lowStockCount={lowStockCount}
+          stockAlerts={stockAlerts}
+          alertsLoading={alertsLoading}
+          onQuickRestock={onQuickRestock}
+        />
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 xl:px-10 py-5 sm:py-6 space-y-5 pb-24 lg:pb-6">
           {children}
         </main>
@@ -145,23 +176,89 @@ export function PageLayout({ title, subtitle, children }) {
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
 export function Modal({ open, onClose, title, width = 'max-w-lg', children }) {
+  const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = getFocusable(panel);
+      if (focusables.length > 0) focusables[0].focus();
+      else panel.focus();
+    }, 0);
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = getFocusable(panel);
+      if (!focusables.length) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !panel.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
-      onClick={e => e.target === e.currentTarget && onClose()}
+      onClick={e => e.target === e.currentTarget && onClose?.()}
     >
       <div
-        className={`w-full ${width} rounded-2xl animate-scale-in max-h-[90vh] overflow-y-auto`}
-        style={{
-          background: 'var(--color-surface)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
-        }}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title != null && title !== '' ? titleId : undefined}
+        aria-label={title == null || title === '' ? 'Dialog' : undefined}
+        tabIndex={-1}
+        className={`w-full ${width} rounded-xl border border-line animate-scale-in max-h-[90vh] overflow-y-auto focus:outline-none`}
+        style={{ background: 'var(--color-surface)' }}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line/70">
-          <h3 className="text-[16px] font-bold text-on-surface">{title}</h3>
-          <button onClick={onClose} className="btn-icon">
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-line">
+          <h3 id={titleId} className="text-[16px] font-bold text-ink">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Close dialog" className="btn-icon">
+            <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '20px' }}>close</span>
           </button>
         </div>
         <div className="p-5">{children}</div>
@@ -184,6 +281,63 @@ export function EmptyState({ icon = 'search_off', title, message, action }) {
   );
 }
 
+// ── Error banner ──────────────────────────────────────────────────────────────
+export function ErrorBanner({
+  message,
+  title,
+  onDismiss,
+  onRetry,
+  retryLabel = 'Retry',
+  action,
+  className = '',
+}) {
+  if (!message) return null;
+  const text = typeof message === 'string' || typeof message === 'number'
+    ? String(message)
+    : (typeof message?.message === 'string' ? message.message : String(message));
+
+  return (
+    <div
+      role="alert"
+      className={`flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700 ${className}`}
+    >
+      <span className="material-symbols-outlined mt-0.5 flex-shrink-0" aria-hidden="true" style={{ fontSize: 20 }}>
+        error
+      </span>
+      <div className="min-w-0 flex-1">
+        {title != null && title !== '' && (
+          <p className="text-[13.5px] font-bold leading-snug">{typeof title === 'string' ? title : String(title)}</p>
+        )}
+        <p className={`text-[13px] leading-relaxed ${title ? 'mt-0.5' : 'font-medium'}`}>{text}</p>
+        {(onRetry || action) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-lg border border-current px-3 py-1 text-[12.5px] font-bold transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              >
+                {retryLabel}
+              </button>
+            )}
+            {action}
+          </div>
+        )}
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss error"
+          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
+          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 18 }}>close</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ── Skeleton rows ─────────────────────────────────────────────────────────────
 export function SkeletonRows({ count = 5, cols = 5 }) {
   return Array(count).fill(0).map((_, i) => (
@@ -200,31 +354,50 @@ export function SkeletonRows({ count = 5, cols = 5 }) {
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────────
-export function Pagination({ page, pages, total, showing, onPrev, onNext }) {
+export function Pagination({ page = 1, pages, total, showing, onPrev, onNext, hasMore }) {
+  const cursorMode = hasMore !== undefined;
+  const currentPage = Number.isFinite(Number(page)) ? Number(page) : 1;
+  const totalFinite = total !== null && total !== undefined && Number.isFinite(Number(total));
+
+  let label;
+  if (cursorMode) {
+    if (showing != null && totalFinite) label = `Showing ${showing} of ${total}`;
+    else if (showing != null) label = `Showing ${showing}`;
+    else label = `Page ${currentPage}`;
+    if (showing == null && totalFinite) label += ` · ${total} total`;
+  } else {
+    label = showing != null
+      ? (totalFinite || total != null ? `Showing ${showing} of ${total}` : `Showing ${showing}`)
+      : (pages != null ? `Page ${currentPage} of ${pages}` : `Page ${currentPage}`);
+  }
+
+  const prevDisabled = currentPage <= 1;
+  const nextDisabled = cursorMode ? !hasMore : (pages != null && currentPage >= Number(pages));
+
   return (
     <div
-      className="flex items-center justify-between px-4 py-3 text-[13px] text-on-surface-variant border-t border-line/60"
+      className="flex items-center justify-between px-4 py-3 text-[13px] text-muted border-t border-line tabular-nums"
       style={{ background: 'var(--color-surface-low)' }}
     >
-      <span>
-        {showing != null ? `Showing ${showing} of ${total}` : `Page ${page} of ${pages}`}
-      </span>
-      <div className="flex gap-1.5">
+      <span className="tabular-nums">{label}</span>
+      <div className="flex items-center gap-1.5">
         <button
-          disabled={page <= 1}
+          type="button"
+          disabled={prevDisabled}
           onClick={onPrev}
-          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-[13px] font-semibold hover:bg-surface-container-low disabled:opacity-40 transition-colors"
+          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-ink tabular-nums text-[13px] font-semibold hover:bg-surface-low disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           ‹ Prev
         </button>
-        <span className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-on-primary min-w-[32px] text-center"
+        <span className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-on-primary min-w-[32px] text-center tabular-nums"
           style={{ background: 'var(--color-primary)' }}>
-          {page}
+          {currentPage}
         </span>
         <button
-          disabled={page >= pages}
+          type="button"
+          disabled={nextDisabled}
           onClick={onNext}
-          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-[13px] font-semibold hover:bg-surface-container-low disabled:opacity-40 transition-colors"
+          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-ink tabular-nums text-[13px] font-semibold hover:bg-surface-low disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           Next ›
         </button>
@@ -254,12 +427,11 @@ export function TierBadge({ tier }) {
 }
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
-export function Avatar({ name = 'U', size = 8, gradient = true }) {
+export function Avatar({ name = 'U', size = 8 }) {
   const sizeClass = `w-${size} h-${size}`;
   return (
     <div
-      className={`${sizeClass} rounded-xl flex items-center justify-center text-on-primary font-bold flex-shrink-0 shadow-sm select-none
-        ${gradient ? 'bg-gradient-to-br from-primary to-brand-dark' : 'bg-primary'}`}
+      className={`${sizeClass} rounded-xl flex items-center justify-center text-on-primary font-bold flex-shrink-0 select-none bg-primary`}
       style={{ fontSize: `${size * 1.6}px` }}
     >
       {name[0]?.toUpperCase() ?? '?'}
@@ -272,7 +444,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search…', classN
   return (
     <div className={`relative flex-1 ${className}`}>
       <span
-        className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/40"
+        className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/50"
         style={{ fontSize: '18px' }}
       >
         search

@@ -30,9 +30,9 @@ const Onboarding = lazy(() => import('./pages/Onboarding'));
 
 function AppFallback() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-canvas text-on-surface-variant/60">
-      <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-sm border border-black/[0.06]">
-        <img src="/logo-mark.svg" alt="" className="h-9 w-9" />
+    <div className="min-h-screen flex items-center justify-center bg-canvas text-muted">
+      <div className="flex items-center gap-3 rounded-xl bg-surface px-5 py-4 border border-line">
+        <img src="/logo-mark.svg" alt="" className="duka-logo h-9 w-9" />
         <span className="text-[13px] font-medium">Loading Duka...</span>
       </div>
     </div>
@@ -51,14 +51,15 @@ export default function App() {
             toastOptions={{
               duration: 3000,
               style: {
-                background: '#2d3133',
-                color: '#eff1f3',
+                background: 'var(--color-surface)',
+                color: 'var(--color-ink)',
+                border: '1px solid var(--color-line)',
                 borderRadius: '12px',
                 fontSize: '14px',
                 fontFamily: 'Manrope, sans-serif',
               },
-              success: { iconTheme: { primary: '#4de082', secondary: '#fff' } },
-              error: { iconTheme: { primary: '#ba1a1a', secondary: '#fff' } },
+              success: { iconTheme: { primary: '#006B4F', secondary: '#FFFFFF' } },
+              error: { iconTheme: { primary: '#BA1A1A', secondary: '#FFFFFF' } },
             }}
           />
           <Suspense fallback={<AppFallback />}>
