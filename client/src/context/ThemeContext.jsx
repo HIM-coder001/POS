@@ -6,14 +6,36 @@ import api from '../services/api';
 
 /** Canonical Duka palette — single source of truth for default brand styling. */
 export const DUKA_PALETTE = {
-  primary: '#006B4F',
-  primaryDark: '#004D38',
-  tint: '#E6F2EE',
-  accent: '#F5B301',
-  ink: '#101828',
+  primary: '#087F5B',
+  primaryDark: '#065F46',
+  tint: '#D1FAE5',
+  softEmerald: '#ECFDF5',
+  accent: '#D97706',
+  ink: '#1F2937',
+  muted: '#6B7280',
   white: '#FFFFFF',
-  border: '#E2E8F0',
+  border: '#E5E7EB',
+  success: '#16A34A',
+  warning: '#D97706',
+  error: '#DC2626',
+  info: '#2563EB',
 };
+
+const LEGACY_DEFAULT_COLORS = new Set(['#006b4f', '#16a34a', '#00236f']);
+const LEGACY_DEFAULT_NAMES = new Set(['duka green']);
+
+/** Normalize stored/legacy default brand hexes onto the official emerald primary. */
+export function normalizeBrand(hex) {
+  if (!hex) return DUKA_PALETTE.primary;
+  const value = normalizeHex(hex, DUKA_PALETTE.primary);
+  return LEGACY_DEFAULT_COLORS.has(value.toLowerCase()) ? DUKA_PALETTE.primary : value;
+}
+
+export function normalizeBrandName(name) {
+  if (!name) return '';
+  const trimmed = String(name).trim();
+  return LEGACY_DEFAULT_NAMES.has(trimmed.toLowerCase()) ? 'Duka Emerald' : trimmed;
+}
 
 // ── Colour math helpers ───────────────────────────────────────────────────────
 
@@ -85,7 +107,7 @@ function ensureDarkPrimary(hex) {
     const candidate = adjustLightness(hex, ratio);
     if (relativeLuminance(candidate) >= 0.30) return candidate;
   }
-  return '#45D6A6';
+  return '#34D399';
 }
 
 /** Derive brand tokens for all authenticated application screens. */
@@ -93,17 +115,17 @@ export function getBrandThemeStyle(brandColor, mode = 'light') {
   const isDark = mode === 'dark';
   const isDefaultBrand = brandColor.toLowerCase() === DUKA_PALETTE.primary.toLowerCase();
   const primary = isDark
-    ? (isDefaultBrand ? '#45D6A6' : ensureDarkPrimary(brandColor))
+    ? (isDefaultBrand ? '#34D399' : ensureDarkPrimary(brandColor))
     : brandColor;
   const [r, g, b] = hexToRgb(primary);
   const luminance = relativeLuminance(primary);
 
   const primaryContainer = isDark
-    ? (isDefaultBrand ? '#17352B' : adjustLightness(primary, -0.68))
+    ? (isDefaultBrand ? '#0E3B2D' : adjustLightness(primary, -0.68))
     : isDefaultBrand ? DUKA_PALETTE.primaryDark : adjustLightness(brandColor, -0.25);
   const primaryDark = isDark ? adjustLightness(primary, -0.12) : primaryContainer;
   const onPrimaryContainer = isDark
-    ? (isDefaultBrand ? '#A6D9C5' : adjustLightness(primary, 0.65))
+    ? (isDefaultBrand ? '#A7F3D0' : adjustLightness(primary, 0.65))
     : adjustLightness(brandColor, 0.65);
 
   const vars = {
@@ -145,7 +167,7 @@ export function resolveColorName(hex, presets) {
 
 // ── Preset palette ────────────────────────────────────────────────────────────
 export const COLOR_PRESETS = [
-  { name: 'Duka Green',    hex: '#006B4F', group: 'Greens'  },
+  { name: 'Duka Emerald',  hex: '#087F5B', group: 'Greens'  },
   { name: 'Emerald Green', hex: '#16A34A', group: 'Greens'  },
   { name: 'Deep Emerald',  hex: '#15803D', group: 'Greens'  },
   { name: 'Navy Blue',     hex: '#0F172A', group: 'Blues'   },
@@ -175,12 +197,8 @@ const PUBLIC_ROUTES = ['/', '/login', '/register', '/onboarding'];
 export const ThemeProvider = ({ children }) => {
   const { pathname } = useLocation();
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/reset-password');
-  const [brandColor, setBrandColor] = useState(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const previousDefault = stored?.toLowerCase() === '#16a34a' || stored?.toLowerCase() === '#00236f';
-    return previousDefault ? '#006B4F' : normalizeHex(stored);
-  });
-  const [brandColorName, setBrandColorName] = useState('Duka Green');
+  const [brandColor, setBrandColor] = useState(() => normalizeBrand(localStorage.getItem(STORAGE_KEY)));
+  const [brandColorName, setBrandColorName] = useState('Duka Emerald');
   const [mode, setMode] = useState(() => localStorage.getItem(MODE_STORAGE_KEY) || 'light');
   const resolvedMode = isPublicRoute ? 'light' : mode;
 
@@ -214,8 +232,8 @@ export const ThemeProvider = ({ children }) => {
     api.get('/settings')
       .then(({ data }) => {
         if (data?.brandColor) {
-          setBrandColor(normalizeHex(data.brandColor));
-          setBrandColorName(data.brandColorName || '');
+          setBrandColor(normalizeBrand(data.brandColor));
+          setBrandColorName(normalizeBrandName(data.brandColorName) || 'Duka Emerald');
         }
       })
       .catch(() => {/* silently ignore */});

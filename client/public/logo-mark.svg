@@ -2,8 +2,8 @@
   <title>Duka</title>
   <g transform="translate(-14 -6)">
     <g transform="skewX(8)">
-      <path fill="#006B4F" fill-rule="evenodd" d="M100 156Q100 130 126 130H270C378 130 430 184 430 260C430 336 378 390 270 390H126Q100 390 100 364ZM191 196H327A19 19 0 0 1 327 234H191A19 19 0 0 1 191 196ZM201 284H345A19 19 0 0 1 345 322H201A19 19 0 0 1 201 284Z"/>
-      <path fill="none" stroke="#006B4F" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" d="M78 106H138Q152 106 152 122V144"/>
+      <path fill="#087F5B" fill-rule="evenodd" d="M100 156Q100 130 126 130H270C378 130 430 184 430 260C430 336 378 390 270 390H126Q100 390 100 364ZM191 196H327A19 19 0 0 1 327 234H191A19 19 0 0 1 191 196ZM201 284H345A19 19 0 0 1 345 322H201A19 19 0 0 1 201 284Z"/>
+      <path fill="none" stroke="#087F5B" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" d="M78 106H138Q152 106 152 122V144"/>
     </g>
     <circle cx="190" cy="423" r="27" fill="#F59E0B"/>
     <circle cx="320" cy="423" r="27" fill="#F59E0B"/>

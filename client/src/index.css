@@ -5,43 +5,51 @@
 @layer base {
   :root {
     color-scheme: light;
-    --color-primary: #006B4F;
-    --color-primary-rgb: 0 107 79;
-    --color-primary-dark: #004D38;
-    --color-primary-dark-rgb: 0 77 56;
+    --color-primary: #087F5B;
+    --color-primary-rgb: 8 127 91;
+    --color-primary-dark: #065F46;
+    --color-primary-dark-rgb: 6 95 70;
     --color-on-primary: #FFFFFF;
-    --color-primary-container: #004D38;
-    --color-primary-container-rgb: 0 77 56;
-    --color-on-primary-container: #A6D9C5;
-    --color-on-primary-container-rgb: 166 217 197;
-    --color-tint: #E6F2EE;
-    --color-tint-rgb: 230 242 238;
-    --color-accent: #F5B301;
-    --color-accent-rgb: 245 179 1;
-    --color-glow-primary: rgba(0, 107, 79, 0.12);
+    --color-primary-container: #065F46;
+    --color-primary-container-rgb: 6 95 70;
+    --color-on-primary-container: #D1FAE5;
+    --color-on-primary-container-rgb: 209 250 229;
+    --color-tint: #D1FAE5;
+    --color-tint-rgb: 209 250 229;
+    --color-soft-emerald: #ECFDF5;
+    --color-soft-emerald-rgb: 236 253 245;
+    --color-accent: #D97706;
+    --color-accent-rgb: 217 119 6;
+    --color-glow-primary: rgba(8, 127, 91, 0.12);
     --color-canvas: #F8FAF9;
     --color-canvas-rgb: 248 250 249;
     --color-surface: #FFFFFF;
     --color-surface-rgb: 255 255 255;
-    --color-surface-low: #F3F7F4;
-    --color-surface-low-rgb: 243 247 244;
-    --color-surface-container: #EDF3F0;
-    --color-surface-container-rgb: 237 243 240;
-    --color-surface-high: #E9F0EC;
-    --color-surface-high-rgb: 233 240 236;
-    --color-surface-highest: #E0E7E3;
-    --color-surface-highest-rgb: 224 231 227;
-    --color-ink: #101828;
-    --color-ink-rgb: 16 24 40;
-    --color-muted: #5B6775;
-    --color-muted-rgb: 91 103 117;
-    --color-line: #E2E8F0;
-    --color-line-rgb: 226 232 240;
-    --color-outline: #CBD5E1;
-    --color-outline-rgb: 203 213 225;
-    --color-warning: #F5B301;
-    --color-warning-rgb: 245 179 1;
-    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --color-surface-low: #F3F4F6;
+    --color-surface-low-rgb: 243 244 246;
+    --color-surface-container: #ECEFF2;
+    --color-surface-container-rgb: 236 239 242;
+    --color-surface-high: #E5E7EB;
+    --color-surface-high-rgb: 229 231 235;
+    --color-surface-highest: #D5D9DF;
+    --color-surface-highest-rgb: 213 217 223;
+    --color-ink: #1F2937;
+    --color-ink-rgb: 31 41 55;
+    --color-muted: #6B7280;
+    --color-muted-rgb: 107 114 128;
+    --color-line: #E5E7EB;
+    --color-line-rgb: 229 231 235;
+    --color-outline: #9CA3AF;
+    --color-outline-rgb: 156 163 175;
+    --color-warning: #D97706;
+    --color-warning-rgb: 217 119 6;
+    --color-success: #16A34A;
+    --color-success-rgb: 22 163 74;
+    --color-error: #DC2626;
+    --color-error-rgb: 220 38 38;
+    --color-info: #2563EB;
+    --color-info-rgb: 37 99 235;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-size: 16px;
     line-height: 1.55;
     letter-spacing: -0.006em;
@@ -87,41 +95,41 @@
 
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-primary: #45D6A6;
-    --color-primary-rgb: 69 214 166;
-    --color-primary-dark: #3DBC92;
-    --color-primary-dark-rgb: 61 188 146;
-    --color-on-primary: #101828;
-    --color-primary-container: #17352B;
-    --color-primary-container-rgb: 23 53 43;
-    --color-on-primary-container: #A6D9C5;
-    --color-on-primary-container-rgb: 166 217 197;
-    --color-tint: #17352B;
-    --color-tint-rgb: 23 53 43;
-    --color-accent: #F5B301;
-    --color-accent-rgb: 245 179 1;
-    --color-canvas: #111714;
-    --color-canvas-rgb: 17 23 20;
-    --color-surface: #19211D;
-    --color-surface-rgb: 25 33 29;
-    --color-surface-low: #1E2923;
-    --color-surface-low-rgb: 30 41 35;
-    --color-surface-container: #243129;
-    --color-surface-container-rgb: 36 49 41;
-    --color-surface-high: #2A3931;
-    --color-surface-high-rgb: 42 57 49;
-    --color-surface-highest: #35463D;
-    --color-surface-highest-rgb: 53 70 61;
-    --color-ink: #E9F1EC;
-    --color-ink-rgb: 233 241 236;
-    --color-muted: #A8B8AE;
-    --color-muted-rgb: 168 184 174;
-    --color-line: #35443B;
-    --color-line-rgb: 53 68 59;
-    --color-outline: #4B5D52;
-    --color-outline-rgb: 75 93 82;
-    --color-warning: #F5CB78;
-    --color-warning-rgb: 245 203 120;
+    --color-primary: #34D399;
+    --color-primary-rgb: 52 211 153;
+    --color-primary-dark: #10B981;
+    --color-primary-dark-rgb: 16 185 129;
+    --color-on-primary: #06231A;
+    --color-primary-container: #0E3B2D;
+    --color-primary-container-rgb: 14 59 45;
+    --color-on-primary-container: #A7F3D0;
+    --color-on-primary-container-rgb: 167 243 208;
+    --color-tint: #0E3A2B;
+    --color-tint-rgb: 14 58 43;
+    --color-accent: #F59E0B;
+    --color-accent-rgb: 245 158 11;
+    --color-canvas: #0C1210;
+    --color-canvas-rgb: 12 18 16;
+    --color-surface: #121A17;
+    --color-surface-rgb: 18 26 23;
+    --color-surface-low: #18231F;
+    --color-surface-low-rgb: 24 35 31;
+    --color-surface-container: #1D2B25;
+    --color-surface-container-rgb: 29 43 37;
+    --color-surface-high: #24352D;
+    --color-surface-high-rgb: 36 53 45;
+    --color-surface-highest: #2D4238;
+    --color-surface-highest-rgb: 45 66 56;
+    --color-ink: #E8EDEA;
+    --color-ink-rgb: 232 237 234;
+    --color-muted: #9AA8A1;
+    --color-muted-rgb: 154 168 161;
+    --color-line: #2B3A33;
+    --color-line-rgb: 43 58 51;
+    --color-outline: #3C4F46;
+    --color-outline-rgb: 60 79 70;
+    --color-warning: #F59E0B;
+    --color-warning-rgb: 245 158 11;
   }
 }
 
@@ -336,7 +344,7 @@
 :root[data-theme='dark'] .hover\:bg-red-50:hover,
 :root[data-theme='dark'] .hover\:bg-red-100:hover { background-color: #3D2022 !important; }
 :root[data-theme='dark'] .hover\:bg-emerald-500\/20:hover { background-color: rgb(34 197 94 / 0.22) !important; }
-:root[data-theme='dark'] .hover\:bg-amber-500\/20:hover { background-color: rgb(245 179 1 / 0.22) !important; }
+:root[data-theme='dark'] .hover\:bg-amber-500\/20:hover { background-color: rgb(217 119 6 / 0.22) !important; }
 :root[data-theme='dark'] .border-emerald-100,
 :root[data-theme='dark'] .border-emerald-200,
 :root[data-theme='dark'] .border-emerald-300 { border-color: #2C5C45 !important; }

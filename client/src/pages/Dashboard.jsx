@@ -16,10 +16,10 @@ import {
 // Constants & formatters
 // ─────────────────────────────────────────────────────────────────────────────
 const PM = {
-  mpesa: { label: 'M-Pesa', icon: 'phone_android', color: '#006B4F' },
-  cash:  { label: 'Cash',   icon: 'payments',       color: '#004D38' },
+  mpesa: { label: 'M-Pesa', icon: 'phone_android', color: '#087F5B' },
+  cash:  { label: 'Cash',   icon: 'payments',       color: '#065F46' },
   card:  { label: 'Card',   icon: 'credit_card',    color: '#64748B' },
-  split: { label: 'Split',  icon: 'call_split',     color: '#F5B301' },
+  split: { label: 'Split',  icon: 'call_split',     color: '#D97706' },
 };
 
 const STATUS_META = {

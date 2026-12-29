@@ -4,7 +4,7 @@
   grid-template-columns: minmax(290px, 0.72fr) 1.28fr;
   background: #f8faf9;
   color: #17201e;
-  font-family: 'Manrope', sans-serif;
+  font-family: 'Inter', sans-serif;
 }
 
 .setup-aside {
@@ -13,7 +13,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: clamp(28px, 5vw, 64px);
-  background: #004d3a;
+  background: #065F46;
   color: white;
 }
 
@@ -50,7 +50,7 @@
 
 .setup-aside-copy .landing-kicker,
 .setup-page .landing-kicker {
-  color: var(--color-primary, #006b4f);
+  color: var(--color-primary, #087F5B);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -141,12 +141,12 @@
 }
 
 .setup-progress .active {
-  color: #006b4f;
+  color: #087F5B;
 }
 
 .setup-progress .active span {
-  border-color: #006b4f;
-  background: #006b4f;
+  border-color: #087F5B;
+  background: #087F5B;
   color: white;
 }
 
@@ -201,14 +201,14 @@
 
 .setup-type-grid button:hover,
 .setup-type-grid button:focus-visible {
-  border-color: #006b4f;
+  border-color: #087F5B;
   outline: none;
 }
 
 .setup-type-grid button.selected {
-  border-color: #006b4f;
+  border-color: #087F5B;
   background: #f1f8f4;
-  color: #006b4f;
+  color: #087F5B;
 }
 
 .setup-type-grid button strong {
@@ -226,7 +226,7 @@
   position: absolute;
   top: 14px;
   right: 14px;
-  color: #006b4f;
+  color: #087F5B;
 }
 
 .setup-form-grid {
@@ -264,7 +264,7 @@
 }
 
 .setup-input:focus {
-  border-color: #006b4f;
+  border-color: #087F5B;
   outline: 2px solid rgb(0 107 79 / 16%);
 }
 
@@ -294,7 +294,7 @@
   padding: 14px;
   border: 1px solid #e3eae7;
   border-radius: 7px;
-  color: #006b4f;
+  color: #087F5B;
 }
 
 .setup-toggle-list label > div {
@@ -314,7 +314,7 @@
 .setup-check input {
   width: 18px;
   height: 18px;
-  accent-color: #006b4f;
+  accent-color: #087F5B;
 }
 
 .setup-invite {
@@ -322,7 +322,7 @@
   grid-template-columns: 40px minmax(0, 1fr) minmax(140px, 0.65fr);
   align-items: end;
   gap: 14px;
-  color: #006b4f;
+  color: #087F5B;
 }
 
 .setup-ready {
@@ -344,7 +344,7 @@
 
 .setup-ready svg {
   flex: 0 0 auto;
-  color: #006b4f;
+  color: #087F5B;
 }
 
 .setup-check {
@@ -390,14 +390,14 @@
 }
 
 .landing-button-dark {
-  border-color: #006b4f;
-  background: #006b4f;
+  border-color: #087F5B;
+  background: #087F5B;
   color: white;
 }
 
 .landing-button-dark:hover:not(:disabled) {
-  border-color: #004d3a;
-  background: #004d3a;
+  border-color: #065F46;
+  background: #065F46;
 }
 
 .landing-button-dark:disabled {
@@ -407,7 +407,7 @@
 
 .setup-back:focus-visible,
 .landing-button-dark:focus-visible {
-  outline: 2px solid #006b4f;
+  outline: 2px solid #087F5B;
   outline-offset: 2px;
 }
 

@@ -612,7 +612,7 @@ export default function TopNav({
               >
                 <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
                 {lowStockTotal > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-extrabold leading-none text-[#101828] tabular-nums ring-2 ring-surface">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-extrabold leading-none text-[#1F2937] tabular-nums ring-2 ring-surface">
                     {lowStockTotal > 99 ? '99+' : lowStockTotal}
                   </span>
                 )}

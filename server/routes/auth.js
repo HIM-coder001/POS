@@ -159,7 +159,7 @@ const sendOTP = async (email, otp, name) => {
     html: `
       <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;padding:32px;background:#f8f9fa;border-radius:16px;">
         <div style="text-align:center;margin-bottom:24px;">
-          <div style="width:56px;height:56px;background:#00236f;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;">
+          <div style="width:56px;height:56px;background:#087F5B;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;">
             <span style="color:white;font-size:28px;">🏪</span>
           </div>
           <h1 style="color:#191c1e;font-size:22px;margin:0;">Duka POS</h1>
@@ -168,7 +168,7 @@ const sendOTP = async (email, otp, name) => {
           <p style="color:#444651;margin-top:0;">Hi <strong>${name}</strong>,</p>
           <p style="color:#444651;">Your login verification code is:</p>
           <div style="text-align:center;margin:24px 0;">
-            <span style="font-size:40px;font-weight:900;letter-spacing:12px;color:#00236f;font-family:monospace;">${otp}</span>
+            <span style="font-size:40px;font-weight:900;letter-spacing:12px;color:#087F5B;font-family:monospace;">${otp}</span>
           </div>
           <p style="color:#757682;font-size:13px;">This code expires in <strong>10 minutes</strong>. Do not share it with anyone.</p>
           <hr style="border:none;border-top:1px solid #e0e3e5;margin:20px 0;" />
@@ -194,7 +194,7 @@ const sendPasswordReset = async (email, name, resetUrl) => {
           <p style="color:#444651;margin-top:0;">Hi <strong>${name}</strong>,</p>
           <p style="color:#444651;">You requested a password reset. Click the button below to set a new password:</p>
           <div style="text-align:center;margin:28px 0;">
-            <a href="${resetUrl}" style="background:#00236f;color:white;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;">Reset Password</a>
+            <a href="${resetUrl}" style="background:#087F5B;color:white;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;">Reset Password</a>
           </div>
           <p style="color:#757682;font-size:13px;">This link expires in <strong>1 hour</strong>. If you didn't request a reset, ignore this email.</p>
         </div>

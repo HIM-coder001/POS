@@ -59,7 +59,7 @@ export default function Register() {
 
       {/* ── Left branding panel ── */}
       <div className="relative hidden lg:flex flex-col overflow-hidden"
-        style={{ background: 'linear-gradient(145deg, #003d2e 0%, #00593f 60%, #006b4f 100%)' }}>
+        style={{ background: 'linear-gradient(145deg, #053B2C 0%, #065F46 60%, #087F5B 100%)' }}>
         <div className="absolute inset-0 opacity-[0.06]"
           style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
         <div className="absolute bottom-0 left-0 right-0 h-48"

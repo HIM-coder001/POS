@@ -56,9 +56,9 @@ export default function App() {
                 border: '1px solid var(--color-line)',
                 borderRadius: '12px',
                 fontSize: '14px',
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'Inter, sans-serif',
               },
-              success: { iconTheme: { primary: '#006B4F', secondary: '#FFFFFF' } },
+              success: { iconTheme: { primary: '#087F5B', secondary: '#FFFFFF' } },
               error: { iconTheme: { primary: '#BA1A1A', secondary: '#FFFFFF' } },
             }}
           />

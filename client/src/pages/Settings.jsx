@@ -264,7 +264,7 @@ export default function Settings() {
     receiptShowLogo:true, preventOverselling:true, requireManagerApprovalRemove:false,
     allowDiscounts:true, requireCustomerOnSale:false, allowRefunds:true,
     receiptPrefix:'POS', receiptNextNum:1,
-    brandColor:'#006B4F', brandColorName:'Duka Green',
+    brandColor:'#087F5B', brandColorName:'Duka Emerald',
     receiptPhone:'', receiptAddress:'',
     receiptFontType:'Arial', receiptFontSize:'medium',
     receiptShowTaxBreakdown:false, receiptShowServedBy:true, receiptShowDateTime:true,
@@ -695,15 +695,15 @@ export default function Settings() {
                                 if (val.length === 7) setThemeColor(val, resolveColorName(val, COLOR_PRESETS));
                               }}
                               className="input pl-[28px] font-mono tabular-nums text-[16px] uppercase"
-                              placeholder="006B4F"
+                              placeholder="087F5B"
                               maxLength={6}
                             />
                           </div>
                           <button
                             onClick={() => {
-                              sb('brandColor', '#006B4F');
-                              sb('brandColorName', 'Duka Green');
-                              setThemeColor('#006B4F', 'Duka Green');
+                              sb('brandColor', '#087F5B');
+                              sb('brandColorName', 'Duka Emerald');
+                              setThemeColor('#087F5B', 'Duka Emerald');
                             }}
                             className="btn-secondary text-[15px] py-[7px] px-[12px]">
                             Reset

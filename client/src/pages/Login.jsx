@@ -56,12 +56,12 @@ function RoleScreen({ onSelect }) {
             onClick={() => onSelect(role.id)}
             className="group flex min-h-[330px] flex-col items-center rounded-3xl border-2 p-6 text-center shadow-sm transition-[border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:p-7"
             style={{
-              background: role.dark ? hovered === role.id ? '#003D2E' : '#004D3A' : '#ffffff',
-              borderColor: role.dark ? hovered === role.id ? '#18A878' : 'transparent' : hovered === role.id ? 'var(--color-primary)' : 'rgba(0,0,0,0.07)',
-              boxShadow: hovered === role.id ? '0 18px 44px rgba(0,77,58,0.18)' : '0 2px 8px rgba(0,0,0,0.06)',
+              background: role.dark ? hovered === role.id ? '#053B2C' : '#065F46' : '#ffffff',
+              borderColor: role.dark ? hovered === role.id ? '#10B981' : 'transparent' : hovered === role.id ? 'var(--color-primary)' : 'rgba(0,0,0,0.07)',
+              boxShadow: hovered === role.id ? '0 18px 44px rgba(6, 95, 70,0.18)' : '0 2px 8px rgba(0,0,0,0.06)',
             }}
           >
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{background: role.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,107,79,0.08)'}}>
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{background: role.dark ? 'rgba(255,255,255,0.12)' : 'rgba(8, 127, 91,0.08)'}}>
               <role.icon className={`h-6 w-6 ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`} />
             </div>
             <p className="mb-1.5 text-[14px] font-bold uppercase tracking-[0.12em]" style={{color: role.dark ? 'rgba(255,255,255,0.58)' : 'rgba(0,0,0,0.45)'}}>{role.sub}</p>
@@ -69,7 +69,7 @@ function RoleScreen({ onSelect }) {
             <p className="mt-2 max-w-[250px] text-[15px] leading-6" style={{color: role.dark ? 'rgba(255,255,255,0.72)' : '#66736F'}}>{role.desc}</p>
             <ul className="mt-5 flex flex-wrap justify-center gap-1.5">
               {role.perms.map((permission) => (
-                <li key={permission} className="rounded-full px-2.5 py-1 text-[14px] font-semibold" style={{background: role.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,107,79,0.08)', color: role.dark ? 'rgba(255,255,255,0.78)' : '#004D3A'}}>{permission}</li>
+                <li key={permission} className="rounded-full px-2.5 py-1 text-[14px] font-semibold" style={{background: role.dark ? 'rgba(255,255,255,0.10)' : 'rgba(8, 127, 91,0.08)', color: role.dark ? 'rgba(255,255,255,0.78)' : '#065F46'}}>{permission}</li>
               ))}
             </ul>
             <span className={`mt-auto inline-flex items-center gap-2 pt-5 text-[15px] font-bold ${role.dark ? 'text-white' : 'text-[var(--color-primary)]'}`}>
