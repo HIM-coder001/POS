@@ -31,6 +31,7 @@ const RestaurantMenu = lazy(() => import('./pages/RestaurantMenu'));
 const RestaurantTables = lazy(() => import('./pages/RestaurantTables'));
 const RestaurantOrders = lazy(() => import('./pages/RestaurantOrders'));
 const KitchenDisplay = lazy(() => import('./pages/KitchenDisplay'));
+const Pharmacy = lazy(() => import('./pages/Pharmacy'));
 
 function AppFallback() {
   return (
@@ -78,6 +79,7 @@ export default function App() {
               <Route path="/restaurant/tables" element={<ProtectedRoute permission="restaurant_tables" module="restaurant"><RestaurantTables /></ProtectedRoute>} />
               <Route path="/restaurant/orders" element={<ProtectedRoute permission="restaurant_orders" module="restaurant"><RestaurantOrders /></ProtectedRoute>} />
               <Route path="/restaurant/kitchen" element={<ProtectedRoute permission="restaurant_kitchen" module="restaurant"><KitchenDisplay /></ProtectedRoute>} />
+              <Route path="/pharmacy" element={<ProtectedRoute permission="pharmacy_dispense" module="pharmacy"><Pharmacy /></ProtectedRoute>} />
               <Route path="/products" element={<ProtectedRoute permission="products_view" module="products"><Products /></ProtectedRoute>} />
               <Route path="/inventory" element={<ProtectedRoute permission="inventory" module="inventory"><Inventory /></ProtectedRoute>} />
               <Route path="/customers" element={<ProtectedRoute permission="customers" module="customers"><Customers /></ProtectedRoute>} />

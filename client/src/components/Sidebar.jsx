@@ -6,11 +6,11 @@ import { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
   Activity, ArrowRight, BarChart3, BookOpen, Boxes, ChefHat, ChevronDown, CircleUserRound, ClipboardList,
-  CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen,
+  CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, Pill,
   Plus, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -45,6 +45,12 @@ const NAV = [
       { to: '/restaurant/menu',    icon: 'restaurant_menu',   label: 'Menu',    permission: 'products_edit',      module: 'restaurant' },
       { to: '/restaurant/tables',  icon: 'table_restaurant',  label: 'Tables',  permission: 'restaurant_tables',  module: 'restaurant' },
       { to: '/restaurant/kitchen', icon: 'chef_hat',          label: 'Kitchen', permission: 'restaurant_kitchen', module: 'restaurant' },
+    ],
+  },
+  {
+    title: 'Pharmacy',
+    items: [
+      { to: '/pharmacy', icon: 'medication', label: 'Medicines & Batches', permission: 'pharmacy_dispense', module: 'pharmacy' },
     ],
   },
   {
@@ -120,6 +126,13 @@ const BOTTOM_TABS = {
     { to: '/transactions',       icon: 'receipt_long',  label: 'Sales',   permission: 'sales_view', module: 'transactions' },
     { to: '/profile',            icon: 'account_circle', label: 'Profile' },
     { to: '__more__',            icon: 'grid_view',     label: 'More' },
+  ],
+  pharmacist: [
+    { to: '/pharmacy',     icon: 'medication',     label: 'Pharmacy', primary: true, permission: 'pharmacy_dispense', module: 'pharmacy' },
+    { to: '/checkout',     icon: 'point_of_sale',  label: 'POS',      permission: 'pos', module: 'pos' },
+    { to: '/transactions', icon: 'receipt_long',   label: 'Sales',    permission: 'sales_view', module: 'transactions' },
+    { to: '/products',     icon: 'inventory_2',    label: 'Products', permission: 'products_view', module: 'products' },
+    { to: '__more__',      icon: 'grid_view',      label: 'More' },
   ],
 };
 
