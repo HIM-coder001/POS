@@ -4,6 +4,7 @@ import TopNav from '../components/TopNav';
 import { ErrorBanner } from '../components/ui';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
+import { cloudinaryThumb } from '../lib/image';
 import toast from 'react-hot-toast';
 
 const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
@@ -372,7 +373,7 @@ export default function Inventory() {
                             <div className="flex items-center gap-md">
                               <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center flex-shrink-0 overflow-hidden border border-black/[0.05]">
                                 {p.image
-                                  ? <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                                  ? <img src={cloudinaryThumb(p.image, 96)} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                   : <span className="material-symbols-outlined text-on-surface-variant/30" style={{fontSize:'16px'}}>inventory_2</span>}
                               </div>
                               <div className="min-w-0">
@@ -578,7 +579,7 @@ export default function Inventory() {
                         <div className="flex items-center gap-md">
                           <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center flex-shrink-0 overflow-hidden border border-black/[0.05]">
                             {p.image
-                              ? <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                              ? <img src={cloudinaryThumb(p.image, 96)} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                               : <span className="material-symbols-outlined text-on-surface-variant/30 text-[15px]">inventory_2</span>}
                           </div>
                           <div className="min-w-0">

@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
+import { cloudinaryThumb } from '../lib/image';
 
 const ALL_ROLES = ['admin', 'manager', 'cashier'];
 const MANAGER_ROLES = ['admin', 'manager'];
@@ -111,7 +112,7 @@ function ResultGlyph({ item, active }) {
       <span className={`h-9 w-9 flex-shrink-0 overflow-hidden rounded-xl border bg-surface-low ${
         active ? 'border-primary/30' : 'border-line'
       }`}>
-        <img src={item.data.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img src={cloudinaryThumb(item.data.image, 96)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
       </span>
     );
   }

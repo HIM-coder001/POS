@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CATEGORIES, fmt } from '../../pages/Checkout';
+import { cloudinaryCard } from '../../lib/image';
 
 /**
  * MobilePOSScreen
@@ -234,7 +235,7 @@ export default function MobilePOSScreen({
                 >
                   <div className="h-32 relative overflow-hidden bg-surface-container">
                     {p.image ? (
-                      <img className="w-full h-full object-cover" src={p.image} alt={p.name} />
+                      <img className="w-full h-full object-cover" src={cloudinaryCard(p.image, 400)} alt={p.name} loading="lazy" decoding="async" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
                         <span className="material-symbols-outlined text-on-surface-variant/40" style={{ fontSize: '32px' }}>

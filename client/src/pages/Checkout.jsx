@@ -15,6 +15,7 @@ import { round2, stkAmount } from '../lib/money';
 import { ErrorBanner } from '../components/ui';
 import { createIdempotencyKey, createOrderId, fingerprintCart } from '../lib/idempotency';
 import { getApiErrorMessage } from '../services/apiError';
+import { cloudinaryCard, cloudinaryThumb } from '../lib/image';
 
 // eslint-disable-next-line react-refresh/only-export-components -- shared with MobilePOSScreen
 export const CATEGORIES = ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'];
@@ -935,7 +936,7 @@ export default function Checkout() {
                     </button>
                     <div className="relative h-36 overflow-hidden bg-surface-container">
                       {p.image ? (
-                        <img src={p.image} alt={p.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                        <img src={cloudinaryCard(p.image, 400)} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <span className="material-symbols-outlined text-5xl text-outline/30">inventory_2</span>
@@ -1142,7 +1143,7 @@ export default function Checkout() {
                   {/* Thumbnail */}
                   <div className="h-11 w-11 rounded-lg bg-surface-container overflow-hidden border border-outline-variant flex-shrink-0">
                     {item.image
-                      ? <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                      ? <img src={cloudinaryThumb(item.image, 96)} alt={item.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                       : <div className="h-full w-full flex items-center justify-center">
                           <span className="material-symbols-outlined text-outline text-base">inventory_2</span>
                         </div>
