@@ -15,7 +15,7 @@ const { cacheAside, bumpCacheNamespace } = require('../services/cache');
 const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
-  'name', 'category', 'price', 'costPrice', 'image', 'unit', 'vatApplicable',
+  'name', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
   'reorderLevel', 'supplier', 'barcode', 'sku', 'stock',
 ];
 
@@ -31,6 +31,7 @@ const productFieldsSchema = {
   price: requiredNumber({ min: 0, message: 'Price must be non-negative' }),
   costPrice: optionalNumber({ min: 0, message: 'Cost price must be non-negative' }),
   image: optionalText(2000),
+  imagePublicId: optionalText(300),
   unit: optionalText(50),
   vatApplicable: boolish.optional(),
   reorderLevel: optionalNumber({ min: 0, message: 'Reorder level must be non-negative' }),

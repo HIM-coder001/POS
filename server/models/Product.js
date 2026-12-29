@@ -50,6 +50,7 @@ const productSchema = new mongoose.Schema({
   price:         { type: Number, required: true, min: 0 },
   costPrice:     { type: Number, default: 0 },
   image:         { type: String, default: '' },
+  imagePublicId: { type: String, default: '', trim: true },
   unit:          { type: String, default: 'unit' }, // unit | kg | g | litre | ml | pack | box | dozen
   vatApplicable: { type: Boolean, default: true },
   isActive:      { type: Boolean, default: true },

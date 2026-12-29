@@ -139,6 +139,23 @@ describe('products routes hardening', () => {
     });
   });
 
+  it('persists imagePublicId on create and update via schema whitelist', async () => {
+    const createRes = await request(app).post('/api/products').send({
+      name: 'Rice 1kg', category: 'Grains', price: 200,
+      image: 'https://res.cloudinary.com/dza/image/upload/v1/duka/biz/rice.png',
+      imagePublicId: 'duka/507f1f77bcf86cd7994390aa/rice',
+    });
+    expect(createRes.status).toBe(201);
+    expect(Product.create.mock.calls[0][0].imagePublicId).toBe('duka/507f1f77bcf86cd7994390aa/rice');
+
+    Product.findOneAndUpdate.mockResolvedValueOnce(makeProduct({ imagePublicId: 'duka/507f1f77bcf86cd7994390aa/rice-2' }));
+    const updateRes = await request(app).put(`/api/products/${PRODUCT_ID}`).send({
+      imagePublicId: 'duka/507f1f77bcf86cd7994390aa/rice-2',
+    });
+    expect(updateRes.status).toBe(200);
+    expect(Product.findOneAndUpdate.mock.calls[0][1].$set.imagePublicId).toBe('duka/507f1f77bcf86cd7994390aa/rice-2');
+  });
+
   it('maps duplicate SKU/barcode errors to 409', async () => {
     Product.create.mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
     const res = await request(app).post('/api/products').send({
