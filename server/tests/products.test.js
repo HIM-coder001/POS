@@ -156,6 +156,24 @@ describe('products routes hardening', () => {
     expect(Product.findOneAndUpdate.mock.calls[0][1].$set.imagePublicId).toBe('duka/507f1f77bcf86cd7994390aa/rice-2');
   });
 
+  it('persists requiresPrescription on create and update via schema whitelist', async () => {
+    const createRes = await request(app).post('/api/products').send({
+      name: 'Amoxicillin 500mg',
+      category: 'Antibiotics',
+      price: 120,
+      requiresPrescription: true,
+    });
+    expect(createRes.status).toBe(201);
+    expect(Product.create.mock.calls[0][0].requiresPrescription).toBe(true);
+
+    Product.findOneAndUpdate.mockResolvedValueOnce(makeProduct({ requiresPrescription: false }));
+    const updateRes = await request(app)
+      .put(`/api/products/${PRODUCT_ID}`)
+      .send({ requiresPrescription: false });
+    expect(updateRes.status).toBe(200);
+    expect(Product.findOneAndUpdate.mock.calls[0][1].$set.requiresPrescription).toBe(false);
+  });
+
   it('maps duplicate SKU/barcode errors to 409', async () => {
     Product.create.mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
     const res = await request(app).post('/api/products').send({

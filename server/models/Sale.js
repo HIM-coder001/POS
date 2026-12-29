@@ -19,6 +19,23 @@ const ingredientUsageSchema = new mongoose.Schema({
   quantity: { type: Number, required: true, min: 0.000001 },
 }, { _id: false });
 
+const batchUsageSchema = new mongoose.Schema({
+  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+  productName: { type: String, default: '' },
+  batch: { type: mongoose.Schema.Types.ObjectId, ref: 'PharmacyBatch', required: true },
+  batchNumber: { type: String, default: '' },
+  expiryDate: { type: Date },
+  quantity: { type: Number, required: true, min: 1 },
+  costPrice: { type: Number, default: 0 },
+}, { _id: false });
+
+const prescriptionSchema = new mongoose.Schema({
+  patientName: { type: String, required: true, trim: true },
+  prescriberName: { type: String, required: true, trim: true },
+  prescriptionNumber: { type: String, required: true, trim: true },
+  notes: { type: String, trim: true, default: '' },
+}, { _id: false });
+
 const saleSchema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   receiptNumber: { type: String, unique: true },
@@ -48,6 +65,8 @@ const saleSchema = new mongoose.Schema({
   source:  { type: String, enum: ['pos', 'restaurant'], default: 'pos' },
   restaurantOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'RestaurantOrder', default: null },
   ingredientUsage: { type: [ingredientUsageSchema], default: [] },
+  batchUsage: { type: [batchUsageSchema], default: [] },
+  prescription: { type: prescriptionSchema, default: undefined },
   status:  { type: String, enum: ['completed', 'refunded', 'voided'], default: 'completed' },
   refundedAt:   { type: Date },
   refundReason: { type: String },

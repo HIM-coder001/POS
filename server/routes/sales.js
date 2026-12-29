@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const { z } = require('zod');
 const Sale = require('../models/Sale');
 const Product = require('../models/Product');
+const PharmacyBatch = require('../models/PharmacyBatch');
 const Customer = require('../models/Customer');
 const BusinessSetting = require('../models/BusinessSetting');
 const StockMovement = require('../models/StockMovement');
@@ -13,6 +14,7 @@ const Payment = require('../models/Payment');
 const { protect } = require('../middleware/auth');
 const { requirePermission, requireModule } = require('../middleware/permissions');
 const { hasPermission } = require('../config/roles');
+const { isModuleEnabled } = require('../config/industries');
 const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
 const logger = require('../utils/logger');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -30,6 +32,7 @@ const { withTransaction } = require('../utils/transaction');
 const { claimMpesaPayment } = require('../utils/mpesaClaim');
 const { encodeCursor, decodeCursor, cursorCondition, escapeRegex } = require('../utils/pagination');
 const { dayBoundsEAT } = require('../utils/dates');
+const { startOfUtcDay } = require('../utils/pharmacy');
 const {
   objectId,
   requiredNumber,
@@ -57,6 +60,26 @@ const POPULATE_SALE = [
 
 const optionalObjectId = z.preprocess(emptyToUndefined, objectId.optional());
 
+const prescriptionSchema = z.object({
+  patientName: z.string().trim().min(1, 'Patient name is required').max(150),
+  prescriberName: z.string().trim().min(1, 'Prescriber name is required').max(150),
+  prescriptionNumber: z.string().trim().min(1, 'Prescription number is required').max(100),
+  notes: z.string().trim().max(500).optional(),
+}).strip();
+
+const optionalPrescription = z.preprocess((value) => {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'string' && value.trim() === '') return undefined;
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    const fields = ['patientName', 'prescriberName', 'prescriptionNumber', 'notes'];
+    const isEmpty = fields.every(
+      (field) => value[field] === undefined || value[field] === null || String(value[field]).trim() === ''
+    );
+    if (isEmpty) return undefined;
+  }
+  return value;
+}, prescriptionSchema.optional());
+
 const checkoutSchema = z.object({
   items: z.array(z.object({
     productId: objectId,
@@ -75,6 +98,7 @@ const checkoutSchema = z.object({
   overrideToken: z.string().max(4096).optional(),
   mpesaCheckoutRequestId: z.string().trim().max(200).optional(),
   idempotencyKey: z.string().trim().min(1).max(128).optional(),
+  prescription: optionalPrescription,
 });
 
 const refundSchema = z.object({
@@ -125,6 +149,14 @@ function checkoutFingerprint(body, user, businessId, idempotencyKey) {
         amount: round2(Number(p.amount)),
         checkoutRequestId: p.checkoutRequestId || null,
       }))
+      : null,
+    prescription: body.prescription
+      ? {
+        patientName: body.prescription.patientName,
+        prescriberName: body.prescription.prescriberName,
+        prescriptionNumber: body.prescription.prescriptionNumber,
+        notes: body.prescription.notes || '',
+      }
       : null,
     idempotencyKey,
   };
@@ -179,6 +211,23 @@ async function restoreIngredientUsage({ sale, req, session, reason }) {
   }
 }
 
+async function restoreBatchUsage({ sale, req, session }) {
+  const usage = Array.isArray(sale.batchUsage) ? sale.batchUsage : [];
+  for (const entry of usage) {
+    const batchId = entry.batch?._id || entry.batch;
+    const productId = entry.product?._id || entry.product;
+    const quantity = Number(entry.quantity) || 0;
+    if (!batchId || !productId || quantity <= 0) continue;
+    // Product aggregate stock is restored by the sale-item loop; only the batch allocation returns here.
+    // eslint-disable-next-line no-await-in-loop
+    await PharmacyBatch.findOneAndUpdate(
+      { _id: batchId, product: productId, ...tenantFilter(req.user) },
+      { $inc: { quantity } },
+      { session }
+    );
+  }
+}
+
 const isDuplicateKey = (err) => err && (err.code === 11000 || err.code === 11001);
 
 // Validates a short-lived manager override token issued by POST /api/auth/verify-manager.
@@ -225,7 +274,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
     // Settings are read-only for the checkout; keep query outside the transaction session chain.
     const businessSettings = await BusinessSetting.findOne(tenantFilter(req.user)).select(
       'vatEnabled vatRate preventOverselling allowDiscounts requireCustomerOnSale ' +
-      'gatewayCash gatewayCard gatewayMpesa gatewaySplit'
+      'gatewayCash gatewayCard gatewayMpesa gatewaySplit businessType enabledModules'
     );
 
     const {
@@ -236,6 +285,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       pointsRedeemed = 0,
       splitPayments,
       overrideToken,
+      prescription,
     } = req.body;
 
     const gatewayField = GATEWAY_FOR_METHOD[paymentMethod];
@@ -253,6 +303,14 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       const vatEnabled = businessSettings?.vatEnabled !== false;
       const vatRate = vatEnabled ? Number(businessSettings?.vatRate ?? 0) : 0;
       const enforceStock = businessSettings?.preventOverselling !== false;
+      const pharmacyEnabled = isModuleEnabled(
+        businessSettings?.businessType,
+        businessSettings?.enabledModules,
+        'pharmacy'
+      );
+      const todayStart = startOfUtcDay();
+      const prescriptionRequiredItems = [];
+      const batchUsage = [];
 
       const subtotalParts = [];
       const vatableParts = [];
@@ -269,6 +327,68 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         if (enforceStock && product.stock < item.quantity) {
           throw routeError(400, `Insufficient stock for "${product.name}". Available: ${product.stock}`);
         }
+        if (product.requiresPrescription === true) {
+          prescriptionRequiredItems.push(product.name);
+        }
+
+        let itemCostPrice = round2(Number(product.costPrice) || 0);
+        if (pharmacyEnabled) {
+          // eslint-disable-next-line no-await-in-loop
+          const batches = await PharmacyBatch.find({
+            product: product._id,
+            ...tenantFilter(req.user),
+            quantity: { $gt: 0 },
+          }).sort({ expiryDate: 1, createdAt: 1 }).session(session);
+
+          if (Array.isArray(batches) && batches.length > 0) {
+            const sellable = batches.filter(
+              (batch) => new Date(batch.expiryDate).getTime() >= todayStart.getTime()
+            );
+            const available = sellable.reduce((sum, batch) => sum + (Number(batch.quantity) || 0), 0);
+            if (available < item.quantity) {
+              throw routeError(
+                400,
+                `Insufficient unexpired stock for "${product.name}". Available: ${available}`
+              );
+            }
+
+            let remaining = item.quantity;
+            let costCentsTotal = 0;
+            for (const batch of sellable) {
+              if (remaining <= 0) break;
+              const take = Math.min(Number(batch.quantity) || 0, remaining);
+              if (take <= 0) continue;
+              // eslint-disable-next-line no-await-in-loop
+              const batchUpdate = await PharmacyBatch.findOneAndUpdate(
+                { _id: batch._id, ...tenantFilter(req.user), quantity: { $gte: take } },
+                { $inc: { quantity: -take } },
+                { session, new: true }
+              );
+              if (!batchUpdate) {
+                throw routeError(409, `Batch stock changed while processing "${product.name}". Please retry.`);
+              }
+              const batchCostPrice = round2(Number(batch.costPrice) || 0);
+              batchUsage.push({
+                product: product._id,
+                productName: product.name,
+                batch: batch._id,
+                batchNumber: batch.batchNumber,
+                expiryDate: batch.expiryDate,
+                quantity: take,
+                costPrice: batchCostPrice,
+              });
+              costCentsTotal += multiplyCents(toCents(batchCostPrice), take);
+              remaining -= take;
+            }
+            if (remaining > 0) {
+              throw routeError(
+                400,
+                `Insufficient unexpired stock for "${product.name}". Available: ${available}`
+              );
+            }
+            itemCostPrice = round2(fromCents(Math.round(costCentsTotal / item.quantity)));
+          }
+        }
 
         const itemSubtotalCents = multiplyCents(toCents(product.price), item.quantity);
         subtotalParts.push(itemSubtotalCents);
@@ -279,7 +399,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           name: product.name,
           sku: product.sku,
           price: round2(product.price),
-          costPrice: round2(Number(product.costPrice) || 0),
+          costPrice: itemCostPrice,
           quantity: item.quantity,
           subtotal: fromCents(itemSubtotalCents),
         });
@@ -315,6 +435,18 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       const vatCents = percentOfCents(vatableSubtotalCents, vatRate);
       const subtotal = fromCents(subtotalCents);
       const vatAmount = fromCents(vatCents);
+
+      if (prescriptionRequiredItems.length > 0) {
+        if (!hasPermission(req.user, 'pharmacy_dispense')) {
+          throw routeError(403, 'Pharmacy dispensing permission is required for prescription medicines.');
+        }
+        if (!prescription) {
+          throw routeError(
+            400,
+            `Prescription details are required for: ${prescriptionRequiredItems.join(', ')}`
+          );
+        }
+      }
 
       const discountCents = toCents(discount);
       const discountAmount = fromCents(discountCents);
@@ -412,6 +544,8 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         _id: saleId,
         businessId,
         items: enrichedItems,
+        batchUsage,
+        ...(prescription ? { prescription } : {}),
         subtotal,
         vatAmount,
         vatRate,
@@ -640,6 +774,8 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
         reason: refundReason || 'Refund',
       });
 
+      await restoreBatchUsage({ sale, req, session });
+
       if (sale.customer) {
         const customer = await Customer.findOne({
           _id: sale.customer,
@@ -744,6 +880,8 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
         session,
         reason: reason || 'Sale voided',
       });
+
+      await restoreBatchUsage({ sale: existing, req, session });
 
       const updatedSale = await Sale.findOneAndUpdate(
         { ...filter, status: 'completed' },

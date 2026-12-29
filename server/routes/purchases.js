@@ -6,6 +6,7 @@ const { z } = require('zod');
 const Purchase = require('../models/Purchase');
 const Supplier = require('../models/Supplier');
 const Product = require('../models/Product');
+const PharmacyBatch = require('../models/PharmacyBatch');
 const StockMovement = require('../models/StockMovement');
 const { protect } = require('../middleware/auth');
 const { requirePermission, requireModule } = require('../middleware/permissions');
@@ -13,6 +14,7 @@ const { validateBody } = require('../middleware/zodValidate');
 const { emptyToUndefined, objectId, requiredNumber, optionalNumber } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { round2, toCents, fromCents, sumCents } = require('../utils/money');
+const { parseUtcDateOnly } = require('../utils/pharmacy');
 
 const PURCHASE_STATUSES = ['draft', 'sent', 'partial', 'received', 'cancelled'];
 const PAYMENT_METHODS = ['cash', 'bank', 'mobile_money', 'card', 'credit', 'mixed'];
@@ -283,6 +285,52 @@ router.post(
           branch: req.user.branch,
           businessId,
         }], sessionOpts);
+
+        const batchNumber = String(normalized.batchNumber || '').trim();
+        const expiryDate = parseUtcDateOnly(normalized.expiryDate);
+        if (batchNumber && expiryDate) {
+          // eslint-disable-next-line no-await-in-loop
+          const existingBatch = await PharmacyBatch.findOne({
+            product: product._id,
+            batchNumber,
+            expiryDate,
+            ...tenantFilter(req.user),
+          }).session(session);
+
+          if (existingBatch) {
+            const prevQty = Number(existingBatch.quantity) || 0;
+            const prevCost = Number(existingBatch.costPrice) || 0;
+            const nextQty = prevQty + normalized.quantityReceived;
+            const nextCost = nextQty > 0
+              ? round2((prevQty * prevCost + normalized.unitCost * normalized.quantityReceived) / nextQty)
+              : normalized.unitCost;
+            // eslint-disable-next-line no-await-in-loop
+            await PharmacyBatch.findOneAndUpdate(
+              { _id: existingBatch._id, ...tenantFilter(req.user) },
+              {
+                $inc: { quantity: normalized.quantityReceived, initialQuantity: normalized.quantityReceived },
+                $set: { costPrice: nextCost, lastAdjustedAt: new Date(), lastAdjustReason: 'Purchase received' },
+              },
+              { session }
+            );
+          } else {
+            // eslint-disable-next-line no-await-in-loop
+            await PharmacyBatch.create([{
+              businessId,
+              branch: req.user.branch,
+              product: product._id,
+              productName: product.name,
+              batchNumber,
+              quantity: normalized.quantityReceived,
+              initialQuantity: normalized.quantityReceived,
+              expiryDate,
+              costPrice: normalized.unitCost,
+              supplier,
+              receivedBy: req.user._id,
+              receivedByName: req.user.name || '',
+            }], sessionOpts);
+          }
+        }
       }
 
       const itemDocs = normalizedItems.map(({ _receivesStock, ...rest }) => rest);
@@ -425,6 +473,28 @@ router.put('/:id/cancel', protect, requirePermission('purchases'), requireModule
           branch: req.user.branch,
           businessId,
         }], { session });
+
+        const batchNumber = String(item.batchNumber || '').trim();
+        const expiryDate = parseUtcDateOnly(item.expiryDate);
+        if (batchNumber && expiryDate) {
+          // eslint-disable-next-line no-await-in-loop
+          const batch = await PharmacyBatch.findOne({
+            product: item.product,
+            batchNumber,
+            expiryDate,
+            ...tenantFilter(req.user),
+          }).session(session);
+          const batchQty = Number(batch?.quantity) || 0;
+          if (batch && batchQty > 0) {
+            const take = Math.min(batchQty, qty);
+            // eslint-disable-next-line no-await-in-loop
+            await PharmacyBatch.findOneAndUpdate(
+              { _id: batch._id, ...tenantFilter(req.user) },
+              { $inc: { quantity: -take } },
+              { session }
+            );
+          }
+        }
       }
     }
 

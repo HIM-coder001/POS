@@ -53,6 +53,7 @@ const productSchema = new mongoose.Schema({
   imagePublicId: { type: String, default: '', trim: true },
   unit:          { type: String, default: 'unit' }, // unit | kg | g | litre | ml | pack | box | dozen
   vatApplicable: { type: Boolean, default: true },
+  requiresPrescription: { type: Boolean, default: false },
   isActive:      { type: Boolean, default: true },
 
   // ── Stock ─────────────────────────────────────────────────────────────────
