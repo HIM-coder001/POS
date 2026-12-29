@@ -208,7 +208,7 @@ async function prepareRecipeStock(req, order, session, { enforceStock }) {
       .filter(Boolean)
   )];
   if (menuIds.length === 0) {
-    return { stockMovementDrafts: [], recipeCostByMenuId: new Map() };
+    return { stockMovementDrafts: [], recipeCostByMenuId: new Map(), ingredientUsage: [] };
   }
 
   const menuItems = await withSession(
@@ -245,7 +245,7 @@ async function prepareRecipeStock(req, order, session, { enforceStock }) {
   }
 
   if (!hasRecipe || neededByProduct.size === 0) {
-    return { stockMovementDrafts: [], recipeCostByMenuId: new Map() };
+    return { stockMovementDrafts: [], recipeCostByMenuId: new Map(), ingredientUsage: [] };
   }
 
   const productIds = [...neededByProduct.keys()];
@@ -320,7 +320,14 @@ async function prepareRecipeStock(req, order, session, { enforceStock }) {
     recipeCostByMenuId.set(menuId, fromCents(costCents));
   }
 
-  return { stockMovementDrafts, recipeCostByMenuId };
+  const ingredientUsage = needs.map((need) => ({
+    product: need.product._id,
+    productName: need.product.name,
+    unit: need.unit || need.product.unit || 'unit',
+    quantity: need.quantity,
+  }));
+
+  return { stockMovementDrafts, recipeCostByMenuId, ingredientUsage };
 }
 
 async function releaseTableIfIdle(tableId, user) {
@@ -713,7 +720,7 @@ router.post('/orders/:id/settle', requirePermission('restaurant_orders'), valida
       const grandTotal = round2(order.total);
       const grandTotalCents = toCents(grandTotal);
       const enforceStock = businessSettings?.preventOverselling !== false;
-      const { stockMovementDrafts, recipeCostByMenuId } = await prepareRecipeStock(
+      const { stockMovementDrafts, recipeCostByMenuId, ingredientUsage } = await prepareRecipeStock(
         req,
         order,
         session,
@@ -754,6 +761,7 @@ router.post('/orders/:id/settle', requirePermission('restaurant_orders'), valida
         businessId,
         source: 'restaurant',
         restaurantOrder: order._id,
+        ingredientUsage,
         items,
         subtotal,
         vatAmount: 0,

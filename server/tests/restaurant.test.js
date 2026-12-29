@@ -1114,6 +1114,11 @@ describe('restaurant order settlement', () => {
 
     const saleItems = Sale.create.mock.calls[0][0][0].items;
     expect(saleItems.map((item) => item.costPrice)).toEqual([170, 45]);
+    expect(Sale.create.mock.calls[0][0][0].ingredientUsage).toEqual([
+      { product: PRODUCT_CHICKEN_ID, productName: 'Chicken', unit: 'kg', quantity: 1 },
+      { product: PRODUCT_OIL_ID, productName: 'Cooking Oil', unit: 'litre', quantity: 0.3 },
+      { product: PRODUCT_POTATO_ID, productName: 'Potatoes', unit: 'kg', quantity: 0.25 },
+    ]);
 
     expect(Product.findOneAndUpdate).toHaveBeenNthCalledWith(
       1,

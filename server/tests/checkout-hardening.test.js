@@ -408,6 +408,143 @@ describe('sales void, refund, list and tenant scoping', () => {
     );
   });
 
+  it('restores recipe ingredients and records refund movements for a restaurant sale', async () => {
+    const SECOND_PRODUCT_ID = '507f1f77bcf86cd799439013';
+    const restaurantSale = makeSale({
+      source: 'restaurant',
+      items: [{ product: null, name: 'Grilled Chicken', quantity: 2, price: 250, subtotal: 500 }],
+      ingredientUsage: [
+        { product: PRODUCT_ID, productName: 'Chicken', unit: 'kg', quantity: 1 },
+        { product: SECOND_PRODUCT_ID, productName: 'Cooking Oil', unit: 'litre', quantity: 0.3 },
+      ],
+      subtotal: 500,
+      vatAmount: 0,
+      grandTotal: 500,
+    });
+    Sale.findOne.mockReturnValue({ session: jest.fn().mockResolvedValue(restaurantSale) });
+    const refunded = makeSale({ ...restaurantSale, status: 'refunded' });
+    Sale.findOneAndUpdate.mockResolvedValue(refunded);
+    Product.findOneAndUpdate
+      .mockResolvedValueOnce({ _id: PRODUCT_ID, stock: 11 })
+      .mockResolvedValueOnce({ _id: SECOND_PRODUCT_ID, stock: 5.3 });
+
+    const res = await request(app)
+      .post(`/api/sales/${SALE_ID}/refund`)
+      .set('x-test-role', 'manager')
+      .send({ refundReason: 'Cold food' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('refunded');
+    expect(Product.findOneAndUpdate).toHaveBeenCalledTimes(2);
+    expect(Product.findOneAndUpdate).toHaveBeenNthCalledWith(
+      1,
+      { _id: PRODUCT_ID, businessId: TENANT_ID, branch: 'Main' },
+      { $inc: { stock: 1 } },
+      { session, new: true }
+    );
+    expect(Product.findOneAndUpdate).toHaveBeenNthCalledWith(
+      2,
+      { _id: SECOND_PRODUCT_ID, businessId: TENANT_ID, branch: 'Main' },
+      { $inc: { stock: 0.3 } },
+      { session, new: true }
+    );
+    expect(StockMovement.create).toHaveBeenNthCalledWith(
+      1,
+      [expect.objectContaining({
+        product: PRODUCT_ID,
+        productName: 'Chicken',
+        type: 'refund',
+        quantity: 1,
+        balanceBefore: 10,
+        balanceAfter: 11,
+        reference: 'POS-00001',
+        reason: 'Cold food',
+        performedBy: '507f1f77bcf86cd799439012',
+        performedByName: 'Test User',
+        branch: 'Main',
+        businessId: TENANT_ID,
+      })],
+      { session }
+    );
+    expect(StockMovement.create).toHaveBeenNthCalledWith(
+      2,
+      [expect.objectContaining({
+        product: SECOND_PRODUCT_ID,
+        productName: 'Cooking Oil',
+        type: 'refund',
+        quantity: 0.3,
+        balanceBefore: 5,
+        balanceAfter: 5.3,
+      })],
+      { session }
+    );
+  });
+
+  it('restores recipe ingredients when voiding a restaurant sale', async () => {
+    const restaurantSale = makeSale({
+      source: 'restaurant',
+      items: [{ product: null, name: 'Grilled Chicken', quantity: 1, price: 250, subtotal: 250 }],
+      ingredientUsage: [
+        { product: PRODUCT_ID, productName: 'Chicken', unit: 'kg', quantity: 0.5 },
+      ],
+      subtotal: 250,
+      vatAmount: 0,
+      grandTotal: 250,
+    });
+    Sale.findOne.mockResolvedValue(restaurantSale);
+    Sale.findOneAndUpdate.mockResolvedValue(makeSale({ ...restaurantSale, status: 'voided' }));
+    Product.findOneAndUpdate.mockResolvedValueOnce({ _id: PRODUCT_ID, stock: 10.5 });
+
+    const res = await request(app)
+      .post(`/api/sales/${SALE_ID}/void`)
+      .set('x-test-role', 'manager')
+      .send({ reason: 'Wrong order' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('voided');
+    expect(Product.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    expect(Product.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: PRODUCT_ID, businessId: TENANT_ID, branch: 'Main' },
+      { $inc: { stock: 0.5 } },
+      { session, new: true }
+    );
+    expect(StockMovement.create).toHaveBeenCalledWith(
+      [expect.objectContaining({
+        product: PRODUCT_ID,
+        productName: 'Chicken',
+        type: 'refund',
+        quantity: 0.5,
+        balanceBefore: 10,
+        balanceAfter: 10.5,
+        reference: 'POS-00001',
+        reason: 'Wrong order',
+      })],
+      { session }
+    );
+  });
+
+  it('does not restore ingredients again when a restaurant sale is refunded twice', async () => {
+    const refundedSale = makeSale({
+      source: 'restaurant',
+      status: 'refunded',
+      items: [{ product: null, name: 'Grilled Chicken', quantity: 1, price: 250, subtotal: 250 }],
+      ingredientUsage: [
+        { product: PRODUCT_ID, productName: 'Chicken', unit: 'kg', quantity: 0.5 },
+      ],
+    });
+    Sale.findOne.mockReturnValue({ session: jest.fn().mockResolvedValue(refundedSale) });
+
+    const res = await request(app)
+      .post(`/api/sales/${SALE_ID}/refund`)
+      .set('x-test-role', 'manager')
+      .send({ refundReason: 'Second attempt' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/current status: refunded/i);
+    expect(Product.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(StockMovement.create).not.toHaveBeenCalled();
+  });
+
   it('builds escaped DB search conditions and clamps limit to 100', async () => {
     const rows = [makeSale({ createdAt: new Date('2026-12-01T10:00:00Z') })];
     const chain = makeFindChain(rows);

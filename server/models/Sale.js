@@ -12,6 +12,13 @@ const saleItemSchema = new mongoose.Schema({
   subtotal: Number,
 });
 
+const ingredientUsageSchema = new mongoose.Schema({
+  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+  productName: { type: String, default: '' },
+  unit: { type: String, default: 'unit' },
+  quantity: { type: Number, required: true, min: 0.000001 },
+}, { _id: false });
+
 const saleSchema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   receiptNumber: { type: String, unique: true },
@@ -40,6 +47,7 @@ const saleSchema = new mongoose.Schema({
   branch:  { type: String, default: 'Nairobi Main Branch' },
   source:  { type: String, enum: ['pos', 'restaurant'], default: 'pos' },
   restaurantOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'RestaurantOrder', default: null },
+  ingredientUsage: { type: [ingredientUsageSchema], default: [] },
   status:  { type: String, enum: ['completed', 'refunded', 'voided'], default: 'completed' },
   refundedAt:   { type: Date },
   refundReason: { type: String },

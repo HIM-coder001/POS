@@ -18,6 +18,7 @@ const logger = require('../utils/logger');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const {
   round2,
+  roundQuantity,
   expectedStkAmount,
   toCents,
   fromCents,
@@ -141,6 +142,41 @@ async function populateSaleDoc(sale) {
     await sale.populate(POPULATE_SALE);
   }
   return sale;
+}
+
+async function restoreIngredientUsage({ sale, req, session, reason }) {
+  const usage = Array.isArray(sale.ingredientUsage) ? sale.ingredientUsage : [];
+  for (const ingredient of usage) {
+    const productId = ingredient.product?._id || ingredient.product;
+    const quantity = roundQuantity(Number(ingredient.quantity) || 0);
+    if (!productId || quantity <= 0) continue;
+
+    // eslint-disable-next-line no-await-in-loop
+    const stockUpdate = await Product.findOneAndUpdate(
+      { _id: productId, ...tenantFilter(req.user) },
+      { $inc: { stock: quantity } },
+      { session, new: true }
+    );
+    if (!stockUpdate) continue;
+
+    const balanceAfter = roundQuantity(Number(stockUpdate.stock) || 0);
+    const balanceBefore = roundQuantity(balanceAfter - quantity);
+    // eslint-disable-next-line no-await-in-loop
+    await StockMovement.create([{
+      product: productId,
+      productName: ingredient.productName || 'Ingredient',
+      type: 'refund',
+      quantity,
+      balanceBefore,
+      balanceAfter,
+      reference: sale.receiptNumber,
+      reason,
+      performedBy: req.user._id,
+      performedByName: req.user.name,
+      branch: sale.branch || req.user.branch,
+      businessId: businessIdOf(req.user),
+    }], { session });
+  }
 }
 
 const isDuplicateKey = (err) => err && (err.code === 11000 || err.code === 11001);
@@ -569,7 +605,8 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
       );
       if (!updated) throw routeError(409, 'Sale was already refunded or updated. Please retry.');
 
-      for (const item of sale.items) {
+      for (const item of sale.items || []) {
+        if (!item.product) continue;
         // eslint-disable-next-line no-await-in-loop
         const stockUpdate = await Product.findOneAndUpdate(
           { _id: item.product, ...tenantFilter(req.user) },
@@ -595,6 +632,13 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
           }], { session });
         }
       }
+
+      await restoreIngredientUsage({
+        sale,
+        req,
+        session,
+        reason: refundReason || 'Refund',
+      });
 
       if (sale.customer) {
         const customer = await Customer.findOne({
@@ -667,6 +711,7 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
     const reason = req.body.reason || '';
     const updated = await withTransaction(async (session) => {
       for (const item of existing.items || []) {
+        if (!item.product) continue;
         // eslint-disable-next-line no-await-in-loop
         const stockUpdate = await Product.findOneAndUpdate(
           { _id: item.product, ...tenantFilter(req.user) },
@@ -692,6 +737,13 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
           }], { session });
         }
       }
+
+      await restoreIngredientUsage({
+        sale: existing,
+        req,
+        session,
+        reason: reason || 'Sale voided',
+      });
 
       const updatedSale = await Sale.findOneAndUpdate(
         { ...filter, status: 'completed' },
