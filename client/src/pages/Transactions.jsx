@@ -5,6 +5,7 @@ import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
+import { resolveUserPermissions } from '../config/industries';
 
 const PAGE_SIZE = 15;
 
@@ -27,7 +28,7 @@ const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFracti
 export default function Transactions() {
   const { settings } = useSettings();
   const { user } = useAuth();
-  const canRefund = ['admin', 'manager'].includes(user?.role) && settings?.allowRefunds !== false;
+  const canRefund = resolveUserPermissions(user, settings).includes('sales_refund') && settings?.allowRefunds !== false;
   const [sales, setSales]               = useState([]);
   const [total, setTotal]               = useState(0);
   const [cursors, setCursors]           = useState([null]);

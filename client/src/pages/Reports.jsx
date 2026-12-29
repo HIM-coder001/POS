@@ -6,6 +6,9 @@ import TopNav from '../components/TopNav';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
+import { resolveUserPermissions } from '../config/industries';
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, Legend,
@@ -112,6 +115,9 @@ function ProgressRow({ label, pct, value, color, icon, sub }) {
 
 export default function Reports() {
   const { brandColor } = useTheme();
+  const { user } = useAuth();
+  const { settings } = useSettings();
+  const canExport = resolveUserPermissions(user, settings).includes('reports_export');
   const colors = [brandColor, '#06b6d4', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#f43f5e', '#14b8a6'];
   const [activeTab, setActiveTab] = useState('overview');
   const [from, setFrom]           = useState(defaultFrom());
@@ -159,6 +165,7 @@ export default function Reports() {
   }, [activeTab, fetchOverview, fetchPurchases, fetchExpenses, fetchCustomers, fetchPnl, fetchDaily, fetchEod, fetchInv, fetchAudit]);
 
   const exportCSV = (rows, headers, filename) => {
+    if (!canExport) { toast.error('You do not have permission to export reports.'); return; }
     const csv = [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
     const url = URL.createObjectURL(blob);
@@ -261,7 +268,7 @@ export default function Reports() {
                 </div>
 
                 <ChartCard title="Revenue vs Profit Trend" sub="Daily breakdown for selected period"
-                  action={<button onClick={() => exportCSV((overview?.dailyTrend||[]).map(r=>`${r._id},${r.revenue},${r.profit}`),['Date','Revenue','Profit'],`revenue_${from}_${to}.csv`)} className="btn-secondary text-[14px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
+                  action={<button disabled={!canExport} onClick={() => exportCSV((overview?.dailyTrend||[]).map(r=>`${r._id},${r.revenue},${r.profit}`),['Date','Revenue','Profit'],`revenue_${from}_${to}.csv`)} className="btn-secondary text-[14px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
                   {isLoading ? <Sk h="h-[200px]" /> : overview?.dailyTrend?.length > 0 ? (
                     <ResponsiveContainer width="100%" height={210}>
                       <AreaChart data={overview.dailyTrend} margin={{top:4,right:4,left:0,bottom:0}}>
@@ -314,7 +321,7 @@ export default function Reports() {
                 </div>
 
                 <ChartCard title="Best Selling Products"
-                  action={<button onClick={()=>exportCSV((overview?.bestSellers||[]).map(p=>`"${p.name}",${p.unitsSold},${p.revenue}`),['Product','Units Sold','Revenue'],`bestsellers_${from}_${to}.csv`)} className="btn-secondary text-[14px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
+                  action={<button disabled={!canExport} onClick={()=>exportCSV((overview?.bestSellers||[]).map(p=>`"${p.name}",${p.unitsSold},${p.revenue}`),['Product','Units Sold','Revenue'],`bestsellers_${from}_${to}.csv`)} className="btn-secondary text-[14px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
                   <div className="w-full overflow-x-auto">
                     <table className="tabular-nums w-full text-left whitespace-nowrap">
                       <thead><tr className="text-[14px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
@@ -606,7 +613,7 @@ export default function Reports() {
                     placeholder="Search products…" className="input pl-[38px]" />
                 </div>
                 <span className="text-[15px] text-on-surface-variant/60">{inv.total} items</span>
-                <button onClick={()=>exportCSV(inv.products.map(p=>`"${p.name}","${p.sku}","${p.category}",${p.stock},${p.reorderLevel},${p.price}`),['Name','SKU','Category','Stock','Reorder','Price'],`inventory_${new Date().toISOString().slice(0,10)}.csv`)} className="btn-secondary text-[15px] py-[7px]">
+                <button disabled={!canExport} onClick={()=>exportCSV(inv.products.map(p=>`"${p.name}","${p.sku}","${p.category}",${p.stock},${p.reorderLevel},${p.price}`),['Name','SKU','Category','Stock','Reorder','Price'],`inventory_${new Date().toISOString().slice(0,10)}.csv`)} className="btn-secondary text-[15px] py-[7px]">
                   <span className="material-symbols-outlined" style={{fontSize:'15px'}}>download</span>CSV
                 </button>
               </div>
@@ -677,7 +684,7 @@ export default function Reports() {
               <div className="bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden">
                 <div className="px-[20px] py-[14px] border-b border-black/[0.05] flex items-center justify-between">
                   <h3 className="text-[15px] font-bold text-on-surface">Daily Breakdown</h3>
-                  <button onClick={()=>exportCSV(daily.map(r=>`${r._id},${r.count},${r.totalRevenue},${r.totalDiscount},${r.totalVat}`),['Date','Transactions','Revenue','Discount','VAT'],`daily_${from}_${to}.csv`)} className="btn-secondary text-[15px] py-[7px]">
+                  <button disabled={!canExport} onClick={()=>exportCSV(daily.map(r=>`${r._id},${r.count},${r.totalRevenue},${r.totalDiscount},${r.totalVat}`),['Date','Transactions','Revenue','Discount','VAT'],`daily_${from}_${to}.csv`)} className="btn-secondary text-[15px] py-[7px]">
                     <span className="material-symbols-outlined" style={{fontSize:'15px'}}>download</span>CSV
                   </button>
                 </div>
@@ -792,7 +799,7 @@ export default function Reports() {
                     placeholder="Search user, receipt…" className="input pl-[38px]" />
                 </div>
                 <span className="text-[15px] text-on-surface-variant/60 ml-auto">{audit.total} entries</span>
-                <button onClick={()=>exportCSV(
+                <button disabled={!canExport} onClick={()=>exportCSV(
                   audit.entries.map(e=>`"${fmtDT(e.date)}","${e.user}","${e.action}","${e.description.replace(/"/g,'""')}","${e.ref}"`),
                   ['Date','User','Action','Description','Receipt'],
                   `audit_${from}_${to}.csv`

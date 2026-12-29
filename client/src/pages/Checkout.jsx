@@ -7,6 +7,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import { resolveUserPermissions } from '../config/industries';
 import api from '../services/api';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -27,6 +28,7 @@ const saveFavs = (ids) => localStorage.setItem(FAV_KEY, JSON.stringify(ids));
 export default function Checkout() {
   const { user } = useAuth();
   const { enabledMethods, settings } = useSettings();
+  const canDiscount = resolveUserPermissions(user, settings).includes('sales_discount');
   const {
     items,
     addItem,
@@ -315,7 +317,7 @@ export default function Checkout() {
         toast.error('Discounts are disabled in business settings.');
         return null;
       }
-      if (user?.role === 'cashier') {
+      if (!canDiscount) {
         try {
           overrideToken = await requestManagerOverride(user?._id || '');
         } catch (err) {

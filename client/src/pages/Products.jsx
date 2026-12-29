@@ -5,6 +5,9 @@ import { ErrorBanner, Pagination } from '../components/ui';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
 import { cloudinaryThumb, extractCloudinaryPublicId, resizeImageFile } from '../lib/image';
+import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
+import { resolveUserPermissions } from '../config/industries';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 15;
@@ -46,6 +49,12 @@ function getPreviewSku(category, sku) {
 }
 
 export default function Products() {
+  const { user } = useAuth();
+  const { settings } = useSettings();
+  const permissions = resolveUserPermissions(user, settings);
+  const canEdit = permissions.includes('products_edit');
+  const canDelete = permissions.includes('products_delete');
+  const canImport = canEdit || permissions.includes('inventory');
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -583,9 +592,9 @@ export default function Products() {
               <p className="text-body-sm text-on-surface-variant">Manage your catalog, prices, and stock.</p>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-sm xl:justify-end">
-              <button type="button" onClick={openAdd} aria-label="Add a new product" className="inline-flex items-center justify-center gap-sm min-h-12 px-xl rounded-xl bg-primary text-on-primary text-body-sm font-bold shadow-md hover:shadow-lg hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 transition-all whitespace-nowrap cursor-pointer order-first sm:order-last w-full sm:w-auto" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
+              {canEdit && <button type="button" onClick={openAdd} aria-label="Add a new product" className="inline-flex items-center justify-center gap-sm min-h-12 px-xl rounded-xl bg-primary text-on-primary text-body-sm font-bold shadow-md hover:shadow-lg hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 transition-all whitespace-nowrap cursor-pointer order-first sm:order-last w-full sm:w-auto" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
                 <span className="material-symbols-outlined text-xl" aria-hidden="true">add</span><span>Add Product</span>
-              </button>
+              </button>}
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-sm">
                 <button className="btn-secondary justify-center min-h-10 px-md" onClick={openBarcodeScanner}>
                   <span className="material-symbols-outlined text-lg">barcode_scanner</span><span>Scan</span>
@@ -593,9 +602,9 @@ export default function Products() {
                 <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleDownloadTemplate}>
                   <span className="material-symbols-outlined text-lg">file_present</span><span>Template</span>
                 </button>
-                <button className="btn-secondary justify-center min-h-10 px-md" onClick={() => { setShowImportModal(true); setCsvProducts([]); }}>
+                {canImport && <button className="btn-secondary justify-center min-h-10 px-md" onClick={() => { setShowImportModal(true); setCsvProducts([]); }}>
                   <span className="material-symbols-outlined text-lg">upload</span><span>Import</span>
-                </button>
+                </button>}
                 <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleExportCSV} disabled={isExporting}>
                   <span className="material-symbols-outlined text-lg">download</span><span>{isExporting ? 'Exporting…' : 'Export'}</span>
                 </button>
@@ -632,9 +641,9 @@ export default function Products() {
               {/* Categories Header */}
               <div className="flex items-center justify-between">
                 <p className="text-body-sm text-on-surface-variant">{categories.length} categories total</p>
-                <button onClick={openAddCat} className="btn-primary">
+                {canEdit && <button onClick={openAddCat} className="btn-primary">
                   <span className="material-symbols-outlined text-lg">add</span>Add Category
-                </button>
+                </button>}
               </div>
 
               {/* Categories Table */}
@@ -670,10 +679,10 @@ export default function Products() {
                           </td>
                           <td className="px-md py-md text-right">
                             <div className="flex items-center justify-end gap-xs ">
-                              <button onClick={() => openEditCat(cat)}
-                                className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">edit</button>
-                              <button onClick={() => handleDeleteCat(cat)}
-                                className="material-symbols-outlined p-xs text-outline hover:text-error transition-colors text-lg">delete</button>
+                              {canEdit && <button onClick={() => openEditCat(cat)} title="Edit category"
+                                className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">edit</button>}
+                              {canDelete && <button onClick={() => handleDeleteCat(cat)} title="Delete category"
+                                className="material-symbols-outlined p-xs text-outline hover:text-error transition-colors text-lg">delete</button>}
                             </div>
                           </td>
                         </tr>
@@ -708,7 +717,7 @@ export default function Products() {
                   <option value="out_of_stock">Out of Stock</option>
                   <option value="low_stock">Low Stock</option>
                 </select>
-                {selected.length > 0 && (
+                {canDelete && selected.length > 0 && (
                   <button onClick={handleBulkDelete} className="btn-secondary text-error hover:bg-error-container/20">
                     <span className="material-symbols-outlined text-lg">delete</span>
                     Delete ({selected.length})
@@ -798,10 +807,10 @@ export default function Products() {
                               <div className="flex items-center justify-end gap-xs ">
                                 <button onClick={() => setBarcodeProduct(p)} title="View barcode"
                                   className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">barcode_scanner</button>
-                                <button onClick={() => openEdit(p)}
-                                  className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">edit</button>
-                                <button onClick={() => handleDelete(p._id)}
-                                  className="material-symbols-outlined p-xs text-outline hover:text-error transition-colors text-lg">delete</button>
+                                {canEdit && <button onClick={() => openEdit(p)} title="Edit product"
+                                  className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">edit</button>}
+                                {canDelete && <button onClick={() => handleDelete(p._id)} title="Delete product"
+                                  className="material-symbols-outlined p-xs text-outline hover:text-error transition-colors text-lg">delete</button>}
                               </div>
                             </td>
                           </tr>
