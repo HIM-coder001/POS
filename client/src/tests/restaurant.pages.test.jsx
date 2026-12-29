@@ -17,6 +17,23 @@ vi.mock('../services/api', () => ({
 vi.mock('../components/Sidebar', () => ({ default: () => null }));
 vi.mock('../components/TopNav', () => ({ default: () => null }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../context/SettingsContext', () => ({
+  useSettings: () => ({
+    settings: {
+      name: 'Duka',
+      requireCustomerOnSale: false,
+      receiptShowTaxBreakdown: true,
+      receiptShowDateTime: true,
+      receiptShowServedBy: true,
+    },
+    enabledMethods: [
+      { id: 'cash', label: 'Cash' },
+      { id: 'card', label: 'Card' },
+      { id: 'mpesa', label: 'M-Pesa' },
+      { id: 'split', label: 'Split' },
+    ],
+  }),
+}));
 
 const MENU = [
   { _id: 'm1', name: 'Ugali', category: 'Mains', price: 100, available: true },
@@ -101,6 +118,102 @@ describe('RestaurantOrders page', () => {
     await waitFor(() => {
       expect(api.patch).toHaveBeenCalledWith('/restaurant/orders/o1/status', { status: 'pending' });
     });
+  });
+
+  it('settles a served order with cash and shows the receipt', async () => {
+    const servedOrder = {
+      _id: 'o1',
+      orderNumber: 'ORD-00001',
+      orderType: 'dine_in',
+      table: 't1',
+      tableName: 'T1',
+      status: 'served',
+      paymentStatus: 'unpaid',
+      total: 200,
+      items: [{ menuItem: 'm1', name: 'Ugali', price: 100, quantity: 2, subtotal: 200 }],
+    };
+    api.get.mockImplementation((url) => {
+      if (url === '/restaurant/orders') return Promise.resolve({ data: { orders: [servedOrder] } });
+      if (url === '/restaurant/menu') return Promise.resolve({ data: { items: MENU } });
+      if (url === '/restaurant/tables') return Promise.resolve({ data: { tables: TABLES } });
+      if (url === '/customers') return Promise.resolve({ data: { customers: [] } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+    api.post.mockResolvedValue({
+      data: {
+        order: { ...servedOrder, status: 'completed', paymentStatus: 'paid', paymentMethod: 'cash' },
+        sale: {
+          _id: 's1',
+          receiptNumber: 'POS-00009',
+          items: [{ _id: 'i1', name: 'Ugali', quantity: 2, subtotal: 200 }],
+          subtotal: 200,
+          vatAmount: 0,
+          discount: 0,
+          grandTotal: 200,
+          paymentMethod: 'cash',
+          cashierName: 'Waiter',
+          branch: 'Main',
+          createdAt: '2026-12-29T12:00:00.000Z',
+        },
+      },
+    });
+
+    render(<RestaurantOrders />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Collect payment' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('Amount due')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Record Cash payment' }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/restaurant/orders/o1/settle', { paymentMethod: 'cash' });
+    });
+    await screen.findAllByText('POS-00009');
+  });
+
+  it('starts an M-Pesa STK push for a served order', async () => {
+    const servedOrder = {
+      _id: 'o1',
+      orderNumber: 'ORD-00001',
+      orderType: 'dine_in',
+      table: 't1',
+      tableName: 'T1',
+      status: 'served',
+      paymentStatus: 'unpaid',
+      total: 200,
+      items: [{ menuItem: 'm1', name: 'Ugali', price: 100, quantity: 2, subtotal: 200 }],
+    };
+    api.get.mockImplementation((url) => {
+      if (url === '/restaurant/orders') return Promise.resolve({ data: { orders: [servedOrder] } });
+      if (url === '/restaurant/menu') return Promise.resolve({ data: { items: MENU } });
+      if (url === '/restaurant/tables') return Promise.resolve({ data: { tables: TABLES } });
+      if (url === '/customers') return Promise.resolve({ data: { customers: [] } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+    api.post.mockResolvedValue({ data: { checkoutRequestId: 'ws_CO_ui', success: true } });
+
+    const { unmount } = render(<RestaurantOrders />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Collect payment' }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'M-Pesa' }));
+    fireEvent.change(screen.getByLabelText('M-Pesa phone'), { target: { value: '0712345678' } });
+    fireEvent.click(screen.getByRole('button', { name: /Send M-Pesa request/ }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/mpesa/stk-push',
+        expect.objectContaining({
+          phone: '0712345678',
+          amount: 200,
+          orderId: expect.stringMatching(/^RST-/),
+          idempotencyKey: expect.any(String),
+        }),
+        expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) })
+      );
+    });
+    expect(await screen.findByText('Waiting for PIN')).toBeTruthy();
+    unmount();
   });
 });
 

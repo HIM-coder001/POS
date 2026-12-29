@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
+import { useSettings } from '../context/SettingsContext';
+import ReceiptModal from '../components/checkout/ReceiptModal';
+import RestaurantSettleModal from '../components/RestaurantSettleModal';
 import { PageLayout, ErrorBanner, EmptyState, StatusBadge } from '../components/ui';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
 import { ORDER_STATUS_META, formatKes, elapsedLabel } from '../config/restaurant';
+import toast from 'react-hot-toast';
 
 const ORDER_FILTERS = [
   { key: 'all', label: 'All' },
@@ -14,6 +17,7 @@ const ORDER_FILTERS = [
 ];
 
 export default function RestaurantOrders() {
+  const { settings } = useSettings();
   const [orders, setOrders] = useState([]);
   const [menu, setMenu] = useState([]);
   const [tables, setTables] = useState([]);
@@ -29,6 +33,8 @@ export default function RestaurantOrders() {
   const [editingOrder, setEditingOrder] = useState(null);
   const [saving, setSaving] = useState(false);
   const [actingId, setActingId] = useState('');
+  const [settleOrder, setSettleOrder] = useState(null);
+  const [receiptSale, setReceiptSale] = useState(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -198,12 +204,11 @@ export default function RestaurantOrders() {
       await api.patch(`/restaurant/orders/${order._id}/status`, { status: nextStatus });
       const messages = {
         served: `${order.orderNumber || 'Order'} marked served`,
-        completed: `${order.orderNumber || 'Order'} completed`,
         cancelled: `${order.orderNumber || 'Order'} cancelled`,
         pending: `${order.orderNumber || 'Order'} sent to kitchen`,
       };
       toast.success(messages[nextStatus] || 'Order updated');
-      if (['completed', 'cancelled'].includes(nextStatus) && editingOrder?._id === order._id) {
+      if (nextStatus === 'cancelled' && editingOrder?._id === order._id) {
         resetBuilder();
       }
       await fetchAll();
@@ -323,27 +328,27 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => moveStatus(order, 'served')}
                             disabled={busy}
-                            className="btn-primary px-3 py-1.5 text-[13.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[13.5px]"
                           >
                             Mark served
                           </button>
                           <button
                             type="button"
-                            onClick={() => moveStatus(order, 'completed')}
+                            onClick={() => setSettleOrder(order)}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[13.5px]"
+                            className="btn-primary px-3 py-1.5 text-[13.5px]"
                           >
-                            Complete order
+                            Collect payment
                           </button>
                         </>
                       ) : order.status === 'served' ? (
                         <button
                           type="button"
-                          onClick={() => moveStatus(order, 'completed')}
+                          onClick={() => setSettleOrder(order)}
                           disabled={busy}
                           className="btn-primary px-3 py-1.5 text-[13.5px]"
                         >
-                          Complete order
+                          Collect payment
                         </button>
                       ) : (
                         <span className="text-[13.5px] font-medium text-muted">
@@ -590,6 +595,30 @@ export default function RestaurantOrders() {
           </div>
         </aside>
       </div>
+
+      {settleOrder ? (
+        <RestaurantSettleModal
+          order={settleOrder}
+          onClose={() => {
+            setSettleOrder(null);
+            fetchAll();
+          }}
+          onSettled={(order, sale) => {
+            setSettleOrder(null);
+            setReceiptSale(sale || null);
+            fetchAll();
+          }}
+        />
+      ) : null}
+
+      {receiptSale ? (
+        <ReceiptModal
+          completedSaleData={receiptSale}
+          settings={settings}
+          onClose={() => setReceiptSale(null)}
+          onPrint={() => window.print()}
+        />
+      ) : null}
     </PageLayout>
   );
 }
