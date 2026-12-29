@@ -145,6 +145,7 @@ function createApp() {
   app.use('/api/purchases', requireActiveSubscription, require('./routes/purchases'));
   app.use('/api/upload', requireActiveSubscription, require('./routes/upload'));
   app.use('/api/expenses', requireActiveSubscription, require('./routes/expenses'));
+  app.use('/api/restaurant', requireActiveSubscription, require('./routes/restaurant'));
   app.use('/api/jobs', requireActiveSubscription, jobsRouter);
 
   app.use((req, res) => {
