@@ -73,7 +73,7 @@ const queryBodySchema = z.object({
 const classifyPurpose = (orderId) => {
   const value = String(orderId || '').trim().toUpperCase();
   if (value.startsWith('SUB-')) return 'subscription';
-  if (value.startsWith('POS')) return 'sale';
+  if (value.startsWith('POS') || value.startsWith('RST-')) return 'sale';
   return 'other';
 };
 

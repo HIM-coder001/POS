@@ -217,8 +217,17 @@ router.get('/', protect, requirePermission('dashboard'), requireModule('reports'
         },
         { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
         {
+          $lookup: {
+            from: 'menuitems',
+            localField: 'items.menuItem',
+            foreignField: '_id',
+            as: 'menuItem',
+          },
+        },
+        { $unwind: { path: '$menuItem', preserveNullAndEmptyArrays: true } },
+        {
           $group: {
-            _id:   { $ifNull: ['$prod.category', 'Uncategorised'] },
+            _id:   { $ifNull: ['$prod.category', { $ifNull: ['$menuItem.category', 'Uncategorised'] }] },
             total: { $sum: '$items.subtotal' },
             count: { $sum: '$items.quantity' },
           },

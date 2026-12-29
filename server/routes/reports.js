@@ -161,9 +161,11 @@ router.get('/', protect, requirePermission('reports'), requireModule('reports'),
         { $unwind: '$items' },
         { $lookup: { from: 'products', localField: 'items.product', foreignField: '_id', as: 'product' } },
         { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+        { $lookup: { from: 'menuitems', localField: 'items.menuItem', foreignField: '_id', as: 'menuItem' } },
+        { $unwind: { path: '$menuItem', preserveNullAndEmptyArrays: true } },
         {
           $group: {
-            _id: { $ifNull: ['$product.category', 'Uncategorised'] },
+            _id: { $ifNull: ['$product.category', { $ifNull: ['$menuItem.category', 'Uncategorised'] }] },
             total: { $sum: '$items.subtotal' },
             units: { $sum: '$items.quantity' },
           },
@@ -173,7 +175,7 @@ router.get('/', protect, requirePermission('reports'), requireModule('reports'),
       Sale.aggregate([
         { $match: dateMatch },
         { $unwind: '$items' },
-        { $group: { _id: '$items.product', name: { $first: '$items.name' }, unitsSold: { $sum: '$items.quantity' }, revenue: { $sum: '$items.subtotal' } } },
+        { $group: { _id: { $ifNull: ['$items.product', { $ifNull: ['$items.menuItem', '$items.name'] }] }, name: { $first: '$items.name' }, unitsSold: { $sum: '$items.quantity' }, revenue: { $sum: '$items.subtotal' } } },
         { $sort: { unitsSold: -1 } },
         { $limit: 10 },
       ]),
@@ -301,7 +303,7 @@ router.get('/end-of-day', protect, requirePermission('reports'), requireModule('
     const [summary, byPayment, topProducts] = await Promise.all([
       Sale.aggregate([{ $match: match }, { $group: { _id: null, totalRevenue: { $sum: '$grandTotal' }, totalDiscount: { $sum: '$discount' }, totalVat: { $sum: '$vatAmount' }, count: { $sum: 1 }, avgTransaction: { $avg: '$grandTotal' } } }]),
       Sale.aggregate([{ $match: match }, { $group: { _id: '$paymentMethod', total: { $sum: '$grandTotal' }, count: { $sum: 1 } } }]),
-      Sale.aggregate([{ $match: match }, { $unwind: '$items' }, { $group: { _id: '$items.product', name: { $first: '$items.name' }, qty: { $sum: '$items.quantity' }, rev: { $sum: '$items.subtotal' } } }, { $sort: { qty: -1 } }, { $limit: 5 }]),
+      Sale.aggregate([{ $match: match }, { $unwind: '$items' }, { $group: { _id: { $ifNull: ['$items.product', { $ifNull: ['$items.menuItem', '$items.name'] }] }, name: { $first: '$items.name' }, qty: { $sum: '$items.quantity' }, rev: { $sum: '$items.subtotal' } } }, { $sort: { qty: -1 } }, { $limit: 5 }]),
     ]);
 
     res.json({ date: dateString, summary: summary[0] || {}, byPayment, topProducts });

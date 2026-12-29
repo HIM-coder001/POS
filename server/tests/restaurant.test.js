@@ -27,15 +27,34 @@ jest.mock('../models/DiningTable', () => ({
 jest.mock('../models/RestaurantOrder', () => ({
   find: jest.fn(),
   findOne: jest.fn(),
+  findOneAndUpdate: jest.fn(),
   create: jest.fn(),
+}));
+jest.mock('../models/Sale', () => ({
+  create: jest.fn(),
+}));
+jest.mock('../models/Payment', () => ({
+  create: jest.fn(),
+}));
+jest.mock('../models/Customer', () => ({
+  findOne: jest.fn(),
+}));
+jest.mock('../models/MpesaCallback', () => ({
+  findOne: jest.fn(),
+  findOneAndUpdate: jest.fn(),
 }));
 
 const request = require('supertest');
 const express = require('express');
+const mongoose = require('mongoose');
 const BusinessSetting = require('../models/BusinessSetting');
 const MenuItem = require('../models/MenuItem');
 const DiningTable = require('../models/DiningTable');
 const RestaurantOrder = require('../models/RestaurantOrder');
+const Sale = require('../models/Sale');
+const Payment = require('../models/Payment');
+const Customer = require('../models/Customer');
+const MpesaCallback = require('../models/MpesaCallback');
 const restaurantRouter = require('../routes/restaurant');
 
 const app = express();
@@ -47,6 +66,8 @@ const MENU_ID_1 = '64b64c0f9a4b2c001a7f2221';
 const MENU_ID_2 = '64b64c0f9a4b2c001a7f2222';
 const TABLE_ID = '64b64c0f9a4b2c001a7f3331';
 const ORDER_ID = '64b64c0f9a4b2c001a7f4441';
+const SALE_ID = '64b64c0f9a4b2c001a7f5551';
+const CUSTOMER_ID = '64b64c0f9a4b2c001a7f6661';
 
 const admin = { _id: 'u-admin', role: 'admin', businessId: BIZ_ID, branch: 'Main', name: 'Admin' };
 const waiter = { _id: 'u-waiter', role: 'waiter', businessId: BIZ_ID, branch: 'Main', name: 'Waiter' };
@@ -56,15 +77,31 @@ const cashier = { _id: 'u-cashier', role: 'cashier', businessId: BIZ_ID, branch:
 const asUser = (user) => ({ 'x-user': JSON.stringify(user) });
 const withSort = (value, sort = jest.fn().mockResolvedValue(value)) => ({ sort });
 
-function enableRestaurant(enabled = true) {
-  const settings = enabled
-    ? { businessType: 'restaurant', enabledModules: ['restaurant'] }
-    : { businessType: 'general_retail', enabledModules: [] };
+function enableRestaurant(enabled = true, overrides = {}) {
+  const settings = {
+    ...(enabled
+      ? { businessType: 'restaurant', enabledModules: ['restaurant'] }
+      : { businessType: 'general_retail', enabledModules: [] }),
+    gatewayCash: true,
+    gatewayCard: true,
+    gatewayMpesa: true,
+    requireCustomerOnSale: false,
+    ...overrides,
+  };
   BusinessSetting.findOne.mockReturnValue({
     select: jest.fn().mockReturnValue({
       lean: jest.fn().mockResolvedValue(settings),
     }),
   });
+}
+
+function makeSession() {
+  return {
+    startTransaction: jest.fn(),
+    commitTransaction: jest.fn().mockResolvedValue(undefined),
+    abortTransaction: jest.fn().mockResolvedValue(undefined),
+    endSession: jest.fn(),
+  };
 }
 
 const menuItem = (overrides = {}) => ({
@@ -121,6 +158,7 @@ describe('module and permission gates', () => {
     expect((await request(app).get('/api/restaurant/tables').set(asUser(cashier))).status).toBe(403);
     expect((await request(app).get('/api/restaurant/orders').set(asUser(cashier))).status).toBe(403);
     expect((await request(app).get('/api/restaurant/kitchen/orders').set(asUser(cashier))).status).toBe(403);
+    expect((await request(app).post(`/api/restaurant/orders/${ORDER_ID}/settle`).set(asUser(cashier)).send({ paymentMethod: 'cash' })).status).toBe(403);
   });
 
   it('allows waiters to view the menu but not manage it', async () => {
@@ -561,25 +599,15 @@ describe('restaurant orders', () => {
     expect(unknown.status).toBe(422);
   });
 
-  it('completes served orders and releases the table', async () => {
-    const order = orderDoc({ status: 'served' });
-    RestaurantOrder.findOne
-      .mockResolvedValueOnce(order)
-      .mockResolvedValueOnce(null);
-    DiningTable.findOneAndUpdate.mockResolvedValue(tableDoc({ status: 'available' }));
-
+  it('requires settlement instead of direct completion', async () => {
+    RestaurantOrder.findOne.mockResolvedValue(orderDoc({ status: 'served' }));
     const res = await request(app)
       .patch(`/api/restaurant/orders/${ORDER_ID}/status`)
       .set(asUser(waiter))
       .send({ status: 'completed' });
 
-    expect(res.status).toBe(200);
-    expect(order.status).toBe('completed');
-    expect(order.completedAt).toBeInstanceOf(Date);
-    expect(DiningTable.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: TABLE_ID, businessId: BIZ_ID, branch: 'Main' },
-      { $set: { status: 'available' } }
-    );
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/collect payment/i);
   });
 
   it('cancels an open order and releases the table', async () => {
@@ -601,5 +629,296 @@ describe('restaurant orders', () => {
       { _id: TABLE_ID, businessId: BIZ_ID, branch: 'Main' },
       { $set: { status: 'available' } }
     );
+  });
+});
+
+describe('restaurant order settlement', () => {
+  let session;
+
+  beforeEach(() => {
+    session = makeSession();
+    jest.spyOn(mongoose, 'startSession').mockResolvedValue(session);
+    Sale.create.mockImplementation(async ([payload]) => [{
+      ...payload,
+      _id: SALE_ID,
+      receiptNumber: 'POS-00001',
+      createdAt: new Date('2026-12-29T12:00:00Z'),
+    }]);
+    Payment.create.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('settles a served order with cash and releases the table', async () => {
+    const order = orderDoc({ status: 'served' });
+    RestaurantOrder.findOne
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce(null);
+    RestaurantOrder.findOneAndUpdate.mockImplementation(async (_filter, update) => ({
+      ...order,
+      ...update.$set,
+    }));
+    DiningTable.findOneAndUpdate.mockResolvedValue(tableDoc({ status: 'available' }));
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.order).toEqual(expect.objectContaining({
+      status: 'completed',
+      paymentStatus: 'paid',
+      paymentMethod: 'cash',
+      receiptNumber: 'POS-00001',
+      sale: SALE_ID,
+    }));
+    expect(res.body.order.settledAt).toBeTruthy();
+    expect(session.commitTransaction).toHaveBeenCalled();
+
+    const [saleDocs, saleOptions] = Sale.create.mock.calls[0];
+    expect(saleOptions).toEqual({ session });
+    expect(saleDocs[0]).toEqual(expect.objectContaining({
+      _id: expect.anything(),
+      businessId: BIZ_ID,
+      source: 'restaurant',
+      restaurantOrder: ORDER_ID,
+      subtotal: 500,
+      grandTotal: 500,
+      vatAmount: 0,
+      paymentMethod: 'cash',
+      cashier: 'u-waiter',
+      cashierName: 'Waiter',
+      customer: null,
+      customerName: 'Walk-in',
+    }));
+    expect(saleDocs[0].items).toEqual([
+      expect.objectContaining({
+        product: null,
+        menuItem: MENU_ID_1,
+        name: 'Grilled Chicken',
+        price: 250,
+        quantity: 2,
+        subtotal: 500,
+      }),
+    ]);
+
+    expect(Payment.create).toHaveBeenCalledWith([
+      expect.objectContaining({
+        sale: SALE_ID,
+        type: 'sale',
+        method: 'cash',
+        amount: 500,
+        cashier: 'u-waiter',
+        notes: `Restaurant order ${order.orderNumber}`,
+      }),
+    ], { session });
+
+    expect(RestaurantOrder.findOneAndUpdate).toHaveBeenCalledWith(
+      {
+        _id: ORDER_ID,
+        businessId: BIZ_ID,
+        branch: 'Main',
+        status: { $in: ['ready', 'served'] },
+        paymentStatus: { $ne: 'paid' },
+        sale: null,
+      },
+      {
+        $set: expect.objectContaining({
+          status: 'completed',
+          paymentStatus: 'paid',
+          paymentMethod: 'cash',
+          sale: SALE_ID,
+          receiptNumber: 'POS-00001',
+          settledBy: 'u-waiter',
+          settledByName: 'Waiter',
+        }),
+      },
+      { session, new: true }
+    );
+    expect(DiningTable.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: TABLE_ID, businessId: BIZ_ID, branch: 'Main' },
+      { $set: { status: 'available' } }
+    );
+  });
+
+  it('rejects a payment method disabled in business settings', async () => {
+    enableRestaurant(true, { gatewayCard: false });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'card' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/disabled/i);
+    expect(Sale.create).not.toHaveBeenCalled();
+    expect(Payment.create).not.toHaveBeenCalled();
+  });
+
+  it('requires a customer when business settings demand one', async () => {
+    enableRestaurant(true, { requireCustomerOnSale: true });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/customer must be selected/i);
+    expect(Sale.create).not.toHaveBeenCalled();
+  });
+
+  it('records customer loyalty and purchase history on settlement', async () => {
+    const order = orderDoc({ status: 'ready' });
+    RestaurantOrder.findOne
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce(null);
+    RestaurantOrder.findOneAndUpdate.mockImplementation(async (_filter, update) => ({
+      ...order,
+      ...update.$set,
+    }));
+    DiningTable.findOneAndUpdate.mockResolvedValue(tableDoc());
+    const customer = {
+      _id: CUSTOMER_ID,
+      name: 'Jane Wanjiku',
+      loyaltyPoints: 10,
+      totalSpend: 100,
+      totalVisits: 1,
+      purchaseHistory: [],
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    Customer.findOne.mockReturnValue({
+      session: jest.fn().mockResolvedValue(customer),
+    });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash', customerId: CUSTOMER_ID });
+
+    expect(res.status).toBe(201);
+    expect(customer.loyaltyPoints).toBe(60);
+    expect(customer.totalSpend).toBe(600);
+    expect(customer.totalVisits).toBe(2);
+    expect(customer.purchaseHistory).toHaveLength(1);
+    expect(customer.save).toHaveBeenCalledWith({ session });
+    expect(Sale.create.mock.calls[0][0][0]).toEqual(expect.objectContaining({
+      customer: CUSTOMER_ID,
+      customerName: 'Jane Wanjiku',
+    }));
+  });
+
+  it('settles an order with a verified M-Pesa payment and claims it once', async () => {
+    const order = orderDoc({ status: 'served' });
+    RestaurantOrder.findOne
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce(null);
+    RestaurantOrder.findOneAndUpdate.mockImplementation(async (_filter, update) => ({
+      ...order,
+      ...update.$set,
+    }));
+    DiningTable.findOneAndUpdate.mockResolvedValue(tableDoc());
+    const entry = { _id: 'cb1', amount: 500, mpesaRef: 'SFE123ABC', status: 'success' };
+    MpesaCallback.findOne.mockReturnValue({
+      session: jest.fn().mockResolvedValue(entry),
+    });
+    MpesaCallback.findOneAndUpdate.mockResolvedValue({ ...entry, saleId: SALE_ID });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'mpesa', mpesaCheckoutRequestId: 'ws_CO_123' });
+
+    expect(res.status).toBe(201);
+    expect(MpesaCallback.findOne).toHaveBeenCalledWith(expect.objectContaining({
+      checkoutRequestId: 'ws_CO_123',
+      status: 'success',
+      purpose: 'sale',
+      saleId: null,
+    }));
+    expect(MpesaCallback.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: 'cb1', status: 'success', saleId: null }),
+      expect.objectContaining({ $set: expect.objectContaining({ saleId: expect.anything() }) }),
+      expect.objectContaining({ session, new: true })
+    );
+    const saleDoc = Sale.create.mock.calls[0][0][0];
+    expect(saleDoc.paymentMethod).toBe('mpesa');
+    expect(saleDoc.mpesaRef).toBe('SFE123ABC');
+    expect(saleDoc.mpesaChargedAmount).toBe(500);
+    expect(saleDoc.roundingAdjustment).toBe(0);
+    expect(res.body.order.mpesaRef).toBe('SFE123ABC');
+    expect(Payment.create).toHaveBeenCalledWith([
+      expect.objectContaining({
+        method: 'mpesa',
+        mpesaRef: 'SFE123ABC',
+        checkoutRequestId: 'ws_CO_123',
+      }),
+    ], { session });
+  });
+
+  it('rejects M-Pesa settlement without a verified payment', async () => {
+    const order = orderDoc({ status: 'served' });
+    RestaurantOrder.findOne.mockResolvedValue(order);
+    MpesaCallback.findOne.mockReturnValue({
+      session: jest.fn().mockResolvedValue(null),
+    });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'mpesa', mpesaCheckoutRequestId: 'ws_CO_missing' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/could not be verified/i);
+    expect(Sale.create).not.toHaveBeenCalled();
+    expect(Payment.create).not.toHaveBeenCalled();
+    expect(session.abortTransaction).toHaveBeenCalled();
+  });
+
+  it('rejects orders that are not ready or served', async () => {
+    const order = orderDoc({ status: 'open' });
+    RestaurantOrder.findOne.mockResolvedValue(order);
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/ready or served/i);
+    expect(Sale.create).not.toHaveBeenCalled();
+    expect(session.abortTransaction).toHaveBeenCalled();
+  });
+
+  it('blocks settling an already paid order', async () => {
+    RestaurantOrder.findOne.mockResolvedValue(orderDoc({ status: 'served', paymentStatus: 'paid' }));
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already been settled/i);
+    expect(Sale.create).not.toHaveBeenCalled();
+  });
+
+  it('aborts when a concurrent request settles the order first', async () => {
+    const order = orderDoc({ status: 'served' });
+    RestaurantOrder.findOne.mockResolvedValue(order);
+    RestaurantOrder.findOneAndUpdate.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/no longer open for payment/i);
+    expect(session.abortTransaction).toHaveBeenCalled();
+    expect(session.commitTransaction).not.toHaveBeenCalled();
   });
 });

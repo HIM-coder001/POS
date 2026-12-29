@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 const { nextVal } = require('./AtomicCounter');
 
 const saleItemSchema = new mongoose.Schema({
-  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', default: null },
+  menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
   name: String,
   sku: String,
   price: Number,
@@ -37,6 +38,8 @@ const saleSchema = new mongoose.Schema({
   customer:     { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
   customerName: String,
   branch:  { type: String, default: 'Nairobi Main Branch' },
+  source:  { type: String, enum: ['pos', 'restaurant'], default: 'pos' },
+  restaurantOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'RestaurantOrder', default: null },
   status:  { type: String, enum: ['completed', 'refunded', 'voided'], default: 'completed' },
   refundedAt:   { type: Date },
   refundReason: { type: String },
@@ -52,6 +55,10 @@ saleSchema.index({ businessId: 1, branch: 1, status: 1, createdAt: -1, _id: -1 }
 saleSchema.index(
   { businessId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $gt: '' } } }
+);
+saleSchema.index(
+  { restaurantOrder: 1 },
+  { unique: true, partialFilterExpression: { restaurantOrder: { $type: 'objectId' } } }
 );
 
 /**

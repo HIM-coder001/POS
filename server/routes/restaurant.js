@@ -1,16 +1,24 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const { z } = require('zod');
 const MenuItem = require('../models/MenuItem');
 const DiningTable = require('../models/DiningTable');
 const RestaurantOrder = require('../models/RestaurantOrder');
+const Sale = require('../models/Sale');
+const Payment = require('../models/Payment');
+const Customer = require('../models/Customer');
+const BusinessSetting = require('../models/BusinessSetting');
 const { protect } = require('../middleware/auth');
 const { requirePermission, requireAnyPermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
 const { hasPermission } = require('../config/roles');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
-const { round2, toCents, fromCents, multiplyCents, sumCents } = require('../utils/money');
+const { round2, toCents, fromCents, multiplyCents, sumCents, expectedStkAmount } = require('../utils/money');
+const { withTransaction } = require('../utils/transaction');
+const { claimMpesaPayment } = require('../utils/mpesaClaim');
 const { escapeRegex } = require('../utils/pagination');
+const logger = require('../utils/logger');
 const {
   objectId,
   requiredNumber,
@@ -21,6 +29,7 @@ const {
 
 const ACTIVE_STATUSES = ['open', 'pending', 'preparing', 'ready', 'served'];
 const KITCHEN_STATUSES = ['pending', 'preparing', 'ready'];
+const SETTLEABLE_STATUSES = ['ready', 'served'];
 const ORDER_STATUSES = ['open', 'pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
 
 const TRANSITION_PERMISSIONS = {
@@ -31,10 +40,18 @@ const TRANSITION_PERMISSIONS = {
   'preparing->ready': 'restaurant_kitchen',
   'preparing->cancelled': 'restaurant_orders',
   'ready->served': 'restaurant_orders',
-  'ready->completed': 'restaurant_orders',
   'ready->cancelled': 'restaurant_orders',
-  'served->completed': 'restaurant_orders',
 };
+
+const GATEWAY_FOR_METHOD = {
+  cash: 'gatewayCash',
+  card: 'gatewayCard',
+  mpesa: 'gatewayMpesa',
+};
+
+const withSession = (query, session) => (
+  query && typeof query.session === 'function' ? query.session(session) : query
+);
 
 const optionalObjectId = z.preprocess(emptyToUndefined, objectId.optional());
 
@@ -96,6 +113,12 @@ const orderUpdateSchema = z.object({
 
 const orderStatusSchema = z.object({
   status: z.enum(ORDER_STATUSES),
+}).strip();
+
+const orderSettleSchema = z.object({
+  paymentMethod: z.enum(['cash', 'card', 'mpesa']),
+  mpesaCheckoutRequestId: z.string().trim().max(200).optional(),
+  customerId: optionalObjectId,
 }).strip();
 
 const orderListQuerySchema = z.object({
@@ -430,6 +453,9 @@ router.patch('/orders/:id/status', validateParams(idParamsSchema), validateBody(
     if (!order) return res.status(404).json({ message: 'Order not found' });
 
     const nextStatus = req.body.status;
+    if (nextStatus === 'completed') {
+      return res.status(400).json({ message: 'Collect payment to complete the order' });
+    }
     const requiredPermission = TRANSITION_PERMISSIONS[`${order.status}->${nextStatus}`];
     if (!requiredPermission) {
       return res.status(400).json({ message: `Cannot move order from ${order.status} to ${nextStatus}` });
@@ -455,6 +481,171 @@ router.patch('/orders/:id/status', validateParams(idParamsSchema), validateBody(
     res.json(order);
   } catch (err) {
     sendError(res, err);
+  }
+});
+
+router.post('/orders/:id/settle', requirePermission('restaurant_orders'), validateParams(idParamsSchema), validateBody(orderSettleSchema), async (req, res) => {
+  try {
+    const { paymentMethod, customerId } = req.body;
+    const businessSettings = await BusinessSetting.findOne(tenantFilter(req.user))
+      .select('gatewayCash gatewayCard gatewayMpesa requireCustomerOnSale')
+      .lean();
+    if (businessSettings && businessSettings[GATEWAY_FOR_METHOD[paymentMethod]] === false) {
+      return res.status(400).json({ message: `${paymentMethod} payments are disabled in business settings.` });
+    }
+    if (businessSettings?.requireCustomerOnSale === true && !customerId) {
+      return res.status(400).json({ message: 'A customer must be selected for every sale.' });
+    }
+
+    const { updatedOrder, createdSale } = await withTransaction(async (session) => {
+      const order = await withSession(
+        RestaurantOrder.findOne(tenantFilter(req.user, { _id: req.params.id })),
+        session
+      );
+      if (!order) throw routeError(404, 'Order not found');
+      if (order.status === 'completed' || order.paymentStatus === 'paid' || order.sale) {
+        throw routeError(409, 'Order has already been settled');
+      }
+      if (!SETTLEABLE_STATUSES.includes(order.status)) {
+        throw routeError(400, 'Only ready or served orders can be settled');
+      }
+
+      let customer = null;
+      if (customerId) {
+        customer = await withSession(
+          Customer.findOne({ _id: customerId, ...tenantFilter(req.user) }),
+          session
+        );
+        if (!customer) throw routeError(404, 'Customer not found');
+      }
+
+      const businessId = businessIdOf(req.user);
+      const saleId = new mongoose.Types.ObjectId();
+      const subtotal = round2(order.subtotal);
+      const grandTotal = round2(order.total);
+      const grandTotalCents = toCents(grandTotal);
+      const items = (order.items || []).map((item) => ({
+        product: null,
+        menuItem: item.menuItem,
+        name: item.name,
+        sku: '',
+        price: round2(item.price),
+        costPrice: 0,
+        quantity: item.quantity,
+        subtotal: round2(item.subtotal),
+      }));
+
+      let saleMpesaRef;
+      let mpesaChargedAmount = null;
+      let roundingAdjustment = 0;
+      if (paymentMethod === 'mpesa') {
+        saleMpesaRef = await claimMpesaPayment({
+          checkoutRequestId: req.body.mpesaCheckoutRequestId,
+          expectedAmount: grandTotal,
+          saleId,
+          req,
+          session,
+        });
+        mpesaChargedAmount = expectedStkAmount(grandTotal);
+        roundingAdjustment = round2(mpesaChargedAmount - grandTotal);
+      }
+
+      const branch = order.branch || req.user.branch || 'Nairobi Main Branch';
+      const [createdSale] = await Sale.create([{
+        _id: saleId,
+        businessId,
+        source: 'restaurant',
+        restaurantOrder: order._id,
+        items,
+        subtotal,
+        vatAmount: 0,
+        vatRate: 0,
+        discount: 0,
+        pointsRedeemed: 0,
+        grandTotal,
+        paymentMethod,
+        mpesaRef: saleMpesaRef,
+        mpesaChargedAmount,
+        roundingAdjustment,
+        splitPayments: [],
+        cashier: req.user._id,
+        cashierName: req.user.name,
+        customer: customerId || null,
+        customerName: customer ? customer.name : 'Walk-in',
+        branch,
+      }], { session });
+
+      await Payment.create([{
+        businessId,
+        branch,
+        sale: createdSale._id || saleId,
+        type: 'sale',
+        method: paymentMethod,
+        amount: grandTotal,
+        mpesaRef: saleMpesaRef || null,
+        checkoutRequestId: paymentMethod === 'mpesa' ? req.body.mpesaCheckoutRequestId : null,
+        cashier: req.user._id,
+        cashierName: req.user.name,
+        notes: `Restaurant order ${order.orderNumber || order._id}`,
+      }], { session });
+
+      if (customer) {
+        const pointsEarned = Math.floor(grandTotalCents / 1000);
+        customer.loyaltyPoints += pointsEarned;
+        customer.totalSpend = fromCents(toCents(customer.totalSpend) + grandTotalCents);
+        customer.totalVisits += 1;
+        customer.purchaseHistory.push({
+          saleId: createdSale._id || saleId,
+          amount: grandTotal,
+          items: items.map((item) => item.name).join(', '),
+        });
+        customer.lastPurchase = new Date();
+        await customer.save({ session });
+      }
+
+      const now = new Date();
+      const updatedOrder = await withSession(
+        RestaurantOrder.findOneAndUpdate(
+          {
+            _id: order._id,
+            ...tenantFilter(req.user),
+            status: { $in: SETTLEABLE_STATUSES },
+            paymentStatus: { $ne: 'paid' },
+            sale: null,
+          },
+          {
+            $set: {
+              status: 'completed',
+              completedAt: now,
+              paymentStatus: 'paid',
+              paymentMethod,
+              sale: createdSale._id || saleId,
+              receiptNumber: createdSale.receiptNumber || '',
+              mpesaRef: saleMpesaRef || '',
+              settledAt: now,
+              settledBy: req.user._id,
+              settledByName: req.user.name || '',
+            },
+          },
+          { session, new: true }
+        ),
+        session
+      );
+      if (!updatedOrder) {
+        throw routeError(409, 'Order was already settled or is no longer open for payment');
+      }
+
+      return { updatedOrder, createdSale };
+    });
+
+    await releaseTableIfIdle(updatedOrder.table, req.user);
+    logger.info(`Restaurant order settled: ${updatedOrder.orderNumber || updatedOrder._id} | ${paymentMethod} | KES ${createdSale.grandTotal}`);
+    return res.status(201).json({ order: updatedOrder, sale: createdSale });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: 'Order has already been settled' });
+    }
+    return sendError(res, err);
   }
 });
 
