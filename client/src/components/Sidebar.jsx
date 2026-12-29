@@ -5,12 +5,12 @@ import { normalizeEnabledModules, resolveUserPermissions } from '../config/indus
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
-  Activity, ArrowRight, BarChart3, Boxes, ChevronDown, CircleUserRound, CreditCard, Crown, Grid2X2,
-  Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText,
-  Settings, ShoppingBag, ShoppingCart, Store, Truck, Users, Wallet, X,
+  Activity, ArrowRight, BarChart3, BookOpen, Boxes, ChefHat, ChevronDown, CircleUserRound, ClipboardList,
+  CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen,
+  Plus, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -36,6 +36,15 @@ const NAV = [
       { to: '/dashboard',    icon: 'dashboard',     label: 'Dashboard',    permission: 'dashboard' },
       { to: '/checkout',     icon: 'point_of_sale', label: 'POS',          permission: 'pos', module: 'pos' },
       { to: '/transactions', icon: 'receipt_long',  label: 'Transactions', permission: 'sales_view', module: 'transactions' },
+    ],
+  },
+  {
+    title: 'Restaurant',
+    items: [
+      { to: '/restaurant/orders',  icon: 'restaurant_orders', label: 'Orders',  permission: 'restaurant_orders',  module: 'restaurant' },
+      { to: '/restaurant/menu',    icon: 'restaurant_menu',   label: 'Menu',    permission: 'products_edit',      module: 'restaurant' },
+      { to: '/restaurant/tables',  icon: 'table_restaurant',  label: 'Tables',  permission: 'restaurant_tables',  module: 'restaurant' },
+      { to: '/restaurant/kitchen', icon: 'chef_hat',          label: 'Kitchen', permission: 'restaurant_kitchen', module: 'restaurant' },
     ],
   },
   {
@@ -98,6 +107,19 @@ const BOTTOM_TABS = {
     { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true, permission: 'pos' },
     { to: '/payments',     icon: 'payments',      label: 'Payments',  permission: 'payments_view' },
     { to: '__more__',      icon: 'grid_view',     label: 'More'      },
+  ],
+  waiter: [
+    { to: '/restaurant/orders', icon: 'restaurant_orders', label: 'Orders', primary: true, permission: 'restaurant_orders', module: 'restaurant' },
+    { to: '/restaurant/tables', icon: 'table_restaurant',  label: 'Tables', permission: 'restaurant_tables', module: 'restaurant' },
+    { to: '/checkout',          icon: 'point_of_sale',     label: 'POS',    permission: 'pos', module: 'pos' },
+    { to: '/customers',         icon: 'group',             label: 'Customers', permission: 'customers' },
+    { to: '__more__',           icon: 'grid_view',         label: 'More' },
+  ],
+  kitchen: [
+    { to: '/restaurant/kitchen', icon: 'chef_hat',      label: 'Kitchen', primary: true, permission: 'restaurant_kitchen', module: 'restaurant' },
+    { to: '/transactions',       icon: 'receipt_long',  label: 'Sales',   permission: 'sales_view', module: 'transactions' },
+    { to: '/profile',            icon: 'account_circle', label: 'Profile' },
+    { to: '__more__',            icon: 'grid_view',     label: 'More' },
   ],
 };
 
@@ -191,6 +213,7 @@ export default function Sidebar() {
   const initial    = user?.name?.[0]?.toUpperCase() || 'U';
   const branchName = user?.branch || 'Main Branch';
   const canSeeSettings = permissions.includes('settings');
+  const canUsePos = canSeeItem({ permission: 'pos', module: 'pos' });
   const clockLabel = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const onCheckout = location.pathname === '/checkout';
 
@@ -313,7 +336,7 @@ export default function Sidebar() {
       </div>
 
       {/* Primary POS launch action */}
-      {renderNewSaleCta(collapsed)}
+      {canUsePos && renderNewSaleCta(collapsed)}
 
       {/* Navigation */}
       <nav
@@ -653,18 +676,20 @@ export default function Sidebar() {
         </div>
 
         <div className="space-y-5 overflow-y-auto px-4 py-4" style={{ maxHeight: 'calc(80vh - 124px)' }}>
-          <button
-            type="button"
-            onClick={() => { setMoreOpen(false); navigate('/checkout'); }}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15.5px] font-bold"
-            style={{
-              background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))',
-              color: 'var(--color-on-primary)',
-            }}
-          >
-            <Plus size={19} strokeWidth={2.6} />
-            New Sale — Open POS
-          </button>
+          {canUsePos && (
+            <button
+              type="button"
+              onClick={() => { setMoreOpen(false); navigate('/checkout'); }}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15.5px] font-bold"
+              style={{
+                background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))',
+                color: 'var(--color-on-primary)',
+              }}
+            >
+              <Plus size={19} strokeWidth={2.6} />
+              New Sale — Open POS
+            </button>
+          )}
 
           {NAV.map(cat => {
             const visible = cat.items

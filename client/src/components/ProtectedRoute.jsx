@@ -14,11 +14,19 @@ export default function ProtectedRoute({ children, allowedRoles, permission, mod
   }
 
   const permissions = resolveUserPermissions(user, settings);
+  const enabledModules = normalizeEnabledModules(settings?.businessType, settings?.enabledModules);
+  const restaurantEnabled = enabledModules.includes('restaurant');
   const defaultPath = permissions.includes('dashboard')
     ? '/dashboard'
-    : permissions.includes('pos')
-      ? '/checkout'
-      : '/profile';
+    : user?.role === 'waiter' && restaurantEnabled && permissions.includes('restaurant_orders')
+      ? '/restaurant/orders'
+      : permissions.includes('pos') && enabledModules.includes('pos')
+        ? '/checkout'
+        : permissions.includes('restaurant_kitchen') && restaurantEnabled
+          ? '/restaurant/kitchen'
+          : permissions.includes('restaurant_orders') && restaurantEnabled
+            ? '/restaurant/orders'
+            : '/profile';
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
     return <Navigate to={defaultPath} replace />;
@@ -28,11 +36,8 @@ export default function ProtectedRoute({ children, allowedRoles, permission, mod
     return <Navigate to={defaultPath} replace />;
   }
 
-  if (module) {
-    const enabledModules = normalizeEnabledModules(settings?.businessType, settings?.enabledModules);
-    if (!enabledModules.includes(module)) {
-      return <Navigate to={defaultPath} replace />;
-    }
+  if (module && !enabledModules.includes(module)) {
+    return <Navigate to={defaultPath} replace />;
   }
 
   if (user && user.setupComplete !== true && location.pathname !== '/onboarding') {
