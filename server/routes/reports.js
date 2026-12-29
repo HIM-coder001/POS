@@ -8,7 +8,8 @@ const Customer = require('../models/Customer');
 const StockMovement = require('../models/StockMovement');
 const EODReconciliation = require('../models/EODReconciliation');
 const { z } = require('zod');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateQuery } = require('../middleware/zodValidate');
 const { emptyToUndefined, pageParam, limitParam, searchParam } = require('../validators/common');
 const logger = require('../utils/logger');
@@ -132,7 +133,7 @@ const saleProfitPipeline = (match) => ([
   },
 ]);
 
-router.get('/', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
+router.get('/', protect, requirePermission('reports'), requireModule('reports'), validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { period = 'month', from, to } = req.query;
@@ -251,7 +252,7 @@ router.get('/', protect, adminOnly, validateQuery(rangeQuerySchema), async (req,
   }
 });
 
-router.get('/sales', protect, adminOnly, validateQuery(salesQuerySchema), async (req, res) => {
+router.get('/sales', protect, requirePermission('reports'), requireModule('reports'), validateQuery(salesQuerySchema), async (req, res) => {
   try {
     const { from, to, period = 'month', page, limit } = req.query;
     const { startDate, endDate } = buildDateRange(from, to, period);
@@ -264,7 +265,7 @@ router.get('/sales', protect, adminOnly, validateQuery(salesQuerySchema), async 
   }
 });
 
-router.get('/daily-sales', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
+router.get('/daily-sales', protect, requirePermission('reports'), requireModule('reports'), validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -290,7 +291,7 @@ router.get('/daily-sales', protect, adminOnly, validateQuery(rangeQuerySchema), 
   }
 });
 
-router.get('/end-of-day', protect, adminOnly, validateQuery(eodDateQuerySchema), async (req, res) => {
+router.get('/end-of-day', protect, requirePermission('reports'), requireModule('reports'), validateQuery(eodDateQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { date } = req.query;
@@ -309,7 +310,7 @@ router.get('/end-of-day', protect, adminOnly, validateQuery(eodDateQuerySchema),
   }
 });
 
-router.get('/inventory', protect, adminOnly, validateQuery(inventoryQuerySchema), async (req, res) => {
+router.get('/inventory', protect, requirePermission('reports'), requireModule('reports'), validateQuery(inventoryQuerySchema), async (req, res) => {
   try {
     const { search, category, page, limit } = req.query;
     const query = tenantFilter(req.user, { isActive: true });
@@ -326,7 +327,7 @@ router.get('/inventory', protect, adminOnly, validateQuery(inventoryQuerySchema)
   }
 });
 
-router.get('/purchases', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
+router.get('/purchases', protect, requirePermission('reports'), requireModule('reports'), validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -368,7 +369,7 @@ router.get('/purchases', protect, adminOnly, validateQuery(rangeQuerySchema), as
   }
 });
 
-router.get('/expenses', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
+router.get('/expenses', protect, requirePermission('reports'), requireModule('reports'), validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -394,7 +395,7 @@ router.get('/expenses', protect, adminOnly, validateQuery(rangeQuerySchema), asy
   }
 });
 
-router.get('/customers', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
+router.get('/customers', protect, requirePermission('reports'), requireModule('reports'), validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -433,7 +434,7 @@ router.get('/customers', protect, adminOnly, validateQuery(rangeQuerySchema), as
   }
 });
 
-router.get('/pnl', protect, adminOnly, validateQuery(rangeQuerySchema), async (req, res) => {
+router.get('/pnl', protect, requirePermission('reports'), requireModule('reports'), validateQuery(rangeQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month' } = req.query;
@@ -516,7 +517,7 @@ router.get('/pnl', protect, adminOnly, validateQuery(rangeQuerySchema), async (r
   }
 });
 
-router.get('/audit-trail', protect, adminOnly, validateQuery(auditQuerySchema), async (req, res) => {
+router.get('/audit-trail', protect, requirePermission('reports'), requireModule('reports'), validateQuery(auditQuerySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { from, to, period = 'month', search, action, entity, page, limit } = req.query;
@@ -596,7 +597,7 @@ const paymentComponentExpr = (method) => ({
   ],
 });
 
-router.post('/eod-reconcile', protect, adminOnly, checkEodDateFormat, validateBody(eodReconcileBodySchema), async (req, res) => {
+router.post('/eod-reconcile', protect, requirePermission('reports'), requireModule('reports'), checkEodDateFormat, validateBody(eodReconcileBodySchema), async (req, res) => {
   try {
     const scope = tenantFilter(req.user);
     const { date, physicalCash, physicalCard, physicalMpesa, notes, closedBy } = req.body;
@@ -684,7 +685,7 @@ router.post('/eod-reconcile', protect, adminOnly, checkEodDateFormat, validateBo
   }
 });
 
-router.get('/eod-reconcile', protect, adminOnly, validateQuery(eodListQuerySchema), async (req, res) => {
+router.get('/eod-reconcile', protect, requirePermission('reports'), requireModule('reports'), validateQuery(eodListQuerySchema), async (req, res) => {
   try {
     const { from, to, page, limit } = req.query;
     const query = tenantFilter(req.user);

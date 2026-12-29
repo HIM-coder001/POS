@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { z } = require('zod');
 const User = require('../models/User');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/permissions');
 const { validateBody } = require('../middleware/zodValidate');
 const { emptyToUndefined, boolish } = require('../validators/common');
@@ -55,7 +55,7 @@ async function ensureUserSeatAvailable(branch, businessId) {
 }
 
 // GET /api/users — admins see business users; branch managers see their branch
-router.get('/', protect, adminOnly, requirePermission('users'), async (req, res) => {
+router.get('/', protect, requirePermission('users'), async (req, res) => {
   try {
     const scope = isManager(req) && req.user.branch
       ? tenantFilter(req.user)
@@ -66,7 +66,7 @@ router.get('/', protect, adminOnly, requirePermission('users'), async (req, res)
 });
 
 // POST /api/users — create user
-router.post('/', protect, adminOnly, requirePermission('users'), validateBody(userCreateSchema), async (req, res) => {
+router.post('/', protect, requirePermission('users'), validateBody(userCreateSchema), async (req, res) => {
   try {
     const { name, email, password, role, branch } = req.body;
     if (isManager(req)) {
@@ -97,7 +97,7 @@ router.post('/', protect, adminOnly, requirePermission('users'), validateBody(us
 });
 
 // PUT /api/users/:id
-router.put('/:id', protect, adminOnly, requirePermission('users'), validateBody(userUpdateSchema), async (req, res) => {
+router.put('/:id', protect, requirePermission('users'), validateBody(userUpdateSchema), async (req, res) => {
   try {
     const { name, email, role, branch, isActive, password } = req.body;
     const user = await User.findOne(businessFilter(req.user, { _id: req.params.id }));
@@ -133,7 +133,7 @@ router.put('/:id', protect, adminOnly, requirePermission('users'), validateBody(
 });
 
 // DELETE /api/users/:id — soft deactivate
-router.delete('/:id', protect, adminOnly, requirePermission('users'), async (req, res) => {
+router.delete('/:id', protect, requirePermission('users'), async (req, res) => {
   try {
     if (String(req.user._id) === String(req.params.id)) {
       return res.status(400).json({ message: 'You cannot deactivate your own account' });

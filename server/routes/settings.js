@@ -3,7 +3,8 @@ const { z } = require('zod');
 const router = express.Router();
 const BusinessSetting = require('../models/BusinessSetting');
 const MpesaCallback = require('../models/MpesaCallback');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 const { validateBody } = require('../middleware/zodValidate');
 const { optionalNumber, boolish } = require('../validators/common');
 const { getPlanPrice, getPlanConfig } = require('../config/subscriptions');
@@ -117,7 +118,7 @@ router.get('/', protect, async (req, res) => {
 });
 
 // PUT /api/settings — update business settings (Admin/Manager only)
-router.put('/', protect, adminOnly, validateBody(settingsUpdateSchema), async (req, res) => {
+router.put('/', protect, requirePermission('settings'), validateBody(settingsUpdateSchema), async (req, res) => {
   try {
     const body = { ...req.body };
     const existingSettings = await BusinessSetting.findOne(tenantFilter(req.user));
@@ -179,7 +180,7 @@ router.put('/', protect, adminOnly, validateBody(settingsUpdateSchema), async (r
 });
 
 // POST /api/settings/subscription/activate — activate only after a verified payment
-router.post('/subscription/activate', protect, adminOnly, async (req, res) => {
+router.post('/subscription/activate', protect, requirePermission('settings'), async (req, res) => {
   try {
     const { plan, billingCycle = 'monthly', checkoutRequestId } = req.body || {};
     const planConfig = getPlanConfig(plan);

@@ -3,7 +3,8 @@ const logger = require('../utils/logger');
 const router = express.Router();
 const { z } = require('zod');
 const Supplier = require('../models/Supplier');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateQuery } = require('../middleware/zodValidate');
 const { emptyToUndefined, optionalNumber, searchParam } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -39,7 +40,7 @@ const pickSupplierFields = (source) => SUPPLIER_FIELDS.reduce((result, field) =>
 }, {});
 
 // GET /api/suppliers — list all active suppliers
-router.get('/', protect, validateQuery(supplierQuerySchema), async (req, res) => {
+router.get('/', protect, requirePermission('suppliers'), requireModule('suppliers'), validateQuery(supplierQuerySchema), async (req, res) => {
   try {
     const filter = tenantFilter(req.user, { isActive: true });
     if (req.query.search) {
@@ -54,7 +55,7 @@ router.get('/', protect, validateQuery(supplierQuerySchema), async (req, res) =>
 });
 
 // POST /api/suppliers — create a new supplier
-router.post('/', protect, adminOnly, requireSupplierName, validateBody(supplierCreateSchema), async (req, res) => {
+router.post('/', protect, requirePermission('suppliers'), requireModule('suppliers'), requireSupplierName, validateBody(supplierCreateSchema), async (req, res) => {
   try {
     const supplier = await Supplier.create({
       ...pickSupplierFields(req.body),
@@ -69,7 +70,7 @@ router.post('/', protect, adminOnly, requireSupplierName, validateBody(supplierC
 });
 
 // PUT /api/suppliers/:id — update a supplier
-router.put('/:id', protect, adminOnly, validateBody(supplierUpdateSchema), async (req, res) => {
+router.put('/:id', protect, requirePermission('suppliers'), requireModule('suppliers'), validateBody(supplierUpdateSchema), async (req, res) => {
   try {
     const supplier = await Supplier.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },
@@ -85,7 +86,7 @@ router.put('/:id', protect, adminOnly, validateBody(supplierUpdateSchema), async
 });
 
 // DELETE /api/suppliers/:id — soft delete (set isActive = false)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, requirePermission('suppliers'), requireModule('suppliers'), async (req, res) => {
   try {
     const supplier = await Supplier.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },

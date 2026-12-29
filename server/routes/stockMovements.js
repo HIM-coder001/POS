@@ -3,7 +3,8 @@ const logger = require('../utils/logger');
 const router = express.Router();
 const { z } = require('zod');
 const StockMovement = require('../models/StockMovement');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { tenantFilter } = require('../utils/tenant');
 const { validateQuery } = require('../middleware/zodValidate');
 const { objectId, pageParam, limitParam, emptyToUndefined } = require('../validators/common');
@@ -19,7 +20,7 @@ const movementQuerySchema = z.object({
 });
 
 // GET /api/stock-movements — paginated list, admin only
-router.get('/', protect, adminOnly, validateQuery(movementQuerySchema), async (req, res) => {
+router.get('/', protect, requirePermission('inventory'), requireModule('inventory'), validateQuery(movementQuerySchema), async (req, res) => {
   try {
     const { productId, type, page, limit } = req.query;
     const query = tenantFilter(req.user);

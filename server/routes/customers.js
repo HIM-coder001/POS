@@ -4,6 +4,7 @@ const router = express.Router();
 const { z } = require('zod');
 const Customer = require('../models/Customer');
 const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateQuery } = require('../middleware/zodValidate');
 const { emptyToUndefined, optionalNumber, pageParam, limitParam, searchParam, requiredNumber } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -67,7 +68,7 @@ const guardDirectCredit = (req, res, next) => {
 };
 
 // GET /api/customers
-router.get('/', protect, validateQuery(customerQuerySchema), async (req, res) => {
+router.get('/', protect, requireModule('customers'), requirePermission('customers'), validateQuery(customerQuerySchema), async (req, res) => {
   try {
     const { search, tier, page, limit } = req.query;
     const query = tenantFilter(req.user);
@@ -95,7 +96,7 @@ router.get('/', protect, validateQuery(customerQuerySchema), async (req, res) =>
 });
 
 // GET /api/customers/:id
-router.get('/:id', protect, async (req, res) => {
+router.get('/:id', protect, requireModule('customers'), requirePermission('customers'), async (req, res) => {
   try {
     const customer = await Customer.findOne({ _id: req.params.id, ...tenantFilter(req.user) });
     if (!customer) return res.status(404).json({ message: 'Customer not found' });
@@ -107,7 +108,7 @@ router.get('/:id', protect, async (req, res) => {
 });
 
 // POST /api/customers
-router.post('/', protect, validateBody(customerCreateSchema), guardDirectCredit, async (req, res) => {
+router.post('/', protect, requireModule('customers'), requirePermission('customers'), validateBody(customerCreateSchema), guardDirectCredit, async (req, res) => {
   try {
     const exists = await Customer.findOne(tenantFilter(req.user, { phone: req.body.phone }));
     if (exists) return res.status(400).json({ message: 'Customer with this phone already exists' });
@@ -128,7 +129,7 @@ router.post('/', protect, validateBody(customerCreateSchema), guardDirectCredit,
 });
 
 // PUT /api/customers/:id
-router.put('/:id', protect, validateBody(customerUpdateSchema), guardDirectCredit, async (req, res) => {
+router.put('/:id', protect, requireModule('customers'), requirePermission('customers'), validateBody(customerUpdateSchema), guardDirectCredit, async (req, res) => {
   try {
     const isManager = MANAGER_ROLES.has(req.user.role);
     const fields = pickCustomerFields(
@@ -148,7 +149,7 @@ router.put('/:id', protect, validateBody(customerUpdateSchema), guardDirectCredi
 });
 
 // POST /api/customers/:id/credit — add or deduct credit
-router.post('/:id/credit', protect, checkCreditAmount, validateBody(creditSchema), async (req, res) => {
+router.post('/:id/credit', protect, requireModule('customers'), requirePermission('customers'), checkCreditAmount, validateBody(creditSchema), async (req, res) => {
   try {
     const { amount, note } = req.body;
     const delta = round2(amount);
@@ -165,7 +166,7 @@ router.post('/:id/credit', protect, checkCreditAmount, validateBody(creditSchema
 });
 
 // GET /api/customers/:id/statement — purchase history
-router.get('/:id/statement', protect, async (req, res) => {
+router.get('/:id/statement', protect, requireModule('customers'), requirePermission('customers'), async (req, res) => {
   try {
     const customer = await Customer.findOne({ _id: req.params.id, ...tenantFilter(req.user) })
       .populate('purchaseHistory.saleId', 'receiptNumber status');
@@ -178,7 +179,7 @@ router.get('/:id/statement', protect, async (req, res) => {
 });
 
 // DELETE /api/customers/:id
-router.delete('/:id', protect, async (req, res) => {
+router.delete('/:id', protect, requireModule('customers'), requirePermission('customers'), async (req, res) => {
   try {
     const deleted = await Customer.findOneAndDelete({ _id: req.params.id, ...tenantFilter(req.user) });
     if (!deleted) return res.status(404).json({ message: 'Customer not found' });

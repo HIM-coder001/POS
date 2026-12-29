@@ -3,7 +3,8 @@ const logger = require('../utils/logger');
 const router = express.Router();
 const { z } = require('zod');
 const Expense = require('../models/Expense');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateQuery } = require('../middleware/zodValidate');
 const { requiredNumber, dateParam } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -38,7 +39,7 @@ const expenseQuerySchema = z.object({
 }).strip();
 
 // GET /api/expenses — list all expenses sorted by date descending
-router.get('/', protect, validateQuery(expenseQuerySchema), async (req, res) => {
+router.get('/', protect, requirePermission('expenses'), requireModule('expenses'), validateQuery(expenseQuerySchema), async (req, res) => {
   try {
     const filter = tenantFilter(req.user);
     const startStr = req.query.from || req.query.dateFrom || req.query.startDate;
@@ -62,7 +63,8 @@ router.get('/', protect, validateQuery(expenseQuerySchema), async (req, res) => 
 router.post(
   '/',
   protect,
-  adminOnly,
+  requirePermission('expenses'),
+  requireModule('expenses'),
   validateBody(expenseCreateSchema),
   async (req, res) => {
     try {
@@ -90,7 +92,7 @@ router.post(
 );
 
 // PUT /api/expenses/:id — update an expense (admin/manager only)
-router.put('/:id', protect, adminOnly, validateBody(expenseUpdateSchema), async (req, res) => {
+router.put('/:id', protect, requirePermission('expenses'), requireModule('expenses'), validateBody(expenseUpdateSchema), async (req, res) => {
   try {
     const updates = {};
     for (const key of ['category', 'description', 'amount', 'date']) {
@@ -112,7 +114,7 @@ router.put('/:id', protect, adminOnly, validateBody(expenseUpdateSchema), async 
 });
 
 // DELETE /api/expenses/:id — delete an expense by ID (admin/manager only)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, requirePermission('expenses'), requireModule('expenses'), async (req, res) => {
   try {
     const expense = await Expense.findOneAndDelete({ _id: req.params.id, ...tenantFilter(req.user) });
     if (!expense) {

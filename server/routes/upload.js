@@ -3,7 +3,8 @@ const axios = require('axios');
 const dns = require('dns');
 const net = require('net');
 const cloudinary = require('../config/cloudinary');
-const { protect, requireRole } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 const { businessIdOf } = require('../utils/tenant');
 const logger = require('../utils/logger');
 
@@ -292,11 +293,7 @@ router.post('/image', protect, async (req, res) => {
 });
 
 // DELETE /api/upload/image/:publicId — remove own-tenant image from Cloudinary
-const deleteRoleGuard = typeof requireRole === 'function'
-  ? requireRole('admin', 'manager')
-  : (req, res, next) => next();
-
-router.delete('/image/:publicId', protect, deleteRoleGuard, async (req, res) => {
+router.delete('/image/:publicId', protect, requirePermission('products_delete'), async (req, res) => {
   try {
     const rawParam = String(req.params.publicId || '');
     let publicId = rawParam;

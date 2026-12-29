@@ -3,7 +3,8 @@ const router = express.Router();
 const { z } = require('zod');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireAnyPermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateQuery } = require('../middleware/zodValidate');
 const { searchParam } = require('../validators/common');
 const { businessFilter, businessIdOf, tenantFilter } = require('../utils/tenant');
@@ -28,7 +29,7 @@ const requireCategoryName = (req, res, next) => {
 };
 
 // GET /api/categories — list all active categories with product count
-router.get('/', protect, validateQuery(categoryQuerySchema), async (req, res) => {
+router.get('/', protect, requireModule('products'), requireAnyPermission('products_view', 'pos', 'inventory'), validateQuery(categoryQuerySchema), async (req, res) => {
   try {
     const filter = businessFilter(req.user, { isActive: true });
     if (req.query.search) {
@@ -51,7 +52,7 @@ router.get('/', protect, validateQuery(categoryQuerySchema), async (req, res) =>
 });
 
 // POST /api/categories — create a new category
-router.post('/', protect, adminOnly, requireCategoryName, validateBody(categoryCreateSchema), async (req, res) => {
+router.post('/', protect, requireModule('products'), requirePermission('products_edit'), requireCategoryName, validateBody(categoryCreateSchema), async (req, res) => {
   try {
     const { description } = req.body;
     const cleanName = req.body.name.trim();
@@ -73,7 +74,7 @@ router.post('/', protect, adminOnly, requireCategoryName, validateBody(categoryC
 });
 
 // PUT /api/categories/:id — update category name/description
-router.put('/:id', protect, adminOnly, validateBody(categoryUpdateSchema), async (req, res) => {
+router.put('/:id', protect, requireModule('products'), requirePermission('products_edit'), validateBody(categoryUpdateSchema), async (req, res) => {
   try {
     const { name, description } = req.body;
     const category = await Category.findOne(businessFilter(req.user, { _id: req.params.id }));
@@ -107,7 +108,7 @@ router.put('/:id', protect, adminOnly, validateBody(categoryUpdateSchema), async
 });
 
 // DELETE /api/categories/:id — soft delete, only if no products use it
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, requireModule('products'), requirePermission('products_delete'), async (req, res) => {
   try {
     const category = await Category.findOne(businessFilter(req.user, { _id: req.params.id }));
     if (!category) return res.status(404).json({ message: 'Category not found' });

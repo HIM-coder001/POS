@@ -7,7 +7,8 @@ const Purchase = require('../models/Purchase');
 const Supplier = require('../models/Supplier');
 const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { validateBody } = require('../middleware/zodValidate');
 const { emptyToUndefined, objectId, requiredNumber, optionalNumber } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -80,7 +81,7 @@ const derivePaymentStatus = (paidAmount, totalCost) => {
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, requirePermission('purchases'), requireModule('purchases'), async (req, res) => {
   try {
     const purchases = await Purchase.find(tenantFilter(req.user))
       .populate('supplier', 'name')
@@ -94,7 +95,7 @@ router.get('/', protect, async (req, res) => {
   }
 });
 
-router.get('/summary', protect, adminOnly, async (req, res) => {
+router.get('/summary', protect, requirePermission('purchases'), requireModule('purchases'), async (req, res) => {
   try {
     const match = { ...tenantFilter(req.user), status: { $ne: 'cancelled' } };
     const [summary] = await Purchase.aggregate([
@@ -147,7 +148,8 @@ router.get('/summary', protect, adminOnly, async (req, res) => {
 router.post(
   '/',
   protect,
-  adminOnly,
+  requirePermission('purchases'),
+  requireModule('purchases'),
   validateBody(purchaseCreateSchema),
   async (req, res) => {
     let session = null;
@@ -339,7 +341,7 @@ router.post(
 );
 
 // ── PUT /api/purchases/:id/payment — record a supplier payment ────────────────
-router.put('/:id/payment', protect, adminOnly, validateBody(purchasePaymentSchema), async (req, res) => {
+router.put('/:id/payment', protect, requirePermission('purchases'), requireModule('purchases'), validateBody(purchasePaymentSchema), async (req, res) => {
   try {
     const purchase = await Purchase.findOne({ _id: req.params.id, ...tenantFilter(req.user) });
     if (!purchase) return res.status(404).json({ message: 'Purchase not found' });
@@ -376,7 +378,7 @@ router.put('/:id/payment', protect, adminOnly, validateBody(purchasePaymentSchem
 });
 
 // ── PUT /api/purchases/:id/cancel — cancel an unpaid purchase and reverse stock ─
-router.put('/:id/cancel', protect, adminOnly, async (req, res) => {
+router.put('/:id/cancel', protect, requirePermission('purchases'), requireModule('purchases'), async (req, res) => {
   let session = null;
   try {
     const purchase = await Purchase.findOne({ _id: req.params.id, ...tenantFilter(req.user) });

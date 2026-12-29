@@ -4,7 +4,8 @@ const { z } = require('zod');
 const Product = require('../models/Product');
 require('../models/Supplier'); // Register Supplier model for populate()
 const StockMovement = require('../models/StockMovement');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireAnyPermission, requireModule } = require('../middleware/permissions');
 const BusinessSetting = require('../models/BusinessSetting');
 const { getPlanLimit } = require('../config/subscriptions');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -122,7 +123,7 @@ async function ensureProductSeatAvailable(req, additional = 1) {
 }
 
 // GET /api/products — list all with search & filter
-router.get('/', protect, validateQuery(productQuerySchema), async (req, res) => {
+router.get('/', protect, requireModule('products'), requireAnyPermission('products_view', 'pos', 'inventory'), validateQuery(productQuerySchema), async (req, res) => {
   try {
     const { search, category, status, page, limit, cursor } = req.query;
     if (cursor && !decodeCursor(cursor)) {
@@ -196,7 +197,7 @@ router.get('/', protect, validateQuery(productQuerySchema), async (req, res) => 
 });
 
 // GET /api/products/scan/:code — barcode / SKU / productId lookup for POS scanner
-router.get('/scan/:code', protect, async (req, res) => {
+router.get('/scan/:code', protect, requireModule('products'), requireAnyPermission('products_view', 'pos', 'inventory'), async (req, res) => {
   try {
     const code = req.params.code.trim();
     if (!code) return res.status(400).json({ message: 'Scan code is required' });
@@ -247,7 +248,7 @@ router.get('/scan/:code', protect, async (req, res) => {
 });
 
 // GET /api/products/low-stock — items at or below reorder level
-router.get('/low-stock', protect, async (req, res) => {
+router.get('/low-stock', protect, requireModule('products'), requireAnyPermission('products_view', 'pos', 'inventory'), async (req, res) => {
   try {
     const items = await Product.find(tenantFilter(req.user, {
       isActive: true,
@@ -261,7 +262,7 @@ router.get('/low-stock', protect, async (req, res) => {
 });
 
 // GET /api/products/:id
-router.get('/:id', protect, validateParams(idParamsSchema), async (req, res) => {
+router.get('/:id', protect, requireModule('products'), requireAnyPermission('products_view', 'pos', 'inventory'), validateParams(idParamsSchema), async (req, res) => {
   try {
     const product = await Product.findOne({ _id: req.params.id, ...tenantFilter(req.user) }).populate('supplier', 'name');
     if (!product) return res.status(404).json({ message: 'Product not found' });
@@ -273,7 +274,7 @@ router.get('/:id', protect, validateParams(idParamsSchema), async (req, res) => 
 });
 
 // POST /api/products
-router.post('/', protect, adminOnly, validateBody(createProductSchema), async (req, res) => {
+router.post('/', protect, requireModule('products'), requirePermission('products_edit'), validateBody(createProductSchema), async (req, res) => {
   try {
     await ensureProductSeatAvailable(req, 1);
     const product = await Product.create({
@@ -291,7 +292,7 @@ router.post('/', protect, adminOnly, validateBody(createProductSchema), async (r
 });
 
 // POST /api/products/bulk-import
-router.post('/bulk-import', protect, adminOnly, async (req, res) => {
+router.post('/bulk-import', protect, requireModule('products'), requireAnyPermission('products_edit', 'inventory'), async (req, res) => {
   try {
     const { products } = req.body;
     if (!products || !Array.isArray(products) || products.length === 0) {
@@ -333,7 +334,7 @@ router.post('/bulk-import', protect, adminOnly, async (req, res) => {
 });
 
 // PUT /api/products/:id
-router.put('/:id', protect, adminOnly, validateParams(idParamsSchema), validateBody(updateProductSchema), async (req, res) => {
+router.put('/:id', protect, requireModule('products'), requirePermission('products_edit'), validateParams(idParamsSchema), validateBody(updateProductSchema), async (req, res) => {
   try {
     const product = await Product.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },
@@ -350,7 +351,7 @@ router.put('/:id', protect, adminOnly, validateParams(idParamsSchema), validateB
 });
 
 // DELETE /api/products/:id (soft delete)
-router.delete('/:id', protect, adminOnly, validateParams(idParamsSchema), async (req, res) => {
+router.delete('/:id', protect, requireModule('products'), requirePermission('products_delete'), validateParams(idParamsSchema), async (req, res) => {
   try {
     await Product.findOneAndUpdate(
       { _id: req.params.id, ...tenantFilter(req.user) },

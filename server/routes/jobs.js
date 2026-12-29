@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
-const { protect, requireRole } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 const { validateBody, validateParams } = require('../middleware/zodValidate');
 const { enqueueJob, registerWorker, getJobStatus } = require('../services/jobs');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -76,7 +77,7 @@ function registerJobWorkers() {
   registerWorker(QUEUE_NAME, runExport, { concurrency: 2 });
 }
 
-router.post('/exports', protect, requireRole('admin', 'manager'), validateBody(exportBodySchema), async (req, res, next) => {
+router.post('/exports', protect, requirePermission('reports_export'), validateBody(exportBodySchema), async (req, res, next) => {
   try {
     registerJobWorkers();
     const businessId = businessIdOf(req.user);
@@ -89,7 +90,7 @@ router.post('/exports', protect, requireRole('admin', 'manager'), validateBody(e
   }
 });
 
-router.get('/exports/:id', protect, requireRole('admin', 'manager'), validateParams(paramSchema), async (req, res, next) => {
+router.get('/exports/:id', protect, requirePermission('reports_export'), validateParams(paramSchema), async (req, res, next) => {
   try {
     registerJobWorkers();
     const status = await getJobStatus(QUEUE_NAME, req.params.id);

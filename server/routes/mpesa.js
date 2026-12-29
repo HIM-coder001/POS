@@ -2,7 +2,8 @@ const express = require('express');
 const crypto = require('crypto');
 const { z } = require('zod');
 const router = express.Router();
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireAnyPermission } = require('../middleware/permissions');
 const { mpesaLimiter, stkQueryLimiter } = require('../middleware/rateLimiter');
 const { validateBody, validateParams } = require('../middleware/zodValidate');
 const { requiredNumber } = require('../validators/common');
@@ -133,7 +134,7 @@ const idempotencyConflict = () => ({
 });
 
 // ── POST /api/mpesa/stk-push ──────────────────────────────────────────────────
-router.post('/stk-push', protect, mpesaLimiter, validateBody(stkPushSchema), async (req, res) => {
+router.post('/stk-push', protect, requireAnyPermission('pos', 'payments_view', 'settings'), mpesaLimiter, validateBody(stkPushSchema), async (req, res) => {
   const stkAmount = Math.max(1, Math.ceil(round2(Number(req.body.amount))));
   const normalizedPhone = formatPhone(req.body.phone);
   const orderId = req.body.orderId;
@@ -439,6 +440,7 @@ router.post('/callback', async (req, res) => {
 router.get(
   '/status/:checkoutRequestId',
   protect,
+  requireAnyPermission('pos', 'payments_view', 'settings'),
   validateParams(checkoutIdParamSchema),
   async (req, res) => {
     try {
@@ -459,7 +461,7 @@ router.get(
 );
 
 // ── POST /api/mpesa/query — manual Daraja status query (fallback) ─────────────
-router.post('/query', protect, stkQueryLimiter, validateBody(queryBodySchema), async (req, res) => {
+router.post('/query', protect, requireAnyPermission('pos', 'payments_view', 'settings'), stkQueryLimiter, validateBody(queryBodySchema), async (req, res) => {
   const { checkoutRequestId } = req.body;
   try {
     const localEntry = await MpesaCallback.findOne({
@@ -555,7 +557,7 @@ router.post('/query', protect, stkQueryLimiter, validateBody(queryBodySchema), a
 });
 
 // ── GET /api/mpesa/unclaimed — successful M-Pesa payments with no sale attached ─
-router.get('/unclaimed', protect, adminOnly, async (req, res) => {
+router.get('/unclaimed', protect, requirePermission('payments_view'), async (req, res) => {
   try {
     const entries = await MpesaCallback.find(businessFilter(req.user, {
       branch: req.user.branch,

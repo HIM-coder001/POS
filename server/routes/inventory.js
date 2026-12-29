@@ -5,7 +5,8 @@ const { z } = require('zod');
 const Product = require('../models/Product');
 require('../models/Supplier'); // Register Supplier model for populate()
 const StockMovement = require('../models/StockMovement');
-const { protect, adminOnly } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { toCents, fromCents, multiplyCents } = require('../utils/money');
 const { escapeRegex } = require('../utils/pagination');
@@ -56,7 +57,7 @@ const autoReorderSchema = z.object({
 });
 
 // GET /api/inventory — list all inventory with stock levels
-router.get('/', protect, adminOnly, validateQuery(inventoryQuerySchema), async (req, res) => {
+router.get('/', protect, requirePermission('inventory'), requireModule('inventory'), validateQuery(inventoryQuerySchema), async (req, res) => {
   try {
     const { status, search, page, limit } = req.query;
     const baseFilter = tenantFilter(req.user, { isActive: true });
@@ -111,7 +112,7 @@ router.get('/', protect, adminOnly, validateQuery(inventoryQuerySchema), async (
 });
 
 // PUT /api/inventory/:id/adjust — stock adjustment
-router.put('/:id/adjust', protect, adminOnly, validateParams(idParamsSchema), validateBody(adjustSchema), async (req, res) => {
+router.put('/:id/adjust', protect, requirePermission('inventory'), requireModule('inventory'), validateParams(idParamsSchema), validateBody(adjustSchema), async (req, res) => {
   try {
     const { adjustment, reason } = req.body;
     const adjustVal = Number(adjustment);
@@ -154,7 +155,7 @@ router.put('/:id/adjust', protect, adminOnly, validateParams(idParamsSchema), va
 });
 
 // PUT /api/inventory/:id/reorder — update reorder level
-router.put('/:id/reorder', protect, adminOnly, validateParams(idParamsSchema), validateBody(reorderSchema), async (req, res) => {
+router.put('/:id/reorder', protect, requirePermission('inventory'), requireModule('inventory'), validateParams(idParamsSchema), validateBody(reorderSchema), async (req, res) => {
   try {
     const reorderLevel = Number(req.body.reorderLevel);
     if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
@@ -174,7 +175,7 @@ router.put('/:id/reorder', protect, adminOnly, validateParams(idParamsSchema), v
 });
 
 // POST /api/inventory/purchase-order
-router.post('/purchase-order', protect, adminOnly, validateBody(purchaseOrderSchema), async (req, res) => {
+router.post('/purchase-order', protect, requirePermission('inventory'), requireModule('inventory'), validateBody(purchaseOrderSchema), async (req, res) => {
   try {
     const { productId, quantity, supplierId, unitCost } = req.body;
     const qty = Number(quantity);
@@ -226,7 +227,7 @@ router.post('/purchase-order', protect, adminOnly, validateBody(purchaseOrderSch
 });
 
 // GET /api/inventory/reorder-queue — products that need restocking
-router.get('/reorder-queue', protect, adminOnly, async (req, res) => {
+router.get('/reorder-queue', protect, requirePermission('inventory'), requireModule('inventory'), async (req, res) => {
   try {
     const items = await Product.find(tenantFilter(req.user, {
       isActive: true,
@@ -252,7 +253,7 @@ router.get('/reorder-queue', protect, adminOnly, async (req, res) => {
 });
 
 // POST /api/inventory/auto-reorder — create purchase orders for all flagged products
-router.post('/auto-reorder', protect, adminOnly, validateBody(autoReorderSchema), async (req, res) => {
+router.post('/auto-reorder', protect, requirePermission('inventory'), requireModule('inventory'), validateBody(autoReorderSchema), async (req, res) => {
   try {
     const { items } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {

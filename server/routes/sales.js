@@ -11,7 +11,9 @@ const BusinessSetting = require('../models/BusinessSetting');
 const StockMovement = require('../models/StockMovement');
 const MpesaCallback = require('../models/MpesaCallback');
 const Payment = require('../models/Payment');
-const { protect, adminOnly, requireRole } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requirePermission, requireModule } = require('../middleware/permissions');
+const { hasPermission } = require('../config/roles');
 const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
 const logger = require('../utils/logger');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
@@ -191,7 +193,7 @@ const claimMpesaPayment = async ({ checkoutRequestId, expectedAmount, saleId, re
 };
 
 // ── POST /api/sales — create new sale (checkout) ──────────────────────────────
-router.post('/', protect, validateBody(checkoutSchema), async (req, res) => {
+router.post('/', protect, requirePermission('pos'), requireModule('pos'), validateBody(checkoutSchema), async (req, res) => {
   const headerKey = String(req.get('idempotency-key') || '').trim();
   const idempotencyKey = headerKey || req.body.idempotencyKey || '';
   if (idempotencyKey.length > 128) {
@@ -315,7 +317,7 @@ router.post('/', protect, validateBody(checkoutSchema), async (req, res) => {
         if (businessSettings?.allowDiscounts === false) {
           throw routeError(403, 'Discounts are disabled in business settings.');
         }
-        if (req.user.role === 'cashier' && !isValidManagerOverride(overrideToken, req.user)) {
+        if (!hasPermission(req.user, 'sales_discount') && !isValidManagerOverride(overrideToken, req.user)) {
           throw routeError(403, 'Manager approval is required to apply a discount.');
         }
       }
@@ -484,7 +486,7 @@ router.post('/', protect, validateBody(checkoutSchema), async (req, res) => {
 });
 
 // ── GET /api/sales — list sales ───────────────────────────────────────────────
-router.get('/', protect, validateQuery(saleListQuerySchema), async (req, res) => {
+router.get('/', protect, requirePermission('sales_view'), requireModule('transactions'), validateQuery(saleListQuerySchema), async (req, res) => {
   try {
     const { page, limit, cursor, date, search, status } = req.query;
     const baseFilter = tenantFilter(req.user);
@@ -553,7 +555,7 @@ router.get('/', protect, validateQuery(saleListQuerySchema), async (req, res) =>
 });
 
 // ── GET /api/sales/:id — fetch a single tenant/branch-scoped sale ──────────────
-router.get('/:id', protect, validateParams(idParamsSchema), async (req, res) => {
+router.get('/:id', protect, requirePermission('sales_view'), requireModule('transactions'), validateParams(idParamsSchema), async (req, res) => {
   try {
     const sale = await Sale.findOne({ _id: req.params.id, ...tenantFilter(req.user) })
       .populate('customer', 'name phone')
@@ -567,7 +569,7 @@ router.get('/:id', protect, validateParams(idParamsSchema), async (req, res) => 
 });
 
 // ── POST /api/sales/:id/refund — refund a completed sale ─────────────────────
-router.post('/:id/refund', protect, adminOnly, validateParams(idParamsSchema), validateBody(refundSchema), async (req, res) => {
+router.post('/:id/refund', protect, requirePermission('sales_refund'), requireModule('transactions'), validateParams(idParamsSchema), validateBody(refundSchema), async (req, res) => {
   try {
     const refundReason = req.body.refundReason || req.body.reason || '';
     const updatedSale = await withTransaction(async (session) => {
@@ -676,7 +678,7 @@ router.post('/:id/refund', protect, adminOnly, validateParams(idParamsSchema), v
 });
 
 // ── POST /api/sales/:id/void — void a non-M-Pesa completed sale ───────────────
-router.post('/:id/void', protect, requireRole('admin', 'manager'), validateParams(idParamsSchema), validateBody(voidSchema), async (req, res) => {
+router.post('/:id/void', protect, requirePermission('sales_refund'), requireModule('transactions'), validateParams(idParamsSchema), validateBody(voidSchema), async (req, res) => {
   try {
     const filter = { _id: req.params.id, ...tenantFilter(req.user) };
     const existing = await findSaleLean(filter);
