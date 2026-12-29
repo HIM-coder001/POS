@@ -68,21 +68,21 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
               <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
-              <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Dashboard /></ProtectedRoute>} />
-              <Route path="/checkout" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Checkout /></ProtectedRoute>} />
-              <Route path="/products" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Products /></ProtectedRoute>} />
-              <Route path="/inventory" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Inventory /></ProtectedRoute>} />
-              <Route path="/customers" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Customers /></ProtectedRoute>} />
-              <Route path="/reports" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Reports /></ProtectedRoute>} />
-              <Route path="/transactions" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Transactions /></ProtectedRoute>} />
-              <Route path="/finance" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Finance /></ProtectedRoute>} />
-              <Route path="/purchases" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Purchases /></ProtectedRoute>} />
-              <Route path="/settings" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Settings /></ProtectedRoute>} />
-              <Route path="/suppliers" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Suppliers /></ProtectedRoute>} />
-              <Route path="/profile" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Profile /></ProtectedRoute>} />
-              <Route path="/expenses" element={<ProtectedRoute allowedRoles={['admin', 'manager']}><Expenses /></ProtectedRoute>} />
-              <Route path="/payments" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Payments /></ProtectedRoute>} />
-              <Route path="/plans" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}><Plans /></ProtectedRoute>} />
+              <Route path="/dashboard" element={<ProtectedRoute permission="dashboard"><Dashboard /></ProtectedRoute>} />
+              <Route path="/checkout" element={<ProtectedRoute permission="pos" module="pos"><Checkout /></ProtectedRoute>} />
+              <Route path="/products" element={<ProtectedRoute permission="products_view" module="products"><Products /></ProtectedRoute>} />
+              <Route path="/inventory" element={<ProtectedRoute permission="inventory" module="inventory"><Inventory /></ProtectedRoute>} />
+              <Route path="/customers" element={<ProtectedRoute permission="customers" module="customers"><Customers /></ProtectedRoute>} />
+              <Route path="/reports" element={<ProtectedRoute permission="reports" module="reports"><Reports /></ProtectedRoute>} />
+              <Route path="/transactions" element={<ProtectedRoute permission="sales_view" module="transactions"><Transactions /></ProtectedRoute>} />
+              <Route path="/finance" element={<ProtectedRoute permission="finance" module="finance"><Finance /></ProtectedRoute>} />
+              <Route path="/purchases" element={<ProtectedRoute permission="purchases" module="purchases"><Purchases /></ProtectedRoute>} />
+              <Route path="/settings" element={<ProtectedRoute permission="settings"><Settings /></ProtectedRoute>} />
+              <Route path="/suppliers" element={<ProtectedRoute permission="suppliers" module="suppliers"><Suppliers /></ProtectedRoute>} />
+              <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+              <Route path="/expenses" element={<ProtectedRoute permission="expenses" module="expenses"><Expenses /></ProtectedRoute>} />
+              <Route path="/payments" element={<ProtectedRoute permission="payments_view" module="payments"><Payments /></ProtectedRoute>} />
+              <Route path="/plans" element={<ProtectedRoute><Plans /></ProtectedRoute>} />
               <Route path="/reset-password/:token" element={<ResetPassword />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

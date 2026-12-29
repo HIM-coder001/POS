@@ -7,12 +7,22 @@ import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useTheme, COLOR_PRESETS, resolveColorName } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
+import {
+  INDUSTRIES as INDUSTRY_PROFILES,
+  MODULES,
+  ROLE_KEYS as ROLES,
+  PERMISSIONS as ALL_PERMISSIONS,
+  ROLE_DEFAULTS,
+  ROLE_META,
+  defaultModulesFor,
+  normalizeEnabledModules,
+  normalizeIndustryKey,
+} from '../config/industries';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const INDUSTRIES = ['Clothing & Apparel','Grocery & Supermarket','Electronics','Pharmacy & Health','Restaurant & Food','Beauty & Cosmetics','Hardware & Construction','Bookshop & Stationery','Other'];
 const CURRENCIES = [{code:'KES',label:'KES — Kenyan Shilling'},{code:'USD',label:'USD — US Dollar'},{code:'EUR',label:'EUR — Euro'},{code:'GBP',label:'GBP — British Pound'},{code:'UGX',label:'UGX — Ugandan Shilling'},{code:'TZS',label:'TZS — Tanzanian Shilling'}];
 const TIMEZONES  = ['Africa/Nairobi','Africa/Kampala','Africa/Dar_es_Salaam','Africa/Lagos','Africa/Johannesburg','Europe/London','UTC'];
-const ROLES      = ['admin','manager','cashier'];
 const BRANCHES   = ['Nairobi Main Branch','Westlands Branch','CBD Branch','Mombasa Branch'];
 const PAYMENT_GATEWAYS = [
   { key:'mpesa',  label:'M-Pesa (Safaricom)',   icon:'phone_android',  color:'text-emerald-600', bg:'bg-emerald-50' },
@@ -24,6 +34,7 @@ const PAYMENT_GATEWAYS = [
 const SECTION_GROUPS = [
   { title: null, items: [{ key:'business', label:'Business', icon:'storefront' }] },
   { title: null, items: [
+    { key:'modules',   label:'Modules',           icon:'extension'            },
     { key:'branding',  label:'Branding',         icon:'palette'              },
     { key:'locations', label:'Locations',         icon:'location_on'          },
     { key:'users',     label:'Users',             icon:'group'                },
@@ -85,37 +96,13 @@ const SaveBar = ({ saving, onSave }) => (
 );
 
 // ── Roles & Permissions Section ───────────────────────────────────────────────
-const ALL_PERMISSIONS = [
-  { key:'pos',           label:'POS Checkout',           group:'Sales'     },
-  { key:'sales_view',    label:'View All Transactions',  group:'Sales'     },
-  { key:'sales_refund',  label:'Process Refunds',        group:'Sales'     },
-  { key:'sales_discount',label:'Apply Discounts',        group:'Sales'     },
-  { key:'products_view', label:'View Products',          group:'Products'  },
-  { key:'products_edit', label:'Add / Edit Products',    group:'Products'  },
-  { key:'products_delete',label:'Delete Products',       group:'Products'  },
-  { key:'inventory',     label:'Manage Inventory',       group:'Products'  },
-  { key:'customers',     label:'View & Edit Customers',  group:'CRM'       },
-  { key:'reports',       label:'View Reports',           group:'Reports'   },
-  { key:'reports_export',label:'Export Reports',         group:'Reports'   },
-  { key:'settings',      label:'Access Settings',        group:'System'    },
-  { key:'users',         label:'Manage Users',           group:'System'    },
-];
-
-const ROLE_DEFAULTS = {
-  admin:   ALL_PERMISSIONS.map(p => p.key),
-  manager: ['pos','sales_view','sales_refund','sales_discount','products_view','products_edit','inventory','customers','reports','reports_export'],
-  cashier: ['pos','sales_view','customers'],
-};
-
-const ROLE_META = {
-  admin:   { label:'Admin',   desc:'Full access to all features and settings.',       icon:'shield',          badge:'badge-red',   iconBg:'bg-red-50',    iconColor:'text-red-600'   },
-  manager: { label:'Manager', desc:'Day-to-day operations management.',               icon:'manage_accounts', badge:'badge-blue',  iconBg:'bg-blue-50',   iconColor:'text-blue-600'  },
-  cashier: { label:'Cashier', desc:'POS-only access for processing sales.',           icon:'point_of_sale',   badge:'badge-green', iconBg:'bg-green-50',  iconColor:'text-green-600' },
-};
-
-function RolesSection({ users, fetchUsers }) {
-  const [editingRole, setEditingRole] = useState(null); // 'admin'|'manager'|'cashier'|null
-  const [perms, setPerms] = useState({ ...ROLE_DEFAULTS });
+function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermissions, saving }) {
+  const [editingRole, setEditingRole] = useState(null); // role key | null
+  const [perms, setPerms] = useState(() => ({
+    ...ROLE_DEFAULTS,
+    ...(rolePermissions || {}),
+    admin: ROLE_DEFAULTS.admin,
+  }));
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -133,11 +120,19 @@ function RolesSection({ users, fetchUsers }) {
   return (
     <div className="space-y-[16px]">
       {/* Header row */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-[16px] font-bold text-on-surface">Roles & Permissions</h2>
-          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">Manage team members, roles and granular permissions.</p>
+          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">Configure what each role can see and do. Changes apply to all users with that role.</p>
         </div>
+        <button
+          type="button"
+          onClick={() => onSaveRolePermissions(perms)}
+          disabled={saving}
+          className="btn-primary py-[8px] px-[16px]">
+          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>{saving ? 'progress_activity' : 'save'}</span>
+          {saving ? 'Saving…' : 'Save Permissions'}
+        </button>
       </div>
 
       {/* Role list */}
@@ -195,7 +190,7 @@ function RolesSection({ users, fetchUsers }) {
             </div>
             <div>
               <p className="text-[15px] font-bold text-on-surface">{ROLE_META[editingRole].label} Permissions</p>
-              <p className="text-[14px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Changes are local — Enterprise plan required to persist custom roles.</p>
+              <p className="text-[14px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Save permissions to apply them across the team.</p>
             </div>
           </div>
 
@@ -251,6 +246,7 @@ export default function Settings() {
   const [active, setActive] = useState('business');
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingRoles, setSavingRoles] = useState(false);
   const { setThemeColor } = useTheme();
   const { refreshSettings } = useSettings();
 
@@ -268,7 +264,9 @@ export default function Settings() {
     receiptPhone:'', receiptAddress:'',
     receiptFontType:'Arial', receiptFontSize:'medium',
     receiptShowTaxBreakdown:false, receiptShowServedBy:true, receiptShowDateTime:true,
+    businessType: null, enabledModules: [], rolePermissions: {},
   });
+  const activeModules = normalizeEnabledModules(biz.businessType, biz.enabledModules);
   const sb = (k, v) => setBiz(p => ({ ...p, [k]: v }));
   const persistBiz = async (nextBiz) => {
     setSaving(true);
@@ -316,7 +314,14 @@ export default function Settings() {
     api.get('/settings')
       .then(({ data }) => {
         if (data) {
-          setBiz(f => ({ ...f, ...data }));
+          const normalizedType = normalizeIndustryKey(data.businessType);
+          setBiz(f => ({
+            ...f,
+            ...data,
+            businessType: normalizedType,
+            enabledModules: normalizeEnabledModules(normalizedType, data.enabledModules),
+            rolePermissions: data.rolePermissions || {},
+          }));
           if (data.brandColor) setThemeColor(data.brandColor, data.brandColorName || '');
           // Load gateway toggles from DB
           setGatewayEnabled({
@@ -349,6 +354,24 @@ export default function Settings() {
 
   const saveBiz = async () => {
     await persistBiz(biz);
+  };
+
+  const saveRolePermissions = async (perms) => {
+    setSavingRoles(true);
+    try {
+      const payload = {
+        ...Object.fromEntries(ROLES.filter(role => role !== 'admin').map(role => [role, perms[role] || []])),
+      };
+      await api.put('/settings', { rolePermissions: payload });
+      setBiz(prev => ({ ...prev, rolePermissions: payload }));
+      toast.success('Role permissions saved');
+      refreshSettings();
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Save failed');
+    } finally {
+      setSavingRoles(false);
+    }
   };
 
   const saveGateways = async () => {
@@ -531,6 +554,79 @@ export default function Settings() {
                     <RuleRow icon="discount" label="Allow Discounts" description="Permit cashiers and managers to apply discounts at checkout." checked={biz.allowDiscounts} onChange={v => sb('allowDiscounts', v)} />
                     <RuleRow icon="person_search" label="Require Customer on Every Sale" description="A customer must be selected or created before completing a sale." checked={biz.requireCustomerOnSale} onChange={v => sb('requireCustomerOnSale', v)} />
                     <RuleRow icon="undo" label="Allow Refunds" description="Allow completed sales to be refunded by authorised users." checked={biz.allowRefunds} onChange={v => sb('allowRefunds', v)} />
+                  </div>
+                </SectionCard>
+                <SaveBar saving={saving} onSave={saveBiz} />
+              </>)}
+
+              {/* ══ MODULES ══════════════════════════════════════════════ */}
+              {active === 'modules' && (<>
+                <SectionCard icon="extension" title="Business Type & Modules" subtitle="Choose the industry profile that shapes your checkout and activate extra modules.">
+                  <div className="space-y-[18px] max-w-2xl">
+                    <div>
+                      <label className="label">Business Type</label>
+                      <select
+                        value={biz.businessType || ''}
+                        onChange={e => {
+                          const businessType = normalizeIndustryKey(e.target.value);
+                          setBiz(prev => ({ ...prev, businessType, enabledModules: defaultModulesFor(businessType) }));
+                        }}
+                        className="input max-w-md">
+                        <option value="">Not set — general retail</option>
+                        {INDUSTRY_PROFILES.map(profile => (
+                          <option key={profile.key} value={profile.key}>{profile.label}</option>
+                        ))}
+                      </select>
+                      <p className="text-[14px] text-on-surface-variant/60 mt-[6px]">
+                        Switching business type resets the active module list to the industry defaults. You can fine-tune it below.
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[14px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">Core modules (always on)</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[8px]">
+                        {MODULES.filter(module => module.kind === 'core').map(module => (
+                          <div key={module.key} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5 bg-surface-low">
+                            <div>
+                              <p className="text-[14.5px] font-semibold text-on-surface">{module.label}</p>
+                              <p className="text-[13.5px] text-muted">{module.description}</p>
+                            </div>
+                            <span className="badge badge-green flex-shrink-0">Core</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-[14px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">Industry modules</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[8px]">
+                        {MODULES.filter(module => module.kind === 'industry').map(module => {
+                          const checked = activeModules.includes(module.key);
+                          return (
+                            <label key={module.key} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors ${checked ? 'border-primary/40 bg-soft-emerald' : 'border-line hover:bg-surface-low'}`}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  setBiz(prev => {
+                                    const current = normalizeEnabledModules(prev.businessType, prev.enabledModules);
+                                    const next = current.includes(module.key)
+                                      ? current.filter(key => key !== module.key)
+                                      : [...current, module.key];
+                                    return { ...prev, enabledModules: normalizeEnabledModules(prev.businessType, next) };
+                                  });
+                                }}
+                                className="mt-1 w-[15px] h-[15px] rounded accent-primary cursor-pointer flex-shrink-0"
+                              />
+                              <span>
+                                <span className="block text-[14.5px] font-semibold text-on-surface">{module.label}</span>
+                                <span className="block text-[13.5px] text-muted">{module.description}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 </SectionCard>
                 <SaveBar saving={saving} onSave={saveBiz} />
@@ -768,7 +864,7 @@ export default function Settings() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-[8px]">
                             <p className="text-[14.5px] font-semibold text-on-surface">{u.name}</p>
-                            <span className={`badge ${u.role==='admin'?'badge-red':u.role==='manager'?'badge-blue':'badge-green'}`}>{u.role}</span>
+                            <span className={`badge ${ROLE_META[u.role]?.badge || 'badge-green'}`}>{ROLE_META[u.role]?.label || u.role}</span>
                             {!u.isActive && <span className="badge badge-gray">Inactive</span>}
                           </div>
                           <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
@@ -793,7 +889,15 @@ export default function Settings() {
               </>)}
 
               {/* ══ ROLES ═════════════════════════════════════════════════ */}
-              {active === 'roles' && <RolesSection users={users} fetchUsers={fetchUsers} />}
+              {active === 'roles' && (
+                <RolesSection
+                  users={users}
+                  fetchUsers={fetchUsers}
+                  rolePermissions={biz.rolePermissions}
+                  onSaveRolePermissions={saveRolePermissions}
+                  saving={savingRoles}
+                />
+              )}
 
               {/* ══ PAYMENT ACCOUNTS ══════════════════════════════════════ */}
               {active === 'payments' && (<>
@@ -1050,7 +1154,7 @@ export default function Settings() {
               <div className="grid grid-cols-2 gap-[12px]">
                 <div><label className="label">Role</label>
                   <select value={userForm.role} onChange={e => su('role',e.target.value)} className="input">
-                    {ROLES.map(r => <option key={r}>{r}</option>)}</select></div>
+                    {ROLES.map(r => <option key={r} value={r}>{ROLE_META[r]?.label || r}</option>)}</select></div>
                 <div><label className="label">Branch</label>
                   <select value={userForm.branch} onChange={e => su('branch',e.target.value)} className="input">
                     {BRANCHES.map(b => <option key={b}>{b}</option>)}</select></div>

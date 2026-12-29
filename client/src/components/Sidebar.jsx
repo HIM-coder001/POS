@@ -1,6 +1,7 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import { normalizeEnabledModules, resolveUserPermissions } from '../config/industries';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
@@ -32,27 +33,27 @@ const NAV = [
   {
     title: 'Overview',
     items: [
-      { to: '/dashboard',    icon: 'dashboard',     label: 'Dashboard',    roles: ['admin', 'manager'] },
-      { to: '/checkout',     icon: 'point_of_sale', label: 'POS',          roles: ['admin', 'manager', 'cashier'] },
-      { to: '/transactions', icon: 'receipt_long',  label: 'Transactions', roles: ['admin', 'manager', 'cashier'] },
+      { to: '/dashboard',    icon: 'dashboard',     label: 'Dashboard',    permission: 'dashboard' },
+      { to: '/checkout',     icon: 'point_of_sale', label: 'POS',          permission: 'pos', module: 'pos' },
+      { to: '/transactions', icon: 'receipt_long',  label: 'Transactions', permission: 'sales_view', module: 'transactions' },
     ],
   },
   {
     title: 'Catalog & Stock',
     items: [
-      { to: '/products',  icon: 'inventory_2', label: 'Products',  roles: ['admin', 'manager'] },
-      { to: '/inventory', icon: 'warehouse',   label: 'Inventory', roles: ['admin', 'manager'] },
+      { to: '/products',  icon: 'inventory_2', label: 'Products',  permission: 'products_view', module: 'products' },
+      { to: '/inventory', icon: 'warehouse',   label: 'Inventory', permission: 'inventory', module: 'inventory' },
     ],
   },
   {
     title: 'People & Supply',
     items: [
-      { to: '/customers', icon: 'group', label: 'Customers', roles: ['admin', 'manager', 'cashier'] },
+      { to: '/customers', icon: 'group', label: 'Customers', permission: 'customers', module: 'customers' },
       {
-        to: '/purchases', icon: 'shopping_cart', label: 'Purchases', roles: ['admin', 'manager'],
+        to: '/purchases', icon: 'shopping_cart', label: 'Purchases', permission: 'purchases', module: 'purchases',
         submenu: [
-          { to: '/purchases', icon: 'shopping_cart',  label: 'Purchases' },
-          { to: '/suppliers', icon: 'local_shipping', label: 'Suppliers'  },
+          { to: '/purchases', icon: 'shopping_cart',  label: 'Purchases', permission: 'purchases', module: 'purchases' },
+          { to: '/suppliers', icon: 'local_shipping', label: 'Suppliers', permission: 'suppliers', module: 'suppliers' },
         ],
       },
     ],
@@ -60,45 +61,52 @@ const NAV = [
   {
     title: 'Finance',
     items: [
-      { to: '/finance',  icon: 'account_balance', label: 'Finance',  roles: ['admin', 'manager'] },
-      { to: '/reports',  icon: 'analytics', label: 'Reports',  roles: ['admin', 'manager'] },
-      { to: '/payments', icon: 'payments',  label: 'Payments', roles: ['admin', 'manager', 'cashier'] },
-      { to: '/expenses', icon: 'money_off', label: 'Expenses', roles: ['admin', 'manager'] },
+      { to: '/finance',  icon: 'account_balance', label: 'Finance',  permission: 'finance', module: 'finance' },
+      { to: '/reports',  icon: 'analytics', label: 'Reports',  permission: 'reports', module: 'reports' },
+      { to: '/payments', icon: 'payments',  label: 'Payments', permission: 'payments_view', module: 'payments' },
+      { to: '/expenses', icon: 'money_off', label: 'Expenses', permission: 'expenses', module: 'expenses' },
     ],
   },
   {
     title: 'Manage',
     items: [
-      { to: '/profile',  icon: 'account_circle',    label: 'Profile',  roles: ['admin', 'manager', 'cashier'] },
-      { to: '/plans',    icon: 'workspace_premium', label: 'Plans',    roles: ['admin'] },
-      { to: '/settings', icon: 'settings',          label: 'Settings', roles: ['admin', 'manager'] },
+      { to: '/profile',  icon: 'account_circle',    label: 'Profile' },
+      { to: '/plans',    icon: 'workspace_premium', label: 'Plans',    permission: 'plans' },
+      { to: '/settings', icon: 'settings',          label: 'Settings', permission: 'settings' },
     ],
   },
 ];
 
 const BOTTOM_TABS = {
-  admin:   [
-    { to: '/dashboard',    icon: 'dashboard',     label: 'Home'     },
-    { to: '/transactions', icon: 'receipt_long',  label: 'Sales'    },
-    { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true },
-    { to: '/customers',    icon: 'group',         label: 'Customers'},
-    { to: '__more__',      icon: 'grid_view',     label: 'More'     },
+  admin: [
+    { to: '/dashboard',    icon: 'dashboard',     label: 'Home',      permission: 'dashboard' },
+    { to: '/transactions', icon: 'receipt_long',  label: 'Sales',     permission: 'sales_view' },
+    { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true, permission: 'pos' },
+    { to: '/customers',    icon: 'group',         label: 'Customers', permission: 'customers' },
+    { to: '__more__',      icon: 'grid_view',     label: 'More'      },
   ],
   manager: [
-    { to: '/dashboard',    icon: 'dashboard',     label: 'Home'     },
-    { to: '/transactions', icon: 'receipt_long',  label: 'Sales'    },
-    { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true },
-    { to: '/customers',    icon: 'group',         label: 'Customers'},
-    { to: '__more__',      icon: 'grid_view',     label: 'More'     },
+    { to: '/dashboard',    icon: 'dashboard',     label: 'Home',      permission: 'dashboard' },
+    { to: '/transactions', icon: 'receipt_long',  label: 'Sales',     permission: 'sales_view' },
+    { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true, permission: 'pos' },
+    { to: '/customers',    icon: 'group',         label: 'Customers', permission: 'customers' },
+    { to: '__more__',      icon: 'grid_view',     label: 'More'      },
   ],
   cashier: [
-    { to: '/transactions', icon: 'receipt_long',  label: 'Sales'    },
-    { to: '/customers',    icon: 'group',         label: 'Customers'},
-    { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true },
-    { to: '/payments',     icon: 'payments',      label: 'Payments' },
-    { to: '__more__',      icon: 'grid_view',     label: 'More'     },
+    { to: '/transactions', icon: 'receipt_long',  label: 'Sales',     permission: 'sales_view' },
+    { to: '/customers',    icon: 'group',         label: 'Customers', permission: 'customers' },
+    { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true, permission: 'pos' },
+    { to: '/payments',     icon: 'payments',      label: 'Payments',  permission: 'payments_view' },
+    { to: '__more__',      icon: 'grid_view',     label: 'More'      },
   ],
 };
+
+const DEFAULT_BOTTOM_TABS = [
+  { to: '/transactions', icon: 'receipt_long',  label: 'Sales',     permission: 'sales_view' },
+  { to: '/checkout',     icon: 'point_of_sale', label: 'POS', primary: true, permission: 'pos' },
+  { to: '/customers',    icon: 'group',         label: 'Customers', permission: 'customers' },
+  { to: '__more__',      icon: 'grid_view',     label: 'More'      },
+];
 
 const COLLAPSE_KEY = 'duka_sidebar_collapsed';
 const ICON_TILE_ACTIVE_STYLE = {
@@ -172,10 +180,17 @@ export default function Sidebar() {
   }, [moreOpen]);
 
   const role       = user?.role ?? 'cashier';
-  const bottomTabs = BOTTOM_TABS[role] ?? BOTTOM_TABS.cashier;
+  const permissions = resolveUserPermissions(user, settings);
+  const enabledModules = normalizeEnabledModules(settings?.businessType, settings?.enabledModules);
+  const canSeeItem = (item) => (
+    (!item.module || enabledModules.includes(item.module))
+    && (!item.permission || permissions.includes(item.permission))
+  );
+  const baseTabs   = BOTTOM_TABS[role] ?? DEFAULT_BOTTOM_TABS;
+  const bottomTabs = baseTabs.filter((tab) => tab.to === '__more__' || canSeeItem(tab));
   const initial    = user?.name?.[0]?.toUpperCase() || 'U';
   const branchName = user?.branch || 'Main Branch';
-  const canSeeSettings = role === 'admin' || role === 'manager';
+  const canSeeSettings = permissions.includes('settings');
   const clockLabel = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const onCheckout = location.pathname === '/checkout';
 
@@ -306,7 +321,11 @@ export default function Sidebar() {
         aria-label="Primary navigation"
       >
         {NAV.map((cat, catIndex) => {
-          const visible = cat.items.filter(({ roles }) => !roles || roles.includes(role));
+          const visible = cat.items
+            .map((item) => (item.submenu
+              ? { ...item, submenu: item.submenu.filter(canSeeItem) }
+              : item))
+            .filter((item) => canSeeItem(item) && (!item.submenu || item.submenu.length > 0));
           if (!visible.length) return null;
           return (
             <div key={cat.title}>
@@ -648,7 +667,11 @@ export default function Sidebar() {
           </button>
 
           {NAV.map(cat => {
-            const visible = cat.items.filter(({ roles }) => !roles || roles.includes(role));
+            const visible = cat.items
+              .map((item) => (item.submenu
+                ? { ...item, submenu: item.submenu.filter(canSeeItem) }
+                : item))
+              .filter((item) => canSeeItem(item) && (!item.submenu || item.submenu.length > 0));
             if (!visible.length) return null;
             return (
               <div key={cat.title}>

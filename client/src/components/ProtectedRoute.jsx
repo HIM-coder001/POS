@@ -1,8 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import { normalizeEnabledModules, resolveUserPermissions } from '../config/industries';
 
-export default function ProtectedRoute({ children, allowedRoles }) {
+export default function ProtectedRoute({ children, allowedRoles, permission, module }) {
   const { isAuthenticated, user } = useAuth();
   const { settings, loaded } = useSettings();
   const location = useLocation();
@@ -12,9 +13,26 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/" replace />;
   }
 
+  const permissions = resolveUserPermissions(user, settings);
+  const defaultPath = permissions.includes('dashboard')
+    ? '/dashboard'
+    : permissions.includes('pos')
+      ? '/checkout'
+      : '/profile';
+
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    const defaultPath = (user?.role === 'admin' || user?.role === 'manager') ? '/dashboard' : '/checkout';
     return <Navigate to={defaultPath} replace />;
+  }
+
+  if (permission && !permissions.includes(permission)) {
+    return <Navigate to={defaultPath} replace />;
+  }
+
+  if (module) {
+    const enabledModules = normalizeEnabledModules(settings?.businessType, settings?.enabledModules);
+    if (!enabledModules.includes(module)) {
+      return <Navigate to={defaultPath} replace />;
+    }
   }
 
   if (user && user.setupComplete !== true && location.pathname !== '/onboarding') {

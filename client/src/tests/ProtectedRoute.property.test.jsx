@@ -61,6 +61,15 @@ function renderAt(path) {
 // Tests
 // ---------------------------------------------------------------------------
 
+const isRoutablePath = (p) => {
+  if (['/plans', '/', '/onboarding'].includes(p) || !p.startsWith('/') || p.startsWith('//')) return false;
+  try {
+    return [...decodeURIComponent(p)].every((ch) => ch.charCodeAt(0) > 31 && ch.charCodeAt(0) !== 127);
+  } catch {
+    return false;
+  }
+};
+
 describe('Property 9: Subscription guard redirects protected routes to /plans', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -68,7 +77,7 @@ describe('Property 9: Subscription guard redirects protected routes to /plans', 
     fc.assert(
       fc.property(
         // Generate paths that are not exempt routes and not // (double slash)
-        fc.webPath().filter((p) => !['/plans', '/', '/onboarding'].includes(p) && p.startsWith('/') && !p.startsWith('//')),
+        fc.webPath().filter(isRoutablePath),
         (path) => {
           mockAuth();
           mockSettings('overdue');
@@ -92,7 +101,7 @@ describe('Property 9: Subscription guard redirects protected routes to /plans', 
   it('does NOT redirect to /plans when subscription is active (status = active)', () => {
     fc.assert(
       fc.property(
-        fc.webPath().filter((p) => !['/plans', '/', '/onboarding'].includes(p) && p.startsWith('/') && !p.startsWith('//')),
+        fc.webPath().filter(isRoutablePath),
         (path) => {
           mockAuth();
           mockSettings('active');
@@ -112,7 +121,7 @@ describe('Property 9: Subscription guard redirects protected routes to /plans', 
   it('redirects to /plans when subscription status is none', () => {
     fc.assert(
       fc.property(
-        fc.webPath().filter((p) => !['/plans', '/', '/onboarding'].includes(p) && p.startsWith('/') && !p.startsWith('//')),
+        fc.webPath().filter(isRoutablePath),
         (path) => {
           mockAuth();
           mockSettings('none');

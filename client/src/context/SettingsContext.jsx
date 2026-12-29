@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import { normalizeEnabledModules } from '../config/industries';
 
 const SettingsContext = createContext(null);
 
@@ -33,6 +34,9 @@ const DEFAULTS = {
   subscriptionPaymentAmount: 0,
   subscriptionPaidAt:      null,
   subscriptionExpiresAt:   null,
+  businessType:            null,
+  enabledModules:          [],
+  rolePermissions:         {},
 };
 
 function safeReadJson(key) {
@@ -74,8 +78,11 @@ export const SettingsProvider = ({ children }) => {
     settings.gatewaySplit && { id: 'split', label: 'Split',  icon: 'call_split'  },
   ].filter(Boolean);
 
+  // Resolve the active module list for the selected industry profile
+  const enabledModules = normalizeEnabledModules(settings.businessType, settings.enabledModules);
+
   return (
-    <SettingsContext.Provider value={{ settings, setSettings, refreshSettings, enabledMethods, loaded }}>
+    <SettingsContext.Provider value={{ settings, setSettings, refreshSettings, enabledMethods, enabledModules, loaded }}>
       {children}
     </SettingsContext.Provider>
   );
