@@ -18,7 +18,7 @@ export function createOrderId(prefix = 'POS') {
   return `${prefix}-${compact}`;
 }
 
-export function fingerprintCart({ items, paymentMethod, customerId, discount, pointsRedeemed, splitPayments }) {
+export function fingerprintCart({ items, paymentMethod, customerId, discount, pointsRedeemed, splitPayments, prescription }) {
   return JSON.stringify({
     items: (items || []).map((i) => [i._id || i.productId, i.quantity]),
     paymentMethod,
@@ -26,5 +26,13 @@ export function fingerprintCart({ items, paymentMethod, customerId, discount, po
     discount: Number(discount) || 0,
     pointsRedeemed: Number(pointsRedeemed) || 0,
     split: (splitPayments || []).map((p) => [p.method, Number(p.amount) || 0, p.checkoutRequestId || null]),
+    prescription: prescription
+      ? [
+        prescription.patientName || '',
+        prescription.prescriberName || '',
+        prescription.prescriptionNumber || '',
+        prescription.notes || '',
+      ]
+      : null,
   });
 }

@@ -28,7 +28,9 @@ const saveFavs = (ids) => localStorage.setItem(FAV_KEY, JSON.stringify(ids));
 export default function Checkout() {
   const { user } = useAuth();
   const { enabledMethods, settings } = useSettings();
-  const canDiscount = resolveUserPermissions(user, settings).includes('sales_discount');
+  const permissions = resolveUserPermissions(user, settings);
+  const canDiscount = permissions.includes('sales_discount');
+  const canDispense = permissions.includes('pharmacy_dispense');
   const {
     items,
     addItem,
@@ -100,6 +102,12 @@ export default function Checkout() {
   const [activePaymentMethod, setActivePaymentMethod] = useState('cash');
   const [cashReceived, setCashReceived] = useState('');
   const [saleError, setSaleError] = useState('');
+  const [prescription, setPrescription] = useState({
+    patientName: '',
+    prescriberName: '',
+    prescriptionNumber: '',
+    notes: '',
+  });
 
   // Synchronous double-submit locks + stable idempotency/attempt refs
   const saleLockRef = useRef(false);
@@ -303,6 +311,30 @@ export default function Checkout() {
   const finalGrandTotal = round2(Math.max(0, grossBeforePoints - maxPointsToRedeem));
   const enforceStock = settings?.preventOverselling !== false;
   const customerRequired = settings?.requireCustomerOnSale === true;
+  const hasPrescriptionItems = items.some(item => item.requiresPrescription === true);
+  const prescriptionItemNames = items
+    .filter(item => item.requiresPrescription === true)
+    .map(item => item.name)
+    .join(', ');
+
+  const updatePrescription = (field) => (e) => {
+    setPrescription(prev => ({ ...prev, [field]: e.target.value }));
+  };
+
+  const buildPrescription = () => {
+    const patientName = prescription.patientName.trim();
+    const prescriberName = prescription.prescriberName.trim();
+    const prescriptionNumber = prescription.prescriptionNumber.trim();
+    const notes = prescription.notes.trim();
+    if (!patientName && !prescriberName && !prescriptionNumber && !notes) return null;
+    if (!patientName || !prescriberName || !prescriptionNumber) return null;
+    return {
+      patientName,
+      prescriberName,
+      prescriptionNumber,
+      ...(notes ? { notes } : {}),
+    };
+  };
 
   // Applies business rules before money moves: customer requirement and
   // manager approval for cashier discounts.
@@ -310,6 +342,16 @@ export default function Checkout() {
     if (customerRequired && !selectedCustomer) {
       toast.error('Select or register a customer before completing this sale.');
       return null;
+    }
+    if (hasPrescriptionItems) {
+      if (!canDispense) {
+        toast.error('Only a pharmacist can dispense prescription medicines.');
+        return null;
+      }
+      if (!buildPrescription()) {
+        toast.error('Enter patient name, prescriber and prescription number for prescription medicines.');
+        return null;
+      }
     }
     let overrideToken;
     if (discountAmount > 0) {
@@ -330,7 +372,7 @@ export default function Checkout() {
         }
       }
     }
-    return { overrideToken };
+    return { overrideToken, prescription: buildPrescription() };
   };
 
   const finishSale = (data) => {
@@ -354,6 +396,7 @@ export default function Checkout() {
     setPaymentModal(false);
     setSelectedCustomer(null);
     setPointsRedemptionApplied(false);
+    setPrescription({ patientName: '', prescriberName: '', prescriptionNumber: '', notes: '' });
     setCompletedSaleData(data);
     fetchProducts();
     fetchCustomers();
@@ -362,7 +405,7 @@ export default function Checkout() {
     }
   };
 
-  const getSaleIdempotencyKey = (method, splitPayments, checkoutRequestId) => {
+  const getSaleIdempotencyKey = (method, splitPayments, checkoutRequestId, prescriptionData) => {
     const baseFingerprint = fingerprintCart({
       items,
       paymentMethod: method,
@@ -370,6 +413,7 @@ export default function Checkout() {
       discount: discountAmount,
       pointsRedeemed: maxPointsToRedeem,
       splitPayments,
+      prescription: prescriptionData,
     });
     const effectiveFingerprint = method === 'mpesa'
       ? `${baseFingerprint}|stk:${checkoutRequestId || ''}`
@@ -399,8 +443,9 @@ export default function Checkout() {
         customerId: selectedCustomer?._id,
         overrideToken: overrideToken || prep.overrideToken,
       };
+      if (prep.prescription) payload.prescription = prep.prescription;
       if (method === 'mpesa') payload.mpesaCheckoutRequestId = checkoutRequestId;
-      const idempotencyKey = getSaleIdempotencyKey(method, undefined, checkoutRequestId);
+      const idempotencyKey = getSaleIdempotencyKey(method, undefined, checkoutRequestId, prep.prescription);
       payload.idempotencyKey = idempotencyKey;
       const { data } = await api.post('/sales', payload, {
         headers: { 'Idempotency-Key': idempotencyKey },
@@ -448,7 +493,7 @@ export default function Checkout() {
         },
       ].filter(p => p.amount > 0);
 
-      const idempotencyKey = getSaleIdempotencyKey('split', splitPayments);
+      const idempotencyKey = getSaleIdempotencyKey('split', splitPayments, undefined, prep.prescription);
       const { data } = await api.post('/sales', {
         items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
         paymentMethod: 'split',
@@ -456,6 +501,7 @@ export default function Checkout() {
         pointsRedeemed: maxPointsToRedeem,
         customerId: selectedCustomer?._id,
         overrideToken: prep.overrideToken,
+        ...(prep.prescription ? { prescription: prep.prescription } : {}),
         splitPayments,
         idempotencyKey,
       }, {
@@ -944,6 +990,9 @@ export default function Checkout() {
                           <span className="material-symbols-outlined text-5xl text-outline/30">inventory_2</span>
                         </div>
                       )}
+                      {p.requiresPrescription && (
+                        <span className="absolute top-[6px] left-[6px] z-10 rounded-md bg-blue-600 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">Rx</span>
+                      )}
                       {p.stock === 0 && (
                         <div className="absolute inset-0 bg-surface-dim/80 flex items-center justify-center">
                           <span className="badge-red">Out of Stock</span>
@@ -1156,6 +1205,9 @@ export default function Checkout() {
                     <h4 className="text-[15px] font-semibold text-on-surface truncate leading-tight">{item.name}</h4>
                     <div className="flex items-center gap-[6px] mt-0.5">
                       <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">{fmt(item.price)}</p>
+                      {item.requiresPrescription && (
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700 bg-blue-50 px-1.5 py-[1px] rounded-full">Rx</span>
+                      )}
                       {enforceStock && item.quantity >= item.stock && (
                         <span className="text-[14px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
                       )}
@@ -1314,6 +1366,68 @@ export default function Checkout() {
               <div className="flex-1 flex flex-col overflow-hidden min-h-0">
                 {/* Scrollable content area */}
                 <div className="flex-1 overflow-y-auto p-lg">
+                  {hasPrescriptionItems && (
+                    <div className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-[15px] font-bold text-ink">Prescription details</h4>
+                          <p className="mt-0.5 text-[13px] text-muted">
+                            Required to dispense: {prescriptionItemNames}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[12px] font-bold text-blue-700 ring-1 ring-inset ring-blue-500/20">
+                          Rx required
+                        </span>
+                      </div>
+                      {!canDispense && (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
+                          Your role cannot dispense prescription medicines. Ask a pharmacist to complete this sale.
+                        </p>
+                      )}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div>
+                          <label htmlFor="rx-patient-name" className="label">Patient name</label>
+                          <input
+                            id="rx-patient-name"
+                            value={prescription.patientName}
+                            onChange={updatePrescription('patientName')}
+                            className="input"
+                            placeholder="Full name"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="rx-prescriber-name" className="label">Prescriber</label>
+                          <input
+                            id="rx-prescriber-name"
+                            value={prescription.prescriberName}
+                            onChange={updatePrescription('prescriberName')}
+                            className="input"
+                            placeholder="Doctor / clinic"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="rx-prescription-number" className="label">Prescription number</label>
+                          <input
+                            id="rx-prescription-number"
+                            value={prescription.prescriptionNumber}
+                            onChange={updatePrescription('prescriptionNumber')}
+                            className="input"
+                            placeholder="e.g. RX-1042"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label htmlFor="rx-prescription-notes" className="label">Notes (optional)</label>
+                        <input
+                          id="rx-prescription-notes"
+                          value={prescription.notes}
+                          onChange={updatePrescription('notes')}
+                          className="input"
+                          placeholder="Dosage instructions or pharmacist notes"
+                        />
+                      </div>
+                    </div>
+                  )}
                   <PaymentMethodBody
                     activePaymentMethod={activePaymentMethod}
                     finalGrandTotal={finalGrandTotal}

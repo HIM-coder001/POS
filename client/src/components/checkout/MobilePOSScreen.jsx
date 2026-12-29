@@ -273,7 +273,12 @@ export default function MobilePOSScreen({
                   </div>
 
                   <div className="p-2.5 flex flex-col gap-1">
-                    <p className="text-[15px] font-semibold text-on-surface truncate">{p.name}</p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-[15px] font-semibold text-on-surface truncate">{p.name}</p>
+                      {p.requiresPrescription && (
+                        <span className="flex-shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-blue-700">Rx</span>
+                      )}
+                    </div>
                     <p className="text-on-surface-variant text-[15px]">{p.stock} in stock</p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <p className="text-[15px] font-bold tabular-nums text-on-surface">{fmt(p.price)}</p>

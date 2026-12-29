@@ -162,6 +162,32 @@ export default function ReceiptModal({
             )}
           </div>
 
+          {completedSaleData.prescription && (
+            <>
+              <div className="border-t border-dashed border-black/30 my-xs" />
+              <div className="text-[14px] space-y-unit" data-testid="receipt-prescription">
+                <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Prescription</p>
+                <div className="flex justify-between">
+                  <span>Patient:</span>
+                  <span className="font-bold">{completedSaleData.prescription.patientName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Prescriber:</span>
+                  <span>{completedSaleData.prescription.prescriberName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Rx No:</span>
+                  <span className="font-mono">{completedSaleData.prescription.prescriptionNumber}</span>
+                </div>
+                {completedSaleData.prescription.notes && (
+                  <p className="text-[13px] text-gray-600 print:text-black">
+                    Notes: {completedSaleData.prescription.notes}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
           {completedSaleData.customer && (
             <>
               <div className="border-t border-dashed border-black/30 my-xs" />

@@ -7,7 +7,7 @@ import { getApiErrorMessage } from '../services/apiError';
 import { cloudinaryThumb, extractCloudinaryPublicId, resizeImageFile } from '../lib/image';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
-import { resolveUserPermissions } from '../config/industries';
+import { isModuleEnabled, resolveUserPermissions } from '../config/industries';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 15;
@@ -55,6 +55,7 @@ export default function Products() {
   const canEdit = permissions.includes('products_edit');
   const canDelete = permissions.includes('products_delete');
   const canImport = canEdit || permissions.includes('inventory');
+  const pharmacyEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'pharmacy');
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -78,6 +79,7 @@ export default function Products() {
   const [form, setForm] = useState({
     name: '', sku: '', category: 'Groceries', price: '', costPrice: '',
     stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '',
+    requiresPrescription: false,
   });
 
   // Categories tab state
@@ -329,7 +331,7 @@ export default function Products() {
   const openAdd = () => {
     setEditProduct(null);
     stagedImageIdsRef.current = [];
-    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
+    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -400,7 +402,7 @@ export default function Products() {
   const openEdit = (p) => {
     setEditProduct(p);
     stagedImageIdsRef.current = [];
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
+    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -993,6 +995,20 @@ export default function Products() {
                   </div>
                 </div>
               </div>
+              {pharmacyEnabled && (
+                <label className="flex items-start gap-2.5 rounded-lg border border-line bg-surface-low px-3 py-2.5 cursor-pointer sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={form.requiresPrescription === true}
+                    onChange={e => setForm(p => ({ ...p, requiresPrescription: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-outline text-primary"
+                  />
+                  <span>
+                    <span className="block text-[14px] font-semibold text-ink">Prescription required</span>
+                    <span className="block text-[13px] text-muted">Only a pharmacist can dispense this item; checkout requires patient, prescriber and prescription number.</span>
+                  </span>
+                </label>
+              )}
                 </div>
               </section>
               </div>
