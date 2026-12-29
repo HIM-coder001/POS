@@ -1,12 +1,14 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { ROLE_KEYS, PERMISSION_KEYS } = require('../config/roles');
 
 const userSchema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, minlength: 6 },
-  role: { type: String, enum: ['admin', 'manager', 'cashier'], default: 'cashier' },
+  role: { type: String, enum: ROLE_KEYS, default: 'cashier' },
+  permissions: { type: [{ type: String, enum: PERMISSION_KEYS }], default: undefined },
   branch: { type: String, default: 'Nairobi Main Branch' },
   avatar: { type: String, default: '' },
   isActive: { type: Boolean, default: true },

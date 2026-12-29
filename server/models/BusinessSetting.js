@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 const businessSettingSchema = new mongoose.Schema({
   businessId:     { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   branch:         { type: String, required: true },
-  businessType:   { type: String, enum: ['pharmacy', 'supermarket', 'bookshop', 'other'], default: null },
+  businessType:   { type: String, enum: ['supermarket', 'restaurant', 'pharmacy', 'fashion', 'electronics', 'hardware', 'general_retail', 'wholesale', 'salon', 'liquor'], default: null },
+  enabledModules: { type: [String], default: undefined },
+  rolePermissions: { type: mongoose.Schema.Types.Mixed, default: undefined },
   branchLocation: { type: String, default: '' },
   // Business Information
   name:           { type: String,  default: 'Beauty Park' },
@@ -46,8 +48,8 @@ const businessSettingSchema = new mongoose.Schema({
   receiptNextNum:  { type: Number,  default: 1 },
 
   // Branding / Theme
-  brandColor:      { type: String,  default: '#00236f' },
-  brandColorName:  { type: String,  default: 'Navy Blue' },
+  brandColor:      { type: String,  default: '#087F5B' },
+  brandColorName:  { type: String,  default: 'Duka Emerald' },
 
   // Payment Gateways — which methods are enabled at checkout
   gatewayMpesa:    { type: Boolean, default: true  },

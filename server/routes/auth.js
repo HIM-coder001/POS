@@ -15,6 +15,7 @@ const { validateBody } = require('../middleware/zodValidate');
 const validate = require('../middleware/validate');
 const logger = require('../utils/logger');
 const { isProduction } = require('../config/runtime');
+const { ROLE_KEYS, resolvePermissions } = require('../config/roles');
 const { businessFilter, businessIdOf } = require('../utils/tenant');
 
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
@@ -108,6 +109,7 @@ const loginPayload = (user) => ({
   branch: user.branch,
   avatar: user.avatar,
   setupComplete: user.setupComplete === true,
+  permissions: resolvePermissions(user.role, user.permissions),
   token: generateToken(user._id),
 });
 
@@ -530,6 +532,7 @@ router.post(
         role:         user.role,
         branch:       user.branch,
         setupComplete: false,
+        permissions:  resolvePermissions(user.role, user.permissions),
         token:        generateToken(user._id),
       });
     } catch (error) {
@@ -548,7 +551,7 @@ router.post(
     body('name').trim().notEmpty().withMessage('Name is required'),
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
-    body('role').isIn(['admin', 'manager', 'cashier']).withMessage('Invalid role'),
+    body('role').isIn(ROLE_KEYS).withMessage('Invalid role'),
   ],
   validate,
   async (req, res) => {
@@ -570,12 +573,14 @@ router.post(
         email,
         password,
         role,
+        permissions: resolvePermissions(role),
         branch: branch || req.user.branch,
         businessId: businessIdOf(req.user),
       });
       res.status(201).json({
         _id: user._id, name: user.name, email: user.email,
         role: user.role, branch: user.branch,
+        permissions: resolvePermissions(role),
         token: generateToken(user._id),
       });
     } catch (error) {

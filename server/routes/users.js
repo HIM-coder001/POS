@@ -3,14 +3,16 @@ const router = express.Router();
 const { z } = require('zod');
 const User = require('../models/User');
 const { protect, adminOnly } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 const { validateBody } = require('../middleware/zodValidate');
 const { emptyToUndefined, boolish } = require('../validators/common');
 const BusinessSetting = require('../models/BusinessSetting');
 const { getPlanLimit } = require('../config/subscriptions');
+const { ROLE_KEYS, resolvePermissions } = require('../config/roles');
 const { businessFilter, tenantFilter, businessIdOf } = require('../utils/tenant');
 
 const SAFE_USER_EXCLUSIONS = '-password -otpHash -passwordResetToken -passwordResetExpires -trustedDevices';
-const roleSchema = z.enum(['admin', 'manager', 'cashier']);
+const roleSchema = z.enum(ROLE_KEYS);
 const branchSchema = z.preprocess(emptyToUndefined, z.string().trim().min(1).max(120).optional());
 
 const userCreateSchema = z.object({
@@ -53,7 +55,7 @@ async function ensureUserSeatAvailable(branch, businessId) {
 }
 
 // GET /api/users — admins see business users; branch managers see their branch
-router.get('/', protect, adminOnly, async (req, res) => {
+router.get('/', protect, adminOnly, requirePermission('users'), async (req, res) => {
   try {
     const scope = isManager(req) && req.user.branch
       ? tenantFilter(req.user)
@@ -64,7 +66,7 @@ router.get('/', protect, adminOnly, async (req, res) => {
 });
 
 // POST /api/users — create user
-router.post('/', protect, adminOnly, validateBody(userCreateSchema), async (req, res) => {
+router.post('/', protect, adminOnly, requirePermission('users'), validateBody(userCreateSchema), async (req, res) => {
   try {
     const { name, email, password, role, branch } = req.body;
     if (isManager(req)) {
@@ -80,11 +82,13 @@ router.post('/', protect, adminOnly, validateBody(userCreateSchema), async (req,
     const userBranch = branch || req.user.branch;
     const businessId = businessIdOf(req.user);
     await ensureUserSeatAvailable(userBranch, businessId);
+    const assignedRole = role || 'cashier';
     const user = await User.create({
       name,
       email,
       password,
-      role: role || 'cashier',
+      role: assignedRole,
+      permissions: resolvePermissions(assignedRole),
       branch: userBranch,
       businessId,
     });
@@ -93,7 +97,7 @@ router.post('/', protect, adminOnly, validateBody(userCreateSchema), async (req,
 });
 
 // PUT /api/users/:id
-router.put('/:id', protect, adminOnly, validateBody(userUpdateSchema), async (req, res) => {
+router.put('/:id', protect, adminOnly, requirePermission('users'), validateBody(userUpdateSchema), async (req, res) => {
   try {
     const { name, email, role, branch, isActive, password } = req.body;
     const user = await User.findOne(businessFilter(req.user, { _id: req.params.id }));
@@ -111,7 +115,10 @@ router.put('/:id', protect, adminOnly, validateBody(userUpdateSchema), async (re
     }
     if (name) user.name = name;
     if (email) user.email = email;
-    if (role) user.role = role;
+    if (role) {
+      user.role = role;
+      user.permissions = resolvePermissions(role);
+    }
     if (branch) user.branch = branch;
     if (isActive !== undefined) {
       if (isActive && !user.isActive) {
@@ -126,7 +133,7 @@ router.put('/:id', protect, adminOnly, validateBody(userUpdateSchema), async (re
 });
 
 // DELETE /api/users/:id — soft deactivate
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, adminOnly, requirePermission('users'), async (req, res) => {
   try {
     if (String(req.user._id) === String(req.params.id)) {
       return res.status(400).json({ message: 'You cannot deactivate your own account' });

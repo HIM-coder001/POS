@@ -7,6 +7,15 @@ const { protect, adminOnly } = require('../middleware/auth');
 const { validateBody } = require('../middleware/zodValidate');
 const { optionalNumber, boolish } = require('../validators/common');
 const { getPlanPrice, getPlanConfig } = require('../config/subscriptions');
+const {
+  INDUSTRY_KEYS,
+  MODULE_KEYS,
+  normalizeIndustryKey,
+  normalizeEnabledModules,
+  defaultModulesFor,
+} = require('../config/industries');
+const { ROLE_KEYS, PERMISSION_KEYS, resolvePermissions } = require('../config/roles');
+const User = require('../models/User');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { cacheAside, bumpCacheNamespace } = require('../services/cache');
 const logger = require('../utils/logger');
@@ -27,9 +36,25 @@ const isAllowedLogoValue = (value) => {
   }
 };
 
+const businessTypeSchema = z.preprocess((value) => {
+  if (value === null || value === undefined || value === '') return null;
+  return normalizeIndustryKey(value) || value;
+}, z.enum(INDUSTRY_KEYS).nullable().optional());
+
+const rolePermissionsSchema = z.object(
+  Object.fromEntries(
+    ROLE_KEYS.filter((role) => role !== 'admin').map((role) => [
+      role,
+      z.array(z.enum(PERMISSION_KEYS)).max(PERMISSION_KEYS.length).optional(),
+    ])
+  )
+).partial().strip().optional();
+
 // Exact allowlist from the legacy SETTINGS_FIELDS list; .strip() drops anything else.
 const settingsUpdateSchema = z.object({
-  businessType: z.enum(['pharmacy', 'supermarket', 'bookshop', 'other']).nullable().optional(),
+  businessType: businessTypeSchema,
+  enabledModules: z.array(z.enum(MODULE_KEYS)).max(MODULE_KEYS.length).optional(),
+  rolePermissions: rolePermissionsSchema,
   branchLocation: z.string().max(200).optional(),
   name: z.string().max(200).optional(),
   address: z.string().max(500).optional(),
@@ -101,6 +126,29 @@ router.put('/', protect, adminOnly, validateBody(settingsUpdateSchema), async (r
       delete body.brandColor;
     }
 
+    const effectiveBusinessType = body.businessType !== undefined
+      ? body.businessType
+      : existingSettings?.businessType;
+    if (body.enabledModules !== undefined) {
+      body.enabledModules = normalizeEnabledModules(effectiveBusinessType, body.enabledModules);
+    } else if (
+      body.businessType !== undefined &&
+      body.businessType !== (existingSettings?.businessType ?? null)
+    ) {
+      body.enabledModules = defaultModulesFor(body.businessType);
+    }
+
+    let rolePermissionsUpdate = null;
+    if (body.rolePermissions !== undefined) {
+      const sanitized = {};
+      for (const [role, perms] of Object.entries(body.rolePermissions || {})) {
+        if (role === 'admin' || !ROLE_KEYS.includes(role) || !Array.isArray(perms)) continue;
+        sanitized[role] = resolvePermissions(role, perms);
+      }
+      body.rolePermissions = sanitized;
+      rolePermissionsUpdate = sanitized;
+    }
+
     let settings = existingSettings;
     if (!settings) {
       settings = await BusinessSetting.create({
@@ -114,6 +162,14 @@ router.put('/', protect, adminOnly, validateBody(settingsUpdateSchema), async (r
         runValidators: true,
       });
     }
+
+    if (rolePermissionsUpdate) {
+      const tenant = { businessId: businessIdOf(req.user) ?? null };
+      for (const [role, permissions] of Object.entries(rolePermissionsUpdate)) {
+        await User.updateMany({ ...tenant, role }, { $set: { permissions } });
+      }
+    }
+
     await bumpCacheNamespace('settings', settingsCacheScope(req.user));
     res.json(settings);
   } catch (error) {
