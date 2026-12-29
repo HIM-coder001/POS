@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell, ChevronDown, LogOut, Moon, Plus, Search, Settings as SettingsIcon,
-  Sun, UserRound,
+  ArrowDown, ArrowUp, BarChart3, Bell, ChevronDown, CircleDollarSign, Clock,
+  CornerDownLeft, CreditCard, Crown, FileDown, Landmark, LayoutDashboard, Loader2,
+  LogOut, Moon, Package, PackagePlus, Plus, ReceiptText, Search, Settings as SettingsIcon,
+  ShoppingBag, ShoppingCart, Sun, Truck, UserRound, Users, Warehouse, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -35,6 +37,152 @@ const COMMANDS = [
 
 const PALETTE_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const RECENT_SEARCH_KEY = 'duka_recent_searches';
+const RECENT_SEARCH_LIMIT = 5;
+const SEARCH_SUGGESTIONS = ['sale', 'stock', 'report', 'customer'];
+const KBD_CLASS = 'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line bg-surface px-1 text-[10.5px] font-bold leading-none text-muted';
+
+const COMMAND_ICONS = {
+  point_of_sale: ShoppingCart,
+  add_box: PackagePlus,
+  inventory_2: Package,
+  download: FileDown,
+  dashboard: LayoutDashboard,
+  receipt_long: ReceiptText,
+  warehouse: Warehouse,
+  group: Users,
+  shopping_cart: ShoppingBag,
+  local_shipping: Truck,
+  analytics: BarChart3,
+  account_balance: Landmark,
+  payments: CreditCard,
+  money_off: CircleDollarSign,
+  account_circle: UserRound,
+  workspace_premium: Crown,
+  settings: SettingsIcon,
+};
+
+const kesFormatter = new Intl.NumberFormat('en-KE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function formatKes(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? `KES ${kesFormatter.format(numeric)}` : '';
+}
+
+function getInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return `${parts[0][0]}${parts[1]?.[0] || ''}`.toUpperCase();
+}
+
+function loadRecentSearches() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_SEARCH_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(item => typeof item === 'string' && item.trim()).slice(0, RECENT_SEARCH_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+function HighlightMatch({ text, query }) {
+  const value = String(text ?? '');
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return value;
+  const index = value.toLowerCase().indexOf(needle);
+  if (index === -1) return value;
+  return (
+    <>
+      {value.slice(0, index)}
+      <mark className="rounded-[3px] bg-accent/30 px-0.5 text-inherit">
+        {value.slice(index, index + needle.length)}
+      </mark>
+      {value.slice(index + needle.length)}
+    </>
+  );
+}
+
+function ResultGlyph({ item, active }) {
+  if (item.type === 'product' && item.data.image) {
+    return (
+      <span className={`h-9 w-9 flex-shrink-0 overflow-hidden rounded-xl border bg-surface-low ${
+        active ? 'border-primary/30' : 'border-line'
+      }`}>
+        <img src={item.data.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+      </span>
+    );
+  }
+  if (item.type === 'customer') {
+    return (
+      <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[12.5px] font-extrabold ${
+        active ? 'bg-primary text-on-primary' : 'bg-tint text-primary'
+      }`}>
+        {getInitials(item.data.name)}
+      </span>
+    );
+  }
+  const Icon = item.type === 'command'
+    ? (COMMAND_ICONS[item.data.icon] || Search)
+    : item.type === 'recent'
+      ? Clock
+      : Package;
+  return (
+    <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl transition-colors duration-100 ${
+      active ? 'bg-primary text-on-primary' : 'bg-surface-low text-muted group-hover:text-ink'
+    }`}>
+      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+    </span>
+  );
+}
+
+function ResultMeta({ item, active }) {
+  if (item.type === 'product') {
+    const price = formatKes(item.data.price);
+    const stock = Number(item.data.stock) || 0;
+    const reorderLevel = Number(item.data.reorderLevel) || 0;
+    const low = stock > 0 && stock <= reorderLevel;
+    return (
+      <span className="flex flex-shrink-0 flex-col items-end gap-0.5 pl-2 text-right">
+        {price && (
+          <span className={`font-mono text-[13px] font-bold tabular-nums ${active ? 'text-primary' : 'text-ink'}`}>
+            {price}
+          </span>
+        )}
+        {stock === 0 ? (
+          <span className="text-[11.5px] font-bold text-red-600">Out of stock</span>
+        ) : low ? (
+          <span className="text-[11.5px] font-bold text-amber-700 tabular-nums">{stock} left · Low</span>
+        ) : (
+          <span className="text-[11.5px] font-medium text-muted tabular-nums">{stock} in stock</span>
+        )}
+      </span>
+    );
+  }
+  if (item.type === 'customer') {
+    const points = Number(item.data.loyaltyPoints) || 0;
+    if (!points) return null;
+    return (
+      <span className="flex-shrink-0 rounded-full bg-surface-low px-2 py-0.5 text-[11.5px] font-bold text-muted tabular-nums">
+        {points.toLocaleString()} pts
+      </span>
+    );
+  }
+  if (active) {
+    return (
+      <span className="hidden flex-shrink-0 items-center gap-1 rounded-lg border border-primary/25 bg-surface px-1.5 py-1 text-[11.5px] font-bold text-primary sm:inline-flex">
+        <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
+        Open
+      </span>
+    );
+  }
+  return null;
+}
+
+// ── Search overlay ────────────────────────────────────────────────────────────
+
 export default function TopNav({
   title,
   subtitle,
@@ -56,6 +204,8 @@ export default function TopNav({
   const [activeIndex, setActiveIndex] = useState(0);
   const [liveResults, setLiveResults] = useState({ products: [], customers: [] });
   const [liveLoading, setLiveLoading] = useState(false);
+  const [recentSearches, setRecentSearches] = useState(loadRecentSearches);
+  const [focusTick, setFocusTick] = useState(0);
   const [selfAlerts, setSelfAlerts] = useState([]);
   const [selfLoaded, setSelfLoaded] = useState(false);
 
@@ -134,17 +284,42 @@ export default function TopNav({
     }
   }, []);
 
-  // ── Global Ctrl/Cmd+K shortcut ───────────────────────────────────────────────
+  const saveRecentSearch = useCallback((term) => {
+    const value = String(term || '').trim();
+    if (value.length < 2) return;
+    const next = [
+      value,
+      ...recentSearches.filter(item => item.toLowerCase() !== value.toLowerCase()),
+    ].slice(0, RECENT_SEARCH_LIMIT);
+    setRecentSearches(next);
+    try {
+      localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [recentSearches]);
+
+  const clearRecentSearches = useCallback(() => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem(RECENT_SEARCH_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  // ── Global Ctrl/Cmd+K shortcut (toggles the palette) ────────────────────────
   useEffect(() => {
     const handler = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        openSearch();
+        if (searchOpen) closeSearch({ restoreFocus: true });
+        else openSearch();
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [openSearch]);
+  }, [openSearch, closeSearch, searchOpen]);
 
   useEffect(() => {
     if (searchOpen) return undefined;
@@ -239,6 +414,13 @@ export default function TopNav({
 
   const sections = useMemo(() => {
     const result = [];
+    if (!trimmedQuery && recentSearches.length) {
+      result.push({
+        label: 'Recent searches',
+        kind: 'recent',
+        items: recentSearches.map(term => ({ key: `recent-${term}`, type: 'recent', data: term })),
+      });
+    }
     for (const group of ['Quick actions', 'Pages']) {
       const cmds = filteredCommands.filter(command => command.group === group);
       if (cmds.length) {
@@ -263,7 +445,7 @@ export default function TopNav({
       }
     }
     return result;
-  }, [filteredCommands, trimmedQuery, liveResults]);
+  }, [filteredCommands, trimmedQuery, liveResults, recentSearches]);
 
   const flatItems = useMemo(() => sections.flatMap(section => section.items), [sections]);
   const safeActiveIndex = flatItems.length ? Math.min(activeIndex, flatItems.length - 1) : 0;
@@ -275,14 +457,26 @@ export default function TopNav({
     activeEl?.scrollIntoView?.({ block: 'nearest' });
   }, [safeActiveIndex, searchOpen, flatItems.length]);
 
+  useEffect(() => {
+    if (!searchOpen || focusTick === 0) return;
+    searchInputRef.current?.focus();
+  }, [focusTick, searchOpen]);
+
   const runItem = useCallback((item) => {
     if (!item) return;
+    if (item.type === 'recent') {
+      setQuery(item.data);
+      setActiveIndex(0);
+      setFocusTick(tick => tick + 1);
+      return;
+    }
+    if (item.type === 'product' || item.type === 'customer') saveRecentSearch(trimmedQuery);
     setSearchOpen(false);
     setQuery('');
     if (item.type === 'command') navigate(item.data.to);
     else if (item.type === 'product') navigate(canManageSettings ? '/products' : '/checkout');
     else navigate('/customers');
-  }, [canManageSettings, navigate]);
+  }, [canManageSettings, navigate, saveRecentSearch, trimmedQuery]);
 
   const handlePaletteKeyDown = (event) => {
     if (event.key === 'Escape') {
@@ -365,12 +559,13 @@ export default function TopNav({
             <button
               type="button"
               onClick={openSearch}
-              className="hidden h-11 w-[210px] items-center gap-2.5 rounded-xl border border-line bg-surface-low/70 px-3.5 text-[14.5px] text-muted transition-colors duration-150 hover:border-primary/35 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[280px]"
-              aria-label={`Search or jump to (${shortcutLabel})`}
+              className="group hidden h-11 w-[220px] items-center gap-2.5 rounded-2xl border border-line bg-surface-low/80 pl-3.5 pr-2 text-[14.5px] text-muted shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-primary/40 hover:bg-surface hover:text-ink hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[300px]"
+              aria-label={`Search products, customers and pages (${shortcutLabel})`}
+              aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
             >
-              <Search className="h-[18px] w-[18px] flex-shrink-0" aria-hidden="true" />
-              <span className="flex-1 truncate text-left">Search or jump to…</span>
-              <kbd className="hidden items-center rounded-md border border-line bg-surface px-1.5 py-1 text-[12px] font-bold leading-none text-muted lg:inline-flex">
+              <Search className="h-[18px] w-[18px] flex-shrink-0 transition-colors group-hover:text-primary" aria-hidden="true" />
+              <span className="flex-1 truncate text-left">Search products, customers…</span>
+              <kbd className="hidden items-center rounded-lg border border-line bg-surface px-2 py-1 text-[11.5px] font-bold leading-none text-muted shadow-sm lg:inline-flex">
                 {shortcutLabel}
               </kbd>
             </button>
@@ -378,7 +573,8 @@ export default function TopNav({
               type="button"
               onClick={openSearch}
               className="btn-icon focus-visible:ring-2 focus-visible:ring-primary/30 md:hidden"
-              aria-label="Search"
+              aria-label={`Search (${shortcutLabel})`}
+              aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
               title={`Search (${shortcutLabel})`}
             >
               <Search className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -600,7 +796,7 @@ export default function TopNav({
       {/* Global command + live search */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 px-4 pt-[12vh] backdrop-blur-[2px]"
+          className="fixed inset-0 z-[70] flex items-start justify-center bg-[#0B1F1A]/55 px-4 pt-[10vh] backdrop-blur-sm sm:pt-[12vh]"
           onMouseDown={event => { if (event.target === event.currentTarget) closeSearch(); }}
         >
           <div
@@ -609,10 +805,12 @@ export default function TopNav({
             aria-modal="true"
             aria-label="Global search"
             onKeyDown={handlePaletteKeyDown}
-            className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-surface animate-scale-in"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_28px_80px_-16px_rgba(0,0,0,0.45)] animate-scale-in"
           >
-            <div className="flex items-center gap-2.5 border-b border-line px-4">
-              <Search className="h-4 w-4 flex-shrink-0 text-muted" aria-hidden="true" />
+            <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+              <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-tint text-primary">
+                <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
               <input
                 ref={searchInputRef}
                 value={query}
@@ -624,38 +822,96 @@ export default function TopNav({
                 aria-controls="global-search-listbox"
                 aria-autocomplete="list"
                 aria-activedescendant={flatItems[safeActiveIndex] ? `option-${flatItems[safeActiveIndex].key}` : undefined}
-                className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted/60"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[16.5px] font-medium text-ink outline-none placeholder:text-muted/60"
               />
-              <kbd className="flex-shrink-0 rounded border border-line bg-surface-low px-1.5 py-0.5 text-[12px] font-bold text-muted">
+              {liveLoading && trimmedQuery.length >= 2 && (
+                <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-primary" aria-hidden="true" />
+              )}
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => { setQuery(''); setActiveIndex(0); searchInputRef.current?.focus(); }}
+                  aria-label="Clear search"
+                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+              <kbd className="hidden flex-shrink-0 items-center rounded-lg border border-line bg-surface-low px-2 py-1 text-[12px] font-bold text-muted sm:inline-flex">
                 Esc
               </kbd>
             </div>
 
-            <div ref={paletteListRef} id="global-search-listbox" role="listbox" aria-label="Search results" className="max-h-[340px] overflow-y-auto p-2">
-              {flatItems.length === 0 ? (
-                <div className="px-4 py-10 text-center">
-                  <p className="text-[14px] font-bold text-ink">
-                    {liveLoading ? 'Searching…' : `No matches for “${query}”`}
-                  </p>
-                  <p className="mt-1 text-[13px] text-muted">Try “sale”, “stock”, “report”, a product name, or a customer.</p>
+            <div ref={paletteListRef} id="global-search-listbox" role="listbox" aria-label="Search results" className="max-h-[min(420px,55vh)] overflow-y-auto p-2">
+              {liveLoading && trimmedQuery.length >= 2 && (
+                <div role="presentation" className="flex items-center gap-2.5 px-3 pb-2 pt-1 text-[13px] font-medium text-muted">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+                  Searching products and customers…
                 </div>
+              )}
+
+              {flatItems.length === 0 ? (
+                liveLoading && trimmedQuery.length >= 2 ? null : (
+                  <div className="flex flex-col items-center px-6 py-10 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-tint">
+                      <Search className="h-5 w-5 text-primary" aria-hidden="true" />
+                    </div>
+                    <p className="mt-3 text-[15.5px] font-bold text-ink">No matches for “{trimmedQuery}”</p>
+                    <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-muted">
+                      Check the spelling or try one of these searches.
+                    </p>
+                    <div className="mt-3.5 flex flex-wrap justify-center gap-1.5">
+                      {SEARCH_SUGGESTIONS.map(term => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => { setQuery(term); setActiveIndex(0); searchInputRef.current?.focus(); }}
+                          className="rounded-full border border-line bg-surface-low px-3 py-1 text-[12.5px] font-bold text-ink transition-colors hover:border-primary/40 hover:bg-tint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
               ) : (
                 sections.map(section => (
                   <div key={section.label} className="mb-1.5 last:mb-0">
-                    <p className="px-2 pb-1 pt-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-muted">
-                      {section.label}
-                    </p>
+                    <div className="flex items-center justify-between px-2.5 pb-1.5 pt-2">
+                      <p className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.12em] text-muted">
+                        {section.label}
+                        <span className="rounded-full bg-surface-low px-1.5 text-[11px] font-bold leading-[18px] text-muted tabular-nums">
+                          {section.items.length}
+                        </span>
+                      </p>
+                      {section.kind === 'recent' && (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onMouseDown={event => event.preventDefault()}
+                          onClick={clearRecentSearches}
+                          className="rounded-md px-1.5 py-0.5 text-[12px] font-bold text-muted transition-colors hover:bg-surface-low hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
                     <div className="space-y-0.5">
                       {section.items.map(item => {
                         flatCursor += 1;
                         const index = flatCursor;
                         const active = index === safeActiveIndex;
-                        const icon = item.type === 'command'
-                          ? item.data.icon
-                          : item.type === 'product' ? 'inventory_2' : 'person';
-                        const titleText = item.data.label || item.data.name || 'Untitled';
-                        let subText = item.data.hint || '';
-                        if (item.type === 'product') {
+                        const titleText = item.type === 'command'
+                          ? item.data.label
+                          : item.type === 'recent'
+                            ? item.data
+                            : item.data.name || 'Untitled';
+                        let subText = '';
+                        if (item.type === 'command') {
+                          subText = item.data.hint || '';
+                        } else if (item.type === 'recent') {
+                          subText = 'Search again';
+                        } else if (item.type === 'product') {
                           const bits = [item.data.sku, item.data.category].filter(Boolean);
                           subText = bits.length ? bits.join(' · ') : 'Product';
                         } else if (item.type === 'customer') {
@@ -671,26 +927,22 @@ export default function TopNav({
                             data-active={active ? 'true' : 'false'}
                             onMouseEnter={() => setActiveIndex(index)}
                             onClick={() => runItem(item)}
-                            className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 ${
-                              active ? 'bg-tint' : 'hover:bg-surface-low'
+                            className={`group flex w-full cursor-pointer items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors duration-100 ${
+                              active
+                                ? 'border-primary/25 bg-tint'
+                                : 'border-transparent hover:bg-surface-low'
                             }`}
                           >
-                            <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
-                              active ? 'bg-surface text-primary' : 'bg-surface-low text-muted'
-                            }`}>
-                              <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 17 }}>{icon}</span>
-                            </span>
+                            <ResultGlyph item={item} active={active} />
                             <span className="min-w-0 flex-1">
-                              <span className={`block truncate text-[13.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
-                                {titleText}
+                              <span className={`block truncate text-[14.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
+                                <HighlightMatch text={titleText} query={item.type === 'recent' ? '' : trimmedQuery} />
                               </span>
-                              {subText && <span className="block truncate text-[12px] text-muted">{subText}</span>}
+                              {subText && (
+                                <span className="mt-0.5 block truncate text-[12.5px] text-muted">{subText}</span>
+                              )}
                             </span>
-                            {active && (
-                              <span className="material-symbols-outlined flex-shrink-0 text-primary/70" aria-hidden="true" style={{ fontSize: 16 }}>
-                                subdirectory_arrow_left
-                              </span>
-                            )}
+                            <ResultMeta item={item} active={active} />
                           </div>
                         );
                       })}
@@ -700,8 +952,22 @@ export default function TopNav({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-low px-3.5 py-2 text-[12px] text-muted">
-              <span>↑↓ to navigate · Enter to open · Esc to close</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-low/70 px-4 py-2.5 text-[12px] text-muted">
+              <div className="flex items-center gap-3.5">
+                <span className="flex items-center gap-1">
+                  <kbd className={KBD_CLASS}><ArrowUp className="h-3 w-3" aria-hidden="true" /></kbd>
+                  <kbd className={KBD_CLASS}><ArrowDown className="h-3 w-3" aria-hidden="true" /></kbd>
+                  <span className="ml-1">Navigate</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <kbd className={KBD_CLASS}><CornerDownLeft className="h-3 w-3" aria-hidden="true" /></kbd>
+                  Open
+                </span>
+                <span className="hidden items-center gap-1.5 sm:flex">
+                  <kbd className={KBD_CLASS}>Esc</kbd>
+                  Close
+                </span>
+              </div>
               <span className="font-bold text-primary">Duka</span>
             </div>
           </div>
