@@ -4,6 +4,7 @@ import TopNav from '../components/TopNav';
 import { ErrorBanner, Pagination } from '../components/ui';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
+import { cloudinaryThumb, extractCloudinaryPublicId, resizeImageFile } from '../lib/image';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 15;
@@ -88,6 +89,7 @@ export default function Products() {
   const [cameraScannerAvailable, setCameraScannerAvailable] = useState(false);
   const [cameraScannerActive, setCameraScannerActive] = useState(false);
   const [scannerCode, setScannerCode] = useState('');
+  const stagedImageIdsRef = useRef([]);
 
   const currentCursor = cursors[cursorPos] || null;
   const resetPagination = useCallback(() => {
@@ -317,7 +319,8 @@ export default function Products() {
 
   const openAdd = () => {
     setEditProduct(null);
-    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', image: '', imageMode: 'upload' });
+    stagedImageIdsRef.current = [];
+    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -387,22 +390,105 @@ export default function Products() {
 
   const openEdit = (p) => {
     setEditProduct(p);
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', image: p.image || '', imageMode: p.image?.startsWith('http') ? 'url' : 'upload' });
+    stagedImageIdsRef.current = [];
+    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
     setShowModal(true);
+  };
+
+  const deleteImageByPublicId = (publicId) => {
+    if (!publicId) return;
+    api.delete(`/upload/image/${encodeURIComponent(publicId)}`).catch(() => {});
+  };
+
+  const closeProductModal = (committedPublicId = '') => {
+    const keep = String(committedPublicId || '').trim();
+    const toDelete = new Set(stagedImageIdsRef.current.filter(id => id && id !== keep));
+    stagedImageIdsRef.current = [];
+    toDelete.forEach(id => deleteImageByPublicId(id));
+    setShowModal(false);
+  };
+
+  const applyUploadedImage = (data) => {
+    if (data?.publicId) stagedImageIdsRef.current = [...stagedImageIdsRef.current, data.publicId];
+    setForm(p => ({
+      ...p,
+      image: data?.url || '',
+      imagePublicId: data?.publicId || '',
+      urlDraft: data?.url || p.urlDraft || '',
+      imageUploading: false,
+    }));
+  };
+
+  const handleImageFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setForm(p => ({ ...p, imageUploading: true }));
+    try {
+      const resized = await resizeImageFile(file);
+      const { data } = await api.post('/upload/image', { data: resized.dataUrl });
+      applyUploadedImage(data);
+      toast.success('Image optimized and uploaded');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Image upload failed');
+      setForm(p => ({ ...p, imageUploading: false }));
+    }
+  };
+
+  const importImageUrl = async (rawUrl) => {
+    const url = String(rawUrl || '').trim();
+    if (!url) return null;
+    if (!/^https?:\/\//i.test(url)) {
+      toast.error('Enter a valid http(s) image link');
+      return null;
+    }
+    setForm(p => ({ ...p, imageUploading: true }));
+    try {
+      const { data } = await api.post('/upload/image', { url });
+      applyUploadedImage(data);
+      toast.success('Image imported');
+      return data;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not import that image link');
+      setForm(p => ({ ...p, imageUploading: false }));
+      return null;
+    }
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (form.imageUploading) {
+      toast.error('Please wait for the image to finish uploading.');
+      return;
+    }
+    let imageUrl = form.image || '';
+    let imagePublicId = form.imagePublicId || '';
+    let urlRehosted = false;
     try {
+      const draftUrl = String(form.urlDraft || '').trim();
+      if (form.imageMode === 'url' && draftUrl && draftUrl !== imageUrl) {
+        setForm(p => ({ ...p, imageUploading: true }));
+        const { data } = await api.post('/upload/image', { url: draftUrl });
+        imageUrl = data.url || '';
+        imagePublicId = data.publicId || '';
+        urlRehosted = true;
+        if (data.publicId) stagedImageIdsRef.current = [...stagedImageIdsRef.current, data.publicId];
+        setForm(p => ({ ...p, image: imageUrl, imagePublicId, urlDraft: imageUrl, imageUploading: false }));
+      }
+
       const body = {
         ...form,
         price: Number(form.price),
         costPrice: Number(form.costPrice),
         stock: Number(form.stock),
         reorderLevel: Number(form.reorderLevel),
-        image: form.image || '',
+        image: imageUrl,
+        imagePublicId,
       };
-      delete body.imageMode; // not a DB field
+      delete body.imageMode;
+      delete body.urlDraft;
+      delete body.imageUploading;
+
       if (editProduct) {
         await api.put(`/products/${editProduct._id}`, body);
         toast.success('Product updated');
@@ -410,8 +496,23 @@ export default function Products() {
         await api.post('/products', body);
         toast.success('Product created');
       }
-      setShowModal(false); fetchProducts();
-    } catch (err) { toast.error(err.response?.data?.message || 'Save failed'); }
+
+      const oldPublicId = editProduct
+        ? (editProduct.imagePublicId || extractCloudinaryPublicId(editProduct.image))
+        : '';
+      if (oldPublicId && oldPublicId !== imagePublicId) {
+        deleteImageByPublicId(oldPublicId);
+      }
+      closeProductModal(imagePublicId);
+      fetchProducts();
+    } catch (err) {
+      if (urlRehosted) {
+        setForm(p => ({ ...p, image: imageUrl, imagePublicId, urlDraft: imageUrl, imageUploading: false }));
+      } else {
+        setForm(p => ({ ...p, imageUploading: false }));
+      }
+      toast.error(err.response?.data?.message || 'Save failed');
+    }
   };
 
   const handleDelete = async (id) => {
@@ -654,7 +755,18 @@ export default function Products() {
                               <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(p._id)}
                                 className="rounded border-outline-variant accent-primary cursor-pointer" />
                             </td>
-                            <td className="px-md py-md text-body-sm font-medium text-on-surface">{p.name}</td>
+                            <td className="px-md py-md text-body-sm font-medium text-on-surface">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-container">
+                                  {p.image ? (
+                                    <img src={cloudinaryThumb(p.image, 96)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                                  ) : (
+                                    <span className="material-symbols-outlined text-on-surface-variant/40" style={{ fontSize: 18 }}>inventory_2</span>
+                                  )}
+                                </div>
+                                <span className="min-w-0 truncate font-semibold">{p.name}</span>
+                              </div>
+                            </td>
                             <td className="px-md py-md font-mono tabular-nums text-label-sm text-outline">{p.sku || '—'}</td>
                             <td className="px-md py-md text-body-sm text-on-surface-variant">{p.category || '—'}</td>
                             <td className="px-md py-md font-mono tabular-nums text-body-sm text-right">
@@ -719,7 +831,7 @@ export default function Products() {
           <div className="bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl shadow-overlay w-full max-w-3xl animate-fade-in max-h-[94dvh] sm:max-h-[94vh] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
             <div className="flex justify-between items-center gap-md px-5 sm:px-7 py-4 border-b border-outline-variant/30 shrink-0">
               <div><h3 className="text-title-md font-bold text-on-surface">{editProduct ? 'Edit Product' : 'New Product'}</h3><p className="text-body-sm text-on-surface-variant mt-1">Add product details, pricing, and stock information.</p></div>
-              <button type="button" onClick={() => setShowModal(false)} className="w-10 h-10 rounded-xl flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container-low shrink-0" aria-label="Close">
+              <button type="button" onClick={() => closeProductModal()} className="w-10 h-10 rounded-xl flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container-low shrink-0" aria-label="Close">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -737,12 +849,13 @@ export default function Products() {
               <div>
                 <label className="label">Product Image</label>
                 <div className="flex flex-wrap gap-sm mb-md">
-                  {['upload', 'url'].map(mode => (
-                    <button key={mode} type="button"
-                      onClick={() => setForm(p => ({ ...p, imageMode: mode, image: '' }))}
-                      className={`px-md py-sm rounded-lg text-body-sm font-semibold transition-all
-                        ${form.imageMode === mode ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant hover:bg-primary hover:text-on-primary'}`}>
-                      {mode === 'upload' ? '📁 Upload File' : '🔗 Image URL'}
+                  {[{ id: 'upload', label: 'Upload file', icon: 'upload_file' }, { id: 'url', label: 'Image link', icon: 'link' }].map(mode => (
+                    <button key={mode.id} type="button"
+                      onClick={() => setForm(p => ({ ...p, imageMode: mode.id }))}
+                      className={`inline-flex items-center gap-1.5 px-md py-sm rounded-lg text-body-sm font-semibold transition-all
+                        ${form.imageMode === mode.id ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant hover:text-primary'}`}>
+                      <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{mode.icon}</span>
+                      {mode.label}
                     </button>
                   ))}
                 </div>
@@ -753,50 +866,50 @@ export default function Products() {
                     {form.imageUploading
                       ? <span className="material-symbols-outlined animate-spin text-primary text-2xl">progress_activity</span>
                       : form.image
-                      ? <img src={form.image} alt="preview" className="w-full h-full object-cover" onError={e => { e.target.style.display='none'; }} />
+                      ? <img key={form.image} src={cloudinaryThumb(form.image, 160)} alt="Product preview" className="w-full h-full object-cover" />
                       : <span className="material-symbols-outlined text-on-surface-variant/30 text-3xl">image</span>}
                   </div>
 
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 w-full">
                     {form.imageMode === 'upload' ? (
                       <>
-                        <label className={`btn-secondary cursor-pointer text-body-sm py-sm inline-flex ${form.imageUploading ? 'opacity-50 pointer-events-none' : ''}`}>
-                          <span className="material-symbols-outlined text-base">upload</span>
-                          {form.imageUploading ? 'Uploading…' : 'Choose Image'}
-                          <input type="file" accept="image/*" className="hidden"
-                            onChange={async e => {
-                              const file = e.target.files[0];
-                              if (!file) return;
-                              if (file.size > 5 * 1024 * 1024) return toast.error('Image must be under 5MB');
-                              // Read as base64 then upload to Cloudinary via server
-                              const reader = new FileReader();
-                              reader.onload = async ev => {
-                                setForm(p => ({ ...p, imageUploading: true }));
-                                try {
-                                  const { data } = await api.post('/upload/image', { data: ev.target.result });
-                                  setForm(p => ({ ...p, image: data.url, imageUploading: false }));
-                                  toast.success('Image uploaded!');
-                                } catch (err) {
-                                  toast.error(err.response?.data?.message || 'Upload failed');
-                                  setForm(p => ({ ...p, imageUploading: false }));
-                                }
-                              };
-                              reader.readAsDataURL(file);
-                            }} />
-                        </label>
-                        {form.image && !form.imageUploading && (
-                          <button type="button" onClick={() => setForm(p => ({ ...p, image: '' }))}
-                            className="ml-[8px] text-[15px] text-error hover:underline">Remove</button>
-                        )}
-                        <p className="text-[15px] text-on-surface-variant/70 mt-sm">PNG, JPG, or WEBP · Max 5MB</p>
+                        <div className="flex flex-wrap items-center gap-sm">
+                          <label className={`btn-secondary cursor-pointer text-body-sm py-sm inline-flex ${form.imageUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+                            <span className="material-symbols-outlined text-base">upload</span>
+                            {form.imageUploading ? 'Optimizing…' : 'Choose Image'}
+                            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" className="hidden"
+                              onChange={handleImageFileSelected} />
+                          </label>
+                          <label className={`btn-secondary cursor-pointer text-body-sm py-sm inline-flex ${form.imageUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+                            <span className="material-symbols-outlined text-base">photo_camera</span>
+                            Camera
+                            <input type="file" accept="image/*" capture="environment" className="hidden"
+                              onChange={handleImageFileSelected} />
+                          </label>
+                          {form.image && !form.imageUploading && (
+                            <button type="button"
+                              onClick={() => setForm(p => ({ ...p, image: '', imagePublicId: '', urlDraft: '' }))}
+                              className="text-[14px] font-semibold text-error hover:underline px-1">Remove</button>
+                          )}
+                        </div>
+                        <p className="text-[14px] text-on-surface-variant/80 mt-sm">JPG, PNG, WEBP · Resized to 800px and compressed automatically before upload.</p>
                       </>
                     ) : (
                       <>
-                        <input type="url" value={form.image}
-                          onChange={e => setForm(p => ({ ...p, image: e.target.value }))}
-                          placeholder="https://example.com/product.jpg"
-                          className="input text-[16px]" />
-                        <p className="text-[15px] text-on-surface-variant/70 mt-sm">Paste a direct image link.</p>
+                        <div className="flex flex-col sm:flex-row gap-sm">
+                          <input type="url" value={form.urlDraft || ''}
+                            onChange={e => setForm(p => ({ ...p, urlDraft: e.target.value }))}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); importImageUrl(form.urlDraft); } }}
+                            placeholder="https://example.com/product.jpg"
+                            className="input text-[15px] flex-1" />
+                          <button type="button"
+                            disabled={form.imageUploading || !String(form.urlDraft || '').trim()}
+                            onClick={() => importImageUrl(form.urlDraft)}
+                            className="btn-secondary justify-center shrink-0 disabled:opacity-50 disabled:pointer-events-none">
+                            {form.imageUploading ? 'Importing…' : 'Import'}
+                          </button>
+                        </div>
+                        <p className="text-[14px] text-on-surface-variant/80 mt-sm">Links are imported into Cloudinary so images load fast and never hotlink.</p>
                       </>
                     )}
                   </div>
@@ -875,7 +988,7 @@ export default function Products() {
               </section>
               </div>
               <div className="flex flex-col-reverse sm:flex-row justify-end gap-sm px-4 sm:px-7 py-3 sm:py-4 border-t border-outline-variant/30 bg-surface/95 backdrop-blur shrink-0">
-                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary justify-center min-h-11 sm:min-w-32">Cancel</button>
+                <button type="button" onClick={() => closeProductModal()} className="btn-secondary justify-center min-h-11 sm:min-w-32">Cancel</button>
                 <button type="submit" className="btn-primary justify-center min-h-11 sm:min-w-44">{editProduct ? 'Save Changes' : 'Create Product'}</button>
               </div>
             </form>
