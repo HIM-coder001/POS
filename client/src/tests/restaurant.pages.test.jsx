@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import toast from 'react-hot-toast';
 import RestaurantOrders from '../pages/RestaurantOrders';
+import RestaurantMenu from '../pages/RestaurantMenu';
 import KitchenDisplay from '../pages/KitchenDisplay';
 import api from '../services/api';
 
@@ -214,6 +216,74 @@ describe('RestaurantOrders page', () => {
     });
     expect(await screen.findByText('Waiting for PIN')).toBeTruthy();
     unmount();
+  });
+});
+
+describe('RestaurantMenu page', () => {
+  const MENU_ITEM = {
+    _id: 'm1',
+    name: 'Chicken Stew',
+    category: 'Mains',
+    price: 400,
+    description: 'Slow-cooked chicken',
+    available: true,
+    recipe: [{ product: 'p1', name: 'Chicken', unit: 'kg', quantity: 0.25 }],
+  };
+  const INGREDIENTS = [
+    { _id: 'p1', name: 'Chicken', unit: 'kg', stock: 10 },
+    { _id: 'p2', name: 'Cooking Oil', unit: 'litre', stock: 5 },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.get.mockImplementation((url) => {
+      if (url === '/restaurant/menu') return Promise.resolve({ data: { items: [MENU_ITEM] } });
+      if (url === '/restaurant/ingredients') return Promise.resolve({ data: { ingredients: INGREDIENTS } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+    api.put.mockResolvedValue({ data: MENU_ITEM });
+  });
+
+  it('shows recipe ingredients and saves recipe changes', async () => {
+    render(<RestaurantMenu />);
+
+    expect(await screen.findByText(/0.25 kg Chicken/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Chicken Stew' }));
+    await screen.findByRole('option', { name: /Cooking Oil/ });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    fireEvent.change(screen.getByLabelText('Ingredient 2'), { target: { value: 'p2' } });
+    fireEvent.change(screen.getByLabelText('Quantity for ingredient 2'), { target: { value: '0.1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => {
+      expect(api.put).toHaveBeenCalledWith('/restaurant/menu/m1', expect.objectContaining({
+        recipe: [
+          { productId: 'p1', quantity: 0.25 },
+          { productId: 'p2', quantity: 0.1 },
+        ],
+      }));
+    });
+  });
+
+  it('blocks saving a recipe row without an ingredient or positive quantity', async () => {
+    render(<RestaurantMenu />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Chicken Stew' }));
+    await screen.findByRole('option', { name: /Cooking Oil/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Select an ingredient for row 2');
+
+    fireEvent.change(screen.getByLabelText('Ingredient 2'), { target: { value: 'p2' } });
+    fireEvent.change(screen.getByLabelText('Quantity for ingredient 2'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Enter a quantity greater than 0 for ingredient 2');
   });
 });
 

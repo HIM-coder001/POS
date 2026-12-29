@@ -5,7 +5,7 @@ import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
 import { MENU_CATEGORIES, formatKes } from '../config/restaurant';
 
-const EMPTY_FORM = { name: '', category: 'Mains', price: '', description: '', available: true };
+const EMPTY_FORM = { name: '', category: 'Mains', price: '', description: '', available: true, recipe: [] };
 
 export default function RestaurantMenu() {
   const [items, setItems] = useState([]);
@@ -18,6 +18,9 @@ export default function RestaurantMenu() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState('');
+  const [ingredients, setIngredients] = useState([]);
+  const [ingredientsLoading, setIngredientsLoading] = useState(false);
+  const [ingredientsError, setIngredientsError] = useState('');
 
   const fetchMenu = useCallback(async () => {
     try {
@@ -29,6 +32,19 @@ export default function RestaurantMenu() {
       setLoadError(getApiErrorMessage(err, 'Failed to load menu'));
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const fetchIngredients = useCallback(async () => {
+    try {
+      setIngredientsLoading(true);
+      setIngredientsError('');
+      const { data } = await api.get('/restaurant/ingredients');
+      setIngredients(Array.isArray(data) ? data : (data.ingredients || []));
+    } catch (err) {
+      setIngredientsError(getApiErrorMessage(err, 'Failed to load inventory ingredients'));
+    } finally {
+      setIngredientsLoading(false);
     }
   }, []);
 
@@ -61,8 +77,9 @@ export default function RestaurantMenu() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, recipe: [] });
     setShowModal(true);
+    void fetchIngredients();
   };
 
   const openEdit = (item) => {
@@ -73,8 +90,38 @@ export default function RestaurantMenu() {
       price: String(item.price ?? ''),
       description: item.description || '',
       available: item.available !== false,
+      recipe: (item.recipe || []).map((ingredient) => ({
+        productId: String(ingredient.product?._id || ingredient.product || ''),
+        quantity: String(ingredient.quantity ?? ''),
+        name: ingredient.name || '',
+        unit: ingredient.unit || '',
+      })),
     });
     setShowModal(true);
+    void fetchIngredients();
+  };
+
+  const addRecipeRow = () => {
+    setForm((prev) => ({
+      ...prev,
+      recipe: [...prev.recipe, { productId: '', quantity: '', name: '', unit: '' }],
+    }));
+  };
+
+  const updateRecipeRow = (index, patch) => {
+    setForm((prev) => ({
+      ...prev,
+      recipe: prev.recipe.map((row, rowIndex) => (
+        rowIndex === index ? { ...row, ...patch } : row
+      )),
+    }));
+  };
+
+  const removeRecipeRow = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      recipe: prev.recipe.filter((_, rowIndex) => rowIndex !== index),
+    }));
   };
 
   const closeModal = () => {
@@ -92,6 +139,19 @@ export default function RestaurantMenu() {
       return toast.error('Enter a valid price');
     }
 
+    const recipe = [];
+    for (let index = 0; index < form.recipe.length; index += 1) {
+      const row = form.recipe[index];
+      if (!row.productId) {
+        return toast.error(`Select an ingredient for row ${index + 1}`);
+      }
+      const quantity = Number(row.quantity);
+      if (row.quantity === '' || !Number.isFinite(quantity) || quantity <= 0) {
+        return toast.error(`Enter a quantity greater than 0 for ingredient ${index + 1}`);
+      }
+      recipe.push({ productId: row.productId, quantity });
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -100,6 +160,7 @@ export default function RestaurantMenu() {
         price,
         description: form.description.trim(),
         available: form.available,
+        recipe,
       };
       if (editing) {
         await api.put(`/restaurant/menu/${editing._id}`, payload);
@@ -110,7 +171,7 @@ export default function RestaurantMenu() {
       }
       setShowModal(false);
       setEditing(null);
-      setForm(EMPTY_FORM);
+      setForm({ ...EMPTY_FORM, recipe: [] });
       await fetchMenu();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not save menu item'));
@@ -226,6 +287,15 @@ export default function RestaurantMenu() {
                   {item.description || 'No description added.'}
                 </p>
 
+                {item.recipe?.length > 0 && (
+                  <p className="line-clamp-1 text-[13px] text-muted">
+                    <span className="font-semibold text-on-surface-variant">Recipe:</span>{' '}
+                    {item.recipe.map((ingredient) => (
+                      `${ingredient.quantity} ${ingredient.unit || ''} ${ingredient.name || 'Ingredient'}`
+                    )).join(', ')}
+                  </p>
+                )}
+
                 <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
                   <p className="font-mono text-[18px] font-extrabold tabular-nums text-primary">{formatKes(item.price)}</p>
                   <div className="flex items-center gap-1.5">
@@ -262,7 +332,7 @@ export default function RestaurantMenu() {
       )}
 
       <Modal open={showModal} onClose={closeModal} title={editing ? 'Edit Menu Item' : 'Add Menu Item'}>
-        <form onSubmit={handleSave} className="space-y-4">
+        <form onSubmit={handleSave} className="space-y-4" noValidate>
           <div>
             <label htmlFor="menu-name" className="label">Item name</label>
             <input
@@ -319,6 +389,99 @@ export default function RestaurantMenu() {
               placeholder="Short description for the menu"
               maxLength={500}
             />
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface-container-low/40 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[14.5px] font-bold text-ink">Recipe ingredients</p>
+                <p className="mt-0.5 text-[13px] text-muted">
+                  Stock is deducted from inventory for each dish when an order is paid.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addRecipeRow}
+                disabled={ingredientsLoading || ingredients.length === 0}
+                className="btn-secondary min-h-9 flex-shrink-0 px-3 py-1.5 text-[13.5px] disabled:opacity-40"
+              >
+                Add ingredient
+              </button>
+            </div>
+
+            {ingredientsError && (
+              <p className="mt-2 text-[13px] text-error">
+                {ingredientsError}{' '}
+                <button type="button" onClick={() => void fetchIngredients()} className="underline">
+                  Retry
+                </button>
+              </p>
+            )}
+
+            {form.recipe.length === 0 ? (
+              <p className="mt-3 text-[13.5px] text-muted">
+                {ingredientsLoading
+                  ? 'Loading inventory ingredients…'
+                  : 'No ingredients linked. Stock will not change when this item is sold.'}
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {form.recipe.map((row, index) => {
+                  const selected = ingredients.find((ingredient) => String(ingredient._id) === row.productId);
+                  const missingSelected = row.productId && !selected;
+                  return (
+                    <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="flex-1">
+                        <select
+                          aria-label={`Ingredient ${index + 1}`}
+                          value={row.productId}
+                          onChange={(e) => updateRecipeRow(index, { productId: e.target.value })}
+                          className="input"
+                        >
+                          <option value="">Select ingredient…</option>
+                          {missingSelected && (
+                            <option value={row.productId}>
+                              {row.name || 'Ingredient'} (unavailable)
+                            </option>
+                          )}
+                          {ingredients.map((ingredient) => {
+                            const value = String(ingredient._id);
+                            const usedElsewhere = form.recipe.some((other, otherIndex) => (
+                              otherIndex !== index && other.productId === value
+                            ));
+                            return (
+                              <option key={value} value={value} disabled={usedElsewhere}>
+                                {ingredient.name}{ingredient.unit ? ` (${ingredient.unit})` : ''} · {ingredient.stock ?? 0} in stock
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                      <div className="flex items-center gap-2 sm:w-44">
+                        <input
+                          aria-label={`Quantity for ingredient ${index + 1}`}
+                          type="number"
+                          min="0.000001"
+                          step="any"
+                          value={row.quantity}
+                          onChange={(e) => updateRecipeRow(index, { quantity: e.target.value })}
+                          className="input"
+                          placeholder={`Qty${selected?.unit ? ` (${selected.unit})` : ''}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeRecipeRow(index)}
+                          aria-label={`Remove ingredient ${index + 1}`}
+                          className="btn-icon flex-shrink-0 text-error hover:bg-red-50"
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px' }}>delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <label className="flex items-center gap-2.5 text-[15px] font-medium text-ink">
