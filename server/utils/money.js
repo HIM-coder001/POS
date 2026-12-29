@@ -4,6 +4,13 @@ const round2 = (value) => {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 };
 
+// Recipe/stock quantities may be fractional (e.g. 0.25 kg); keep six decimals.
+const roundQuantity = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round((n + Number.EPSILON) * 1000000) / 1000000;
+};
+
 // STK Push only accepts whole-shilling amounts.
 const expectedStkAmount = (total) => Math.max(1, Math.ceil(round2(total)));
 
@@ -27,6 +34,7 @@ const sumCents = (centsList) =>
 
 module.exports = {
   round2,
+  roundQuantity,
   expectedStkAmount,
   toCents,
   fromCents,

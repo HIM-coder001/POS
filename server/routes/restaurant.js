@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const router = express.Router();
 const { z } = require('zod');
 const MenuItem = require('../models/MenuItem');
+const Product = require('../models/Product');
+const StockMovement = require('../models/StockMovement');
 const DiningTable = require('../models/DiningTable');
 const RestaurantOrder = require('../models/RestaurantOrder');
 const Sale = require('../models/Sale');
@@ -14,7 +16,7 @@ const { requirePermission, requireAnyPermission, requireModule } = require('../m
 const { validateBody, validateParams, validateQuery } = require('../middleware/zodValidate');
 const { hasPermission } = require('../config/roles');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
-const { round2, toCents, fromCents, multiplyCents, sumCents, expectedStkAmount } = require('../utils/money');
+const { round2, roundQuantity, toCents, fromCents, multiplyCents, sumCents, expectedStkAmount } = require('../utils/money');
 const { withTransaction } = require('../utils/transaction');
 const { claimMpesaPayment } = require('../utils/mpesaClaim');
 const { escapeRegex } = require('../utils/pagination');
@@ -68,12 +70,22 @@ const optionalText = (max) => z.preprocess(
 
 const idParamsSchema = z.object({ id: objectId });
 
+const recipeIngredientInputSchema = z.object({
+  productId: objectId,
+  quantity: requiredNumber({
+    min: 0.000001,
+    max: 1000000000,
+    message: 'Ingredient quantity must be greater than 0',
+  }),
+}).strip();
+
 const menuItemCreateSchema = z.object({
   name: z.string().trim().min(1, 'Item name is required').max(120),
   description: z.string().trim().max(500).optional(),
   category: z.string().trim().min(1, 'Category is required').max(60).optional(),
   price: requiredNumber({ min: 0, message: 'Price must be a non-negative number' }),
   available: z.boolean().optional(),
+  recipe: z.array(recipeIngredientInputSchema).max(50).optional(),
 }).strip();
 
 const menuItemUpdateSchema = menuItemCreateSchema.partial();
@@ -82,6 +94,10 @@ const menuQuerySchema = z.object({
   category: optionalText(60),
   search: searchParam,
   available: z.preprocess(emptyToUndefined, boolish.optional()),
+}).strip();
+
+const ingredientQuerySchema = z.object({
+  search: searchParam,
 }).strip();
 
 const tableCreateSchema = z.object({
@@ -158,6 +174,155 @@ async function buildOrderLines(req, itemInputs, { allowUnavailableIds = new Set(
   return { lines, subtotal, total: subtotal };
 }
 
+async function resolveRecipe(req, inputs) {
+  const rows = Array.isArray(inputs) ? inputs : [];
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => String(row.productId));
+  if (new Set(ids).size !== ids.length) {
+    throw routeError(400, 'Each ingredient can only be added once to a recipe');
+  }
+
+  const products = await Product.find(tenantFilter(req.user, { _id: { $in: ids } }));
+  const byId = new Map((products || []).map((product) => [String(product._id), product]));
+
+  return rows.map((row) => {
+    const product = byId.get(String(row.productId));
+    if (!product) throw routeError(404, 'One or more recipe ingredients were not found');
+    const quantity = roundQuantity(row.quantity);
+    if (!(quantity > 0)) throw routeError(400, 'Ingredient quantity must be greater than 0');
+    return {
+      product: product._id,
+      name: product.name,
+      unit: product.unit || 'unit',
+      quantity,
+    };
+  });
+}
+
+async function prepareRecipeStock(req, order, session, { enforceStock }) {
+  const orderItems = order.items || [];
+  const menuIds = [...new Set(
+    orderItems
+      .map((item) => String(item.menuItem?._id || item.menuItem || item.menuItemId || ''))
+      .filter(Boolean)
+  )];
+  if (menuIds.length === 0) {
+    return { stockMovementDrafts: [], recipeCostByMenuId: new Map() };
+  }
+
+  const menuItems = await withSession(
+    MenuItem.find(tenantFilter(req.user, { _id: { $in: menuIds } })),
+    session
+  );
+  const menuById = new Map((menuItems || []).map((item) => [String(item._id), item]));
+
+  const neededByProduct = new Map();
+  let hasRecipe = false;
+  for (const orderItem of orderItems) {
+    const menuId = String(orderItem.menuItem?._id || orderItem.menuItem || orderItem.menuItemId || '');
+    const menuItem = menuById.get(menuId);
+    const recipe = Array.isArray(menuItem?.recipe) ? menuItem.recipe : [];
+    if (recipe.length > 0) hasRecipe = true;
+    const itemQuantity = Number(orderItem.quantity) || 0;
+
+    for (const ingredient of recipe) {
+      const productId = String(ingredient.product?._id || ingredient.product || '');
+      const required = roundQuantity(Number(ingredient.quantity) * itemQuantity);
+      if (!productId || required <= 0) continue;
+      const existing = neededByProduct.get(productId);
+      if (existing) {
+        existing.quantity = roundQuantity(existing.quantity + required);
+      } else {
+        neededByProduct.set(productId, {
+          productId,
+          name: ingredient.name || '',
+          unit: ingredient.unit || 'unit',
+          quantity: required,
+        });
+      }
+    }
+  }
+
+  if (!hasRecipe || neededByProduct.size === 0) {
+    return { stockMovementDrafts: [], recipeCostByMenuId: new Map() };
+  }
+
+  const productIds = [...neededByProduct.keys()];
+  const products = await withSession(
+    Product.find(tenantFilter(req.user, { _id: { $in: productIds } })),
+    session
+  );
+  const productById = new Map((products || []).map((product) => [String(product._id), product]));
+  const needs = [...neededByProduct.values()].sort((a, b) => a.productId.localeCompare(b.productId));
+
+  for (const need of needs) {
+    const product = productById.get(need.productId);
+    if (!product) {
+      throw routeError(409, `Recipe ingredient "${need.name || 'Ingredient'}" is no longer available in inventory`);
+    }
+    const available = Number(product.stock) || 0;
+    if (enforceStock && available < need.quantity) {
+      throw routeError(
+        400,
+        `Insufficient stock for "${product.name}". Available: ${available}, required: ${need.quantity}`
+      );
+    }
+    need.product = product;
+    need.balanceBefore = available;
+  }
+
+  const stockMovementDrafts = [];
+  const reason = `Restaurant order ${order.orderNumber || order._id}`;
+  for (const need of needs) {
+    const product = need.product;
+    const stockFilter = { _id: product._id, ...tenantFilter(req.user) };
+    if (enforceStock) stockFilter.stock = { $gte: need.quantity };
+    // eslint-disable-next-line no-await-in-loop
+    const updatedProduct = await withSession(
+      Product.findOneAndUpdate(
+        stockFilter,
+        { $inc: { stock: -need.quantity } },
+        { session, new: true }
+      ),
+      session
+    );
+    if (!updatedProduct) {
+      throw routeError(409, `Stock changed while processing "${product.name}". Please retry.`);
+    }
+    stockMovementDrafts.push({
+      product: product._id,
+      productName: product.name,
+      type: 'sale',
+      quantity: -need.quantity,
+      balanceBefore: need.balanceBefore,
+      balanceAfter: roundQuantity(updatedProduct.stock),
+      reason,
+      performedBy: req.user._id,
+      performedByName: req.user.name,
+      branch: order.branch || req.user.branch,
+      businessId: businessIdOf(req.user),
+    });
+  }
+
+  const recipeCostByMenuId = new Map();
+  for (const menuId of menuIds) {
+    const menuItem = menuById.get(menuId);
+    const recipe = Array.isArray(menuItem?.recipe) ? menuItem.recipe : [];
+    if (recipe.length === 0) continue;
+    let costCents = 0;
+    for (const ingredient of recipe) {
+      const productId = String(ingredient.product?._id || ingredient.product || '');
+      const product = productById.get(productId);
+      if (!product) continue;
+      costCents += Math.round(toCents(product.costPrice) * Number(ingredient.quantity));
+    }
+    recipeCostByMenuId.set(menuId, fromCents(costCents));
+  }
+
+  return { stockMovementDrafts, recipeCostByMenuId };
+}
+
 async function releaseTableIfIdle(tableId, user) {
   if (!tableId) return;
   const stillActive = await RestaurantOrder.findOne(tenantFilter(user, {
@@ -173,6 +338,26 @@ async function releaseTableIfIdle(tableId, user) {
 }
 
 // ── Menu ─────────────────────────────────────────────────────────────────────
+
+router.get('/ingredients', requirePermission('products_edit'), validateQuery(ingredientQuerySchema), async (req, res) => {
+  try {
+    const filter = tenantFilter(req.user, { isActive: true });
+    if (req.query.search) {
+      const safe = escapeRegex(req.query.search);
+      filter.$or = [
+        { name: { $regex: safe, $options: 'i' } },
+        { sku: { $regex: safe, $options: 'i' } },
+      ];
+    }
+    const products = await Product.find(filter)
+      .sort({ name: 1 })
+      .limit(500)
+      .select('name unit stock costPrice category sku');
+    res.json({ ingredients: products, total: products.length });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
 
 router.get('/menu', requireAnyPermission(...menuReadPermissions), validateQuery(menuQuerySchema), async (req, res) => {
   try {
@@ -192,6 +377,7 @@ router.get('/menu', requireAnyPermission(...menuReadPermissions), validateQuery(
 
 router.post('/menu', requirePermission('products_edit'), validateBody(menuItemCreateSchema), async (req, res) => {
   try {
+    const recipe = req.body.recipe !== undefined ? await resolveRecipe(req, req.body.recipe) : [];
     const item = await MenuItem.create({
       businessId: businessIdOf(req.user),
       branch: req.user.branch || 'Nairobi Main Branch',
@@ -200,6 +386,7 @@ router.post('/menu', requirePermission('products_edit'), validateBody(menuItemCr
       category: req.body.category || 'General',
       price: round2(req.body.price),
       available: req.body.available !== undefined ? req.body.available : true,
+      recipe,
     });
     res.status(201).json(item);
   } catch (err) {
@@ -217,6 +404,7 @@ router.put('/menu/:id', requirePermission('products_edit'), validateParams(idPar
     if (req.body.category !== undefined) item.category = req.body.category;
     if (req.body.price !== undefined) item.price = round2(req.body.price);
     if (req.body.available !== undefined) item.available = req.body.available;
+    if (req.body.recipe !== undefined) item.recipe = await resolveRecipe(req, req.body.recipe);
 
     await item.save();
     res.json(item);
@@ -488,7 +676,7 @@ router.post('/orders/:id/settle', requirePermission('restaurant_orders'), valida
   try {
     const { paymentMethod, customerId } = req.body;
     const businessSettings = await BusinessSetting.findOne(tenantFilter(req.user))
-      .select('gatewayCash gatewayCard gatewayMpesa requireCustomerOnSale')
+      .select('gatewayCash gatewayCard gatewayMpesa requireCustomerOnSale preventOverselling')
       .lean();
     if (businessSettings && businessSettings[GATEWAY_FOR_METHOD[paymentMethod]] === false) {
       return res.status(400).json({ message: `${paymentMethod} payments are disabled in business settings.` });
@@ -524,16 +712,26 @@ router.post('/orders/:id/settle', requirePermission('restaurant_orders'), valida
       const subtotal = round2(order.subtotal);
       const grandTotal = round2(order.total);
       const grandTotalCents = toCents(grandTotal);
-      const items = (order.items || []).map((item) => ({
-        product: null,
-        menuItem: item.menuItem,
-        name: item.name,
-        sku: '',
-        price: round2(item.price),
-        costPrice: 0,
-        quantity: item.quantity,
-        subtotal: round2(item.subtotal),
-      }));
+      const enforceStock = businessSettings?.preventOverselling !== false;
+      const { stockMovementDrafts, recipeCostByMenuId } = await prepareRecipeStock(
+        req,
+        order,
+        session,
+        { enforceStock }
+      );
+      const items = (order.items || []).map((item) => {
+        const menuId = String(item.menuItem?._id || item.menuItem || item.menuItemId || '');
+        return {
+          product: null,
+          menuItem: item.menuItem,
+          name: item.name,
+          sku: '',
+          price: round2(item.price),
+          costPrice: round2(recipeCostByMenuId.get(menuId) || 0),
+          quantity: item.quantity,
+          subtotal: round2(item.subtotal),
+        };
+      });
 
       let saleMpesaRef;
       let mpesaChargedAmount = null;
@@ -574,6 +772,16 @@ router.post('/orders/:id/settle', requirePermission('restaurant_orders'), valida
         customerName: customer ? customer.name : 'Walk-in',
         branch,
       }], { session });
+
+      if (stockMovementDrafts.length > 0) {
+        await StockMovement.insertMany(
+          stockMovementDrafts.map((draft) => ({
+            ...draft,
+            reference: createdSale.receiptNumber,
+          })),
+          { session }
+        );
+      }
 
       await Payment.create([{
         businessId,

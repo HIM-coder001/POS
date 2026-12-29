@@ -17,6 +17,13 @@ jest.mock('../models/MenuItem', () => ({
   findOneAndDelete: jest.fn(),
   create: jest.fn(),
 }));
+jest.mock('../models/Product', () => ({
+  find: jest.fn(),
+  findOneAndUpdate: jest.fn(),
+}));
+jest.mock('../models/StockMovement', () => ({
+  insertMany: jest.fn(),
+}));
 jest.mock('../models/DiningTable', () => ({
   find: jest.fn(),
   findOne: jest.fn(),
@@ -49,6 +56,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const BusinessSetting = require('../models/BusinessSetting');
 const MenuItem = require('../models/MenuItem');
+const Product = require('../models/Product');
+const StockMovement = require('../models/StockMovement');
 const DiningTable = require('../models/DiningTable');
 const RestaurantOrder = require('../models/RestaurantOrder');
 const Sale = require('../models/Sale');
@@ -68,6 +77,9 @@ const TABLE_ID = '64b64c0f9a4b2c001a7f3331';
 const ORDER_ID = '64b64c0f9a4b2c001a7f4441';
 const SALE_ID = '64b64c0f9a4b2c001a7f5551';
 const CUSTOMER_ID = '64b64c0f9a4b2c001a7f6661';
+const PRODUCT_CHICKEN_ID = '64b64c0f9a4b2c001a7f7771';
+const PRODUCT_OIL_ID = '64b64c0f9a4b2c001a7f7772';
+const PRODUCT_POTATO_ID = '64b64c0f9a4b2c001a7f7773';
 
 const admin = { _id: 'u-admin', role: 'admin', businessId: BIZ_ID, branch: 'Main', name: 'Admin' };
 const waiter = { _id: 'u-waiter', role: 'waiter', businessId: BIZ_ID, branch: 'Main', name: 'Waiter' };
@@ -265,6 +277,131 @@ describe('menu management', () => {
     expect(item.available).toBe(false);
     expect(item.businessId).toBeUndefined();
     expect(item.save).toHaveBeenCalled();
+  });
+
+  it('saves a recipe with tenant product name and unit snapshots', async () => {
+    Product.find.mockResolvedValue([
+      { _id: PRODUCT_CHICKEN_ID, name: 'Chicken Breast', unit: 'kg', stock: 10 },
+    ]);
+    MenuItem.create.mockImplementation(async (payload) => ({ _id: MENU_ID_1, ...payload }));
+
+    const res = await request(app)
+      .post('/api/restaurant/menu')
+      .set(asUser(admin))
+      .send({
+        name: 'Chicken Stew',
+        category: 'Mains',
+        price: 400,
+        recipe: [{ productId: PRODUCT_CHICKEN_ID, quantity: 0.25 }],
+      });
+
+    expect(res.status).toBe(201);
+    expect(Product.find).toHaveBeenCalledWith({
+      _id: { $in: [PRODUCT_CHICKEN_ID] },
+      businessId: BIZ_ID,
+      branch: 'Main',
+    });
+    expect(MenuItem.create).toHaveBeenCalledWith(expect.objectContaining({
+      recipe: [{
+        product: PRODUCT_CHICKEN_ID,
+        name: 'Chicken Breast',
+        unit: 'kg',
+        quantity: 0.25,
+      }],
+    }));
+  });
+
+  it('rejects duplicate and unknown recipe ingredients', async () => {
+    const duplicate = await request(app)
+      .post('/api/restaurant/menu')
+      .set(asUser(admin))
+      .send({
+        name: 'Duplicate Stew',
+        price: 300,
+        recipe: [
+          { productId: PRODUCT_CHICKEN_ID, quantity: 1 },
+          { productId: PRODUCT_CHICKEN_ID, quantity: 2 },
+        ],
+      });
+    expect(duplicate.status).toBe(400);
+    expect(duplicate.body.message).toMatch(/only be added once/i);
+    expect(Product.find).not.toHaveBeenCalled();
+
+    Product.find.mockResolvedValue([]);
+    const missing = await request(app)
+      .post('/api/restaurant/menu')
+      .set(asUser(admin))
+      .send({
+        name: 'Missing Stew',
+        price: 300,
+        recipe: [{ productId: PRODUCT_OIL_ID, quantity: 0.5 }],
+      });
+    expect(missing.status).toBe(404);
+    expect(MenuItem.create).not.toHaveBeenCalled();
+  });
+
+  it('replaces or clears a recipe on update', async () => {
+    const item = menuItem({
+      recipe: [{ product: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', quantity: 1 }],
+      save: jest.fn().mockResolvedValue(undefined),
+    });
+    MenuItem.findOne.mockResolvedValue(item);
+    Product.find.mockResolvedValue([
+      { _id: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', stock: 5 },
+    ]);
+
+    const res = await request(app)
+      .put(`/api/restaurant/menu/${MENU_ID_1}`)
+      .set(asUser(admin))
+      .send({ recipe: [{ productId: PRODUCT_OIL_ID, quantity: 0.1 }] });
+    expect(res.status).toBe(200);
+    expect(item.recipe).toEqual([{
+      product: PRODUCT_OIL_ID,
+      name: 'Cooking Oil',
+      unit: 'litre',
+      quantity: 0.1,
+    }]);
+
+    const cleared = menuItem({
+      recipe: [{ product: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', quantity: 0.1 }],
+      save: jest.fn().mockResolvedValue(undefined),
+    });
+    MenuItem.findOne.mockResolvedValueOnce(cleared);
+    Product.find.mockClear();
+    const clearRes = await request(app)
+      .put(`/api/restaurant/menu/${MENU_ID_1}`)
+      .set(asUser(admin))
+      .send({ recipe: [] });
+    expect(clearRes.status).toBe(200);
+    expect(cleared.recipe).toEqual([]);
+    expect(Product.find).not.toHaveBeenCalled();
+  });
+
+  it('lists active inventory ingredients for recipe editing', async () => {
+    const select = jest.fn().mockResolvedValue([
+      { _id: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', stock: 10 },
+    ]);
+    const limit = jest.fn().mockReturnValue({ select });
+    const sort = jest.fn().mockReturnValue({ limit });
+    Product.find.mockReturnValue({ sort });
+
+    const res = await request(app)
+      .get('/api/restaurant/ingredients')
+      .set(asUser(admin));
+
+    expect(res.status).toBe(200);
+    expect(res.body.ingredients).toHaveLength(1);
+    expect(Product.find).toHaveBeenCalledWith({
+      businessId: BIZ_ID,
+      branch: 'Main',
+      isActive: true,
+    });
+    expect(sort).toHaveBeenCalledWith({ name: 1 });
+
+    const waiterDenied = await request(app)
+      .get('/api/restaurant/ingredients')
+      .set(asUser(waiter));
+    expect(waiterDenied.status).toBe(403);
   });
 
   it('blocks deleting a menu item used by an active order, then allows it when idle', async () => {
@@ -904,6 +1041,225 @@ describe('restaurant order settlement', () => {
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/already been settled/i);
     expect(Sale.create).not.toHaveBeenCalled();
+  });
+
+  it('deducts recipe ingredients, records stock movements, and snapshots recipe cost', async () => {
+    const order = orderDoc({
+      status: 'served',
+      items: [
+        { menuItem: MENU_ID_1, name: 'Grilled Chicken', price: 250, quantity: 2, notes: '', subtotal: 500 },
+        { menuItem: MENU_ID_2, name: 'Fries', price: 150, quantity: 1, notes: '', subtotal: 150 },
+      ],
+      subtotal: 650,
+      total: 650,
+    });
+    RestaurantOrder.findOne
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce(null);
+    RestaurantOrder.findOneAndUpdate.mockImplementation(async (_filter, update) => ({
+      ...order,
+      ...update.$set,
+    }));
+    DiningTable.findOneAndUpdate.mockResolvedValue(tableDoc());
+    const menuQuery = {
+      session: jest.fn().mockResolvedValue([
+        menuItem({
+          _id: MENU_ID_1,
+          recipe: [
+            { product: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', quantity: 0.5 },
+            { product: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', quantity: 0.1 },
+          ],
+        }),
+        {
+          _id: MENU_ID_2,
+          name: 'Fries',
+          recipe: [
+            { product: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', quantity: 0.1 },
+            { product: PRODUCT_POTATO_ID, name: 'Potatoes', unit: 'kg', quantity: 0.25 },
+          ],
+        },
+      ]),
+    };
+    MenuItem.find.mockReturnValue(menuQuery);
+    const products = [
+      { _id: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', stock: 10, costPrice: 300 },
+      { _id: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', stock: 5, costPrice: 200 },
+      { _id: PRODUCT_POTATO_ID, name: 'Potatoes', unit: 'kg', stock: 8, costPrice: 100 },
+    ];
+    const productQuery = { session: jest.fn().mockResolvedValue(products) };
+    Product.find.mockReturnValue(productQuery);
+    Product.findOneAndUpdate
+      .mockResolvedValueOnce({ ...products[0], stock: 9 })
+      .mockResolvedValueOnce({ ...products[1], stock: 4.7 })
+      .mockResolvedValueOnce({ ...products[2], stock: 7.75 });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(201);
+    expect(MenuItem.find).toHaveBeenCalledWith({
+      _id: { $in: [MENU_ID_1, MENU_ID_2] },
+      businessId: BIZ_ID,
+      branch: 'Main',
+    });
+    expect(menuQuery.session).toHaveBeenCalledWith(session);
+    expect(Product.find).toHaveBeenCalledWith({
+      _id: { $in: [PRODUCT_CHICKEN_ID, PRODUCT_OIL_ID, PRODUCT_POTATO_ID] },
+      businessId: BIZ_ID,
+      branch: 'Main',
+    });
+    expect(productQuery.session).toHaveBeenCalledWith(session);
+
+    const saleItems = Sale.create.mock.calls[0][0][0].items;
+    expect(saleItems.map((item) => item.costPrice)).toEqual([170, 45]);
+
+    expect(Product.findOneAndUpdate).toHaveBeenNthCalledWith(
+      1,
+      { _id: PRODUCT_CHICKEN_ID, businessId: BIZ_ID, branch: 'Main', stock: { $gte: 1 } },
+      { $inc: { stock: -1 } },
+      { session, new: true }
+    );
+    expect(Product.findOneAndUpdate).toHaveBeenNthCalledWith(
+      2,
+      { _id: PRODUCT_OIL_ID, businessId: BIZ_ID, branch: 'Main', stock: { $gte: 0.3 } },
+      { $inc: { stock: -0.3 } },
+      { session, new: true }
+    );
+    expect(Product.findOneAndUpdate).toHaveBeenNthCalledWith(
+      3,
+      { _id: PRODUCT_POTATO_ID, businessId: BIZ_ID, branch: 'Main', stock: { $gte: 0.25 } },
+      { $inc: { stock: -0.25 } },
+      { session, new: true }
+    );
+
+    expect(StockMovement.insertMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        product: PRODUCT_CHICKEN_ID,
+        productName: 'Chicken',
+        type: 'sale',
+        quantity: -1,
+        balanceBefore: 10,
+        balanceAfter: 9,
+        reference: 'POS-00001',
+        reason: 'Restaurant order ORD-00001',
+        performedBy: 'u-waiter',
+        performedByName: 'Waiter',
+        branch: 'Main',
+        businessId: BIZ_ID,
+      }),
+      expect.objectContaining({
+        product: PRODUCT_OIL_ID,
+        quantity: -0.3,
+        balanceBefore: 5,
+        balanceAfter: 4.7,
+      }),
+      expect.objectContaining({
+        product: PRODUCT_POTATO_ID,
+        quantity: -0.25,
+        balanceBefore: 8,
+        balanceAfter: 7.75,
+      }),
+    ], { session });
+  });
+
+  it('blocks settlement before deducting any stock when a recipe ingredient is short', async () => {
+    const order = orderDoc({ status: 'ready' });
+    RestaurantOrder.findOne.mockResolvedValue(order);
+    MenuItem.find.mockResolvedValue([
+      menuItem({
+        recipe: [
+          { product: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', quantity: 0.5 },
+          { product: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', quantity: 0.25 },
+        ],
+      }),
+    ]);
+    Product.find.mockResolvedValue([
+      { _id: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', stock: 10, costPrice: 300 },
+      { _id: PRODUCT_OIL_ID, name: 'Cooking Oil', unit: 'litre', stock: 0.2, costPrice: 200 },
+    ]);
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Insufficient stock for "Cooking Oil"/);
+    expect(Product.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(StockMovement.insertMany).not.toHaveBeenCalled();
+    expect(Sale.create).not.toHaveBeenCalled();
+    expect(Payment.create).not.toHaveBeenCalled();
+    expect(session.abortTransaction).toHaveBeenCalled();
+  });
+
+  it('allows ingredient stock to go negative when overselling is disabled', async () => {
+    enableRestaurant(true, { preventOverselling: false });
+    const order = orderDoc({ status: 'served' });
+    RestaurantOrder.findOne
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce(null);
+    RestaurantOrder.findOneAndUpdate.mockImplementation(async (_filter, update) => ({
+      ...order,
+      ...update.$set,
+    }));
+    DiningTable.findOneAndUpdate.mockResolvedValue(tableDoc());
+    MenuItem.find.mockResolvedValue([
+      menuItem({
+        recipe: [{ product: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', quantity: 1 }],
+      }),
+    ]);
+    const chicken = { _id: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', stock: 1, costPrice: 300 };
+    Product.find.mockResolvedValue([chicken]);
+    Product.findOneAndUpdate.mockResolvedValue({ ...chicken, stock: -1 });
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(201);
+    expect(Product.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: PRODUCT_CHICKEN_ID, businessId: BIZ_ID, branch: 'Main' },
+      { $inc: { stock: -2 } },
+      { session, new: true }
+    );
+    expect(StockMovement.insertMany.mock.calls[0][0][0]).toEqual(expect.objectContaining({
+      product: PRODUCT_CHICKEN_ID,
+      quantity: -2,
+      balanceBefore: 1,
+      balanceAfter: -1,
+    }));
+    expect(Sale.create.mock.calls[0][0][0].items[0].costPrice).toBe(300);
+  });
+
+  it('aborts settlement when recipe ingredient stock changes concurrently', async () => {
+    const order = orderDoc({ status: 'served', items: [
+      { menuItem: MENU_ID_1, name: 'Grilled Chicken', price: 250, quantity: 1, notes: '', subtotal: 250 },
+    ], subtotal: 250, total: 250 });
+    RestaurantOrder.findOne.mockResolvedValue(order);
+    MenuItem.find.mockResolvedValue([
+      menuItem({
+        recipe: [{ product: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', quantity: 0.5 }],
+      }),
+    ]);
+    Product.find.mockResolvedValue([
+      { _id: PRODUCT_CHICKEN_ID, name: 'Chicken', unit: 'kg', stock: 10, costPrice: 300 },
+    ]);
+    Product.findOneAndUpdate.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post(`/api/restaurant/orders/${ORDER_ID}/settle`)
+      .set(asUser(waiter))
+      .send({ paymentMethod: 'cash' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/Stock changed while processing "Chicken"/);
+    expect(StockMovement.insertMany).not.toHaveBeenCalled();
+    expect(Sale.create).not.toHaveBeenCalled();
+    expect(session.abortTransaction).toHaveBeenCalled();
+    expect(session.commitTransaction).not.toHaveBeenCalled();
   });
 
   it('aborts when a concurrent request settles the order first', async () => {
