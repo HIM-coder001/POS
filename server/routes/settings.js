@@ -7,7 +7,12 @@ const { protect } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/permissions');
 const { validateBody } = require('../middleware/zodValidate');
 const { optionalNumber, boolish } = require('../validators/common');
-const { getPlanPrice, getPlanConfig } = require('../config/subscriptions');
+const {
+  FREE_TRIAL_DAYS,
+  TRIAL_DURATION_MS,
+  getPlanPrice,
+  getPlanConfig,
+} = require('../config/subscriptions');
 const {
   INDUSTRY_KEYS,
   MODULE_KEYS,
@@ -204,6 +209,85 @@ router.put('/', protect, requirePermission('settings'), validateBody(settingsUpd
   }
 });
 
+// POST /api/settings/subscription/trial — start a one-time 7-day free trial
+router.post('/subscription/trial', protect, requirePermission('settings'), async (req, res) => {
+  try {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ message: 'Only admins can start a free trial' });
+    }
+    const { plan = 'starter', billingCycle = 'monthly' } = req.body || {};
+    const planConfig = getPlanConfig(plan);
+    if (!planConfig || !['monthly', 'yearly'].includes(billingCycle)) {
+      return res.status(400).json({ message: 'A valid plan and billing cycle are required' });
+    }
+
+    const now = new Date();
+    const trialEndsAt = new Date(now.getTime() + TRIAL_DURATION_MS);
+    const current = await BusinessSetting.findOne(tenantFilter(req.user));
+
+    if (current?.subscriptionStatus === 'active') {
+      return res.status(400).json({ message: 'Your subscription is already active.' });
+    }
+    if (current?.subscriptionTrialUsed) {
+      return res.status(400).json({
+        message: `Your ${FREE_TRIAL_DAYS}-day free trial has already been used. Choose a plan to continue.`,
+      });
+    }
+
+    const trialFields = {
+      subscriptionPlan: plan,
+      subscriptionBillingCycle: billingCycle,
+      subscriptionStatus: 'trialing',
+      subscriptionTrialUsed: true,
+      subscriptionTrialStartedAt: now,
+      subscriptionTrialEndsAt: trialEndsAt,
+      subscriptionExpiresAt: trialEndsAt,
+      subscriptionPaymentStatus: 'none',
+      subscriptionPaymentRef: '',
+      subscriptionPaymentPhone: '',
+      subscriptionPaymentAmount: 0,
+      subscriptionPaidAt: null,
+    };
+
+    let settings;
+    if (!current) {
+      settings = await BusinessSetting.create({
+        ...trialFields,
+        branch: req.user.branch || DEFAULT_BRANCH,
+        businessId: businessIdOf(req.user),
+      });
+    } else {
+      settings = await BusinessSetting.findOneAndUpdate(
+        {
+          _id: current._id,
+          subscriptionTrialUsed: { $ne: true },
+          subscriptionStatus: { $in: ['none', 'overdue'] },
+        },
+        { $set: trialFields },
+        { new: true, runValidators: true },
+      );
+      if (!settings) {
+        return res.status(400).json({
+          message: `Your ${FREE_TRIAL_DAYS}-day free trial is no longer available. Choose a plan to continue.`,
+        });
+      }
+    }
+
+    if (businessIdOf(req.user)) {
+      await BusinessSetting.updateMany(
+        { businessId: businessIdOf(req.user), _id: { $ne: settings?._id } },
+        { $set: trialFields }
+      );
+    }
+
+    await bumpCacheNamespace('settings', settingsCacheScope(req.user));
+    res.json(settings);
+  } catch (error) {
+    logger.error('Trial start failed', { error: error.message });
+    res.status(400).json({ message: 'Unable to start free trial' });
+  }
+});
+
 // POST /api/settings/subscription/activate — activate only after a verified payment
 router.post('/subscription/activate', protect, requirePermission('settings'), async (req, res) => {
   try {
@@ -246,7 +330,7 @@ router.post('/subscription/activate', protect, requirePermission('settings'), as
     const now = new Date();
     const baseDate =
       current &&
-      current.subscriptionStatus === 'active' &&
+      ['active', 'trialing'].includes(current.subscriptionStatus) &&
       current.subscriptionExpiresAt &&
       new Date(current.subscriptionExpiresAt) > now
         ? new Date(current.subscriptionExpiresAt)

@@ -116,7 +116,7 @@ async function ensureProductSeatAvailable(req, additional = 1) {
   const planKey = settings?.subscriptionPlan;
   const activeStatus = settings?.subscriptionStatus;
 
-  if (!planKey || activeStatus !== 'active') return;
+  if (!planKey || !['active', 'trialing'].includes(activeStatus)) return;
 
   const limit = getPlanLimit(planKey, 'products');
   if (limit === Infinity || limit === null) return;

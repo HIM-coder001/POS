@@ -59,7 +59,7 @@ const requireActiveSubscription = async (req, res, next) => {
     }
 
     const settings = await BusinessSetting.findOne(tenantFilter(user))
-      .select('subscriptionStatus subscriptionExpiresAt');
+      .select('subscriptionStatus subscriptionExpiresAt subscriptionTrialEndsAt');
     if (!settings) {
       return res.status(402).json({
         message: 'Subscription payment is required to access this section.',
@@ -67,25 +67,34 @@ const requireActiveSubscription = async (req, res, next) => {
       });
     }
 
+    const status = settings.subscriptionStatus || 'none';
+    const expiry = status === 'trialing'
+      ? (settings.subscriptionTrialEndsAt || settings.subscriptionExpiresAt)
+      : settings.subscriptionExpiresAt;
+    const trialEnded = status === 'trialing' && (!expiry || new Date(expiry) < new Date());
+
     if (
-      settings.subscriptionStatus === 'active' &&
-      settings.subscriptionExpiresAt &&
-      new Date(settings.subscriptionExpiresAt) < new Date()
+      ((status === 'active' || status === 'trialing') && expiry && new Date(expiry) < new Date())
+      || trialEnded
     ) {
       await BusinessSetting.updateOne(
         { _id: settings._id },
         { $set: { subscriptionStatus: 'overdue' } }
       );
       return res.status(402).json({
-        message: 'Your subscription has expired. Please renew to continue.',
+        message: status === 'trialing'
+          ? 'Your 7-day free trial has ended. Choose a plan to continue.'
+          : 'Your subscription has expired. Please renew to continue.',
         subscriptionStatus: 'overdue',
       });
     }
 
-    if (settings.subscriptionStatus !== 'active') {
+    if (status !== 'active' && status !== 'trialing') {
       return res.status(402).json({
-        message: 'Subscription payment is required to access this section.',
-        subscriptionStatus: settings.subscriptionStatus || 'none',
+        message: status === 'overdue'
+          ? 'Your subscription has expired. Please renew to continue.'
+          : 'Subscription payment is required to access this section.',
+        subscriptionStatus: status,
       });
     }
 

@@ -69,7 +69,10 @@ const businessSettingSchema = new mongoose.Schema({
   // Subscription
   subscriptionPlan:         { type: String,  enum: ['starter', 'professional', 'enterprise'], default: null },
   subscriptionBillingCycle: { type: String,  enum: ['monthly', 'yearly'], default: null },
-  subscriptionStatus:       { type: String,  enum: ['active', 'overdue', 'none'], default: 'none' },
+  subscriptionStatus:       { type: String,  enum: ['active', 'trialing', 'overdue', 'none'], default: 'none' },
+  subscriptionTrialUsed:    { type: Boolean, default: false },
+  subscriptionTrialStartedAt:{ type: Date,   default: null },
+  subscriptionTrialEndsAt:  { type: Date,    default: null },
   subscriptionPaymentStatus:{ type: String,  enum: ['none', 'pending', 'paid', 'failed', 'cancelled'], default: 'none' },
   subscriptionPaymentRef:   { type: String,  default: '' },
   subscriptionPaymentPhone: { type: String,  default: '' },

@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { normalizeEnabledModules, resolveUserPermissions } from '../config/industries';
+import { hasSubscriptionAccess } from '../lib/subscriptions';
 
 export default function ProtectedRoute({ children, allowedRoles, permission, module }) {
   const { isAuthenticated, user } = useAuth();
@@ -56,7 +57,7 @@ export default function ProtectedRoute({ children, allowedRoles, permission, mod
   }
 
   // Paywall guard: skip in development so local work is not blocked by billing state.
-  if (!isDev && settings.subscriptionStatus !== 'active' && !['/plans', '/onboarding'].includes(location.pathname)) {
+  if (!isDev && !hasSubscriptionAccess(settings) && !['/plans', '/onboarding'].includes(location.pathname)) {
     return <Navigate to="/plans" replace />;
   }
 

@@ -41,7 +41,7 @@ async function ensureUserSeatAvailable(branch, businessId) {
     .select('subscriptionPlan subscriptionStatus');
   const planKey = settings?.subscriptionPlan;
   const activeStatus = settings?.subscriptionStatus;
-  if (!planKey || activeStatus !== 'active') return;
+  if (!planKey || !['active', 'trialing'].includes(activeStatus)) return;
 
   const limit = getPlanLimit(planKey, 'users');
   if (limit === Infinity || limit === null) return;

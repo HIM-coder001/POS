@@ -45,6 +45,26 @@ export const PLAN_DEFINITIONS = {
   },
 };
 
+export const TRIAL_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function isTrialActive(settings, now = Date.now()) {
+  if (settings?.subscriptionStatus !== 'trialing') return false;
+  const endsAt = settings.subscriptionTrialEndsAt || settings.subscriptionExpiresAt;
+  return Boolean(endsAt) && new Date(endsAt).getTime() > now;
+}
+
+export function hasSubscriptionAccess(settings, now = Date.now()) {
+  if (settings?.subscriptionStatus === 'active') return true;
+  return isTrialActive(settings, now);
+}
+
+export function getTrialDaysLeft(settings, now = Date.now()) {
+  if (!isTrialActive(settings, now)) return 0;
+  const endsAt = settings.subscriptionTrialEndsAt || settings.subscriptionExpiresAt;
+  return Math.max(1, Math.ceil((new Date(endsAt).getTime() - now) / DAY_MS));
+}
+
 export function getPlanPrice(planKey, billingCycle = 'monthly') {
   const plan = PLAN_DEFINITIONS[planKey];
   if (!plan) return 0;

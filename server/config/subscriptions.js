@@ -1,3 +1,6 @@
+const FREE_TRIAL_DAYS = 7;
+const TRIAL_DURATION_MS = FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000;
+
 const PLAN_DEFINITIONS = {
   starter: {
     key: 'starter',
@@ -78,6 +81,8 @@ function getPlanDefinitions() {
 }
 
 module.exports = {
+  FREE_TRIAL_DAYS,
+  TRIAL_DURATION_MS,
   PLAN_DEFINITIONS,
   getPlanConfig,
   getPlanDefinitions,

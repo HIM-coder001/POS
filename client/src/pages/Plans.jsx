@@ -5,7 +5,14 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import api from '../services/api';
 import toast from 'react-hot-toast';
-import { PLAN_DEFINITIONS, getPlanPrice, formatPlanLimit } from '../lib/subscriptions';
+import {
+  PLAN_DEFINITIONS,
+  getPlanPrice,
+  formatPlanLimit,
+  TRIAL_DAYS,
+  isTrialActive,
+  getTrialDaysLeft,
+} from '../lib/subscriptions';
 import { createOrderId, createIdempotencyKey } from '../lib/idempotency';
 import { getApiErrorMessage } from '../services/apiError';
 
@@ -21,6 +28,7 @@ export default function Plans() {
   const [paymentState, setPaymentState] = useState('idle'); // idle | waiting | success | failed | cancelled | timeout
   const [countdown, setCountdown] = useState(60);
   const [sending, setSending] = useState(false);
+  const [startingTrial, setStartingTrial] = useState(false);
   const [message, setMessage] = useState('');
 
   const pollRef = useRef(null);
@@ -44,8 +52,19 @@ export default function Plans() {
   }, []);
 
   const effectiveBillingCycle = billingCycle || settings.subscriptionBillingCycle || 'monthly';
-  const effectivePlanKey = selectedPlanKey || settings.subscriptionPlan || 'starter';
+  const rawPlanKey = selectedPlanKey || settings.subscriptionPlan || 'starter';
+  const effectivePlanKey = PLAN_DEFINITIONS[rawPlanKey] ? rawPlanKey : 'starter';
   const selectedPlan = PLAN_DEFINITIONS[effectivePlanKey] || PLAN_DEFINITIONS.starter;
+  const trialActive = isTrialActive(settings);
+  const trialEndsAt = settings.subscriptionTrialEndsAt || settings.subscriptionExpiresAt;
+  const trialDaysLeft = getTrialDaysLeft(settings);
+  const trialUsed = settings.subscriptionTrialUsed === true || currentStatus === 'trialing' || trialActive;
+  const paidActive = currentStatus === 'active';
+  const hasAccess = paidActive || trialActive;
+  const trialEligible = !trialUsed && !hasAccess;
+  const trialEndLabel = trialEndsAt
+    ? new Date(trialEndsAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
   const paymentAmount = useMemo(
     () => getPlanPrice(effectivePlanKey, effectiveBillingCycle),
     [effectivePlanKey, effectiveBillingCycle]
@@ -179,6 +198,28 @@ export default function Plans() {
     }
   };
 
+  const handleStartTrial = async () => {
+    if (!isAdmin || startingTrial || paymentState === 'waiting' || sending) return;
+    setStartingTrial(true);
+    setMessage('');
+    try {
+      await api.post('/settings/subscription/trial', {
+        plan: effectivePlanKey,
+        billingCycle: effectiveBillingCycle,
+      });
+      await refreshSettings();
+      setPaymentState('idle');
+      setMessage(`${selectedPlan.name} ${TRIAL_DAYS}-day free trial started.`);
+      toast.success(`${TRIAL_DAYS}-day free trial started`);
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to start free trial. Please try again.');
+      setMessage(msg);
+      toast.error(msg);
+    } finally {
+      setStartingTrial(false);
+    }
+  };
+
   const handleCancelPayment = () => {
     terminalRef.current = 'cancelled';
     stopPaymentPolling();
@@ -191,20 +232,55 @@ export default function Plans() {
     setMessage('Payment request cancelled.');
   };
 
-  const isLocked = currentStatus !== 'active';
+  const isLocked = !hasAccess;
 
   return (
-    <PageLayout title="Subscription Plans" subtitle="Choose a plan, pay, and unlock the app">
+    <PageLayout title="Subscription Plans" subtitle="Start a 7-day free trial or choose a plan and pay">
       <div className="space-y-6">
         {isLocked && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-lg py-md text-amber-900">
+          trialEligible ? (
+            <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] px-lg py-md text-on-surface">
+              <div className="flex items-start gap-sm">
+                <span className="material-symbols-outlined mt-[2px] text-primary">schedule</span>
+                <div>
+                  <p className="font-bold">Try Duka free for {TRIAL_DAYS} days</p>
+                  <p className="text-[13.5px] text-on-surface-variant">
+                    Pick a plan below and start a {TRIAL_DAYS}-day free trial. After the trial ends, choose a plan and pay to keep access.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-lg py-md text-amber-900">
+              <div className="flex items-start gap-sm">
+                <span className="material-symbols-outlined mt-[2px]">lock</span>
+                <div>
+                  <p className="font-bold">
+                    {trialUsed ? `Your ${TRIAL_DAYS}-day free trial has ended` : 'Subscription required'}
+                  </p>
+                  <p className="text-[13.5px]">
+                    {trialUsed
+                      ? 'Choose a plan and pay to continue using your workspace.'
+                      : 'Your access is locked until a plan is paid and activated.'}
+                    {currentPaymentStatus === 'pending' ? ' A payment is currently pending.' : ''}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )
+        )}
+
+        {trialActive && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-lg py-md text-emerald-900">
             <div className="flex items-start gap-sm">
-              <span className="material-symbols-outlined mt-[2px]">lock</span>
+              <span className="material-symbols-outlined mt-[2px]">schedule</span>
               <div>
-                <p className="font-bold">Subscription required</p>
+                <p className="font-bold">
+                  Free trial active — {trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left
+                </p>
                 <p className="text-[13.5px]">
-                  Your access is locked until a plan is paid and activated.
-                  {currentPaymentStatus === 'pending' ? ' A payment is currently pending.' : ''}
+                  You&apos;re on the {PLAN_DEFINITIONS[currentPlanKey]?.name || selectedPlan.name} trial until {trialEndLabel}.
+                  Choose a plan and pay before then to keep access.
                 </p>
               </div>
             </div>
@@ -216,7 +292,7 @@ export default function Plans() {
             <div className="flex items-center justify-center gap-sm">
                 <button
                 onClick={() => setBillingCycle('monthly')}
-                disabled={!isAdmin || paymentState === 'waiting' || sending}
+                disabled={!isAdmin || paymentState === 'waiting' || sending || startingTrial}
                 className={`px-lg py-sm rounded-full text-body-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   effectiveBillingCycle === 'monthly'
                     ? 'bg-primary text-on-primary'
@@ -227,7 +303,7 @@ export default function Plans() {
               </button>
                 <button
                 onClick={() => setBillingCycle('yearly')}
-                disabled={!isAdmin || paymentState === 'waiting' || sending}
+                disabled={!isAdmin || paymentState === 'waiting' || sending || startingTrial}
                 className={`px-lg py-sm rounded-full text-body-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   effectiveBillingCycle === 'yearly'
                     ? 'bg-primary text-on-primary'
@@ -240,7 +316,7 @@ export default function Plans() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter">
               {Object.values(PLAN_DEFINITIONS).map((plan) => {
-                const isCurrent = plan.key === currentPlanKey && currentStatus === 'active';
+                const isCurrent = plan.key === currentPlanKey && hasAccess;
                 const isSelected = plan.key === effectivePlanKey;
                 return (
                   <button
@@ -251,14 +327,18 @@ export default function Plans() {
                       setMessage('');
                       if (paymentState === 'success') setPaymentState('idle');
                     }}
-                    disabled={!isAdmin || paymentState === 'waiting' || sending}
+                    disabled={!isAdmin || paymentState === 'waiting' || sending || startingTrial}
                     className={`text-left card p-xl flex flex-col gap-md transition-all disabled:opacity-80 disabled:cursor-not-allowed ${
                       isSelected ? 'ring-2 ring-primary bg-primary/[0.04]' : ''
                     } ${isCurrent ? 'border-primary/30' : ''}`}
                   >
                     <div className="flex items-center justify-between gap-sm">
                       <h3 className="text-title-md font-bold text-on-surface">{plan.name}</h3>
-                      {isCurrent && <span className="text-[13.5px] font-bold text-primary">Current</span>}
+                      {isCurrent && (
+                        <span className="text-[13.5px] font-bold text-primary">
+                          {trialActive ? 'Trial' : 'Current'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="text-headline-sm font-black tabular-nums text-primary">
@@ -299,7 +379,7 @@ export default function Plans() {
                     </div>
 
                     <span className="btn-primary mt-auto justify-center">
-                      {isCurrent ? 'Active plan' : 'Select plan'}
+                      {isCurrent ? (trialActive ? 'Trial plan' : 'Active plan') : 'Select plan'}
                     </span>
                   </button>
                 );
@@ -318,6 +398,23 @@ export default function Plans() {
               </p>
             </div>
 
+            {trialEligible && (
+              <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-lg space-y-sm">
+                <p className="font-bold text-on-surface">Try {selectedPlan.name} free for {TRIAL_DAYS} days</p>
+                <p className="text-[13.5px] text-on-surface-variant">
+                  No payment today. Start your free trial now and pay before it ends to keep your workspace active.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStartTrial}
+                  disabled={!isAdmin || startingTrial || paymentState === 'waiting' || sending}
+                  className="btn-secondary w-full justify-center"
+                >
+                  {startingTrial ? 'Starting trial...' : `Start ${TRIAL_DAYS}-day free trial`}
+                </button>
+              </div>
+            )}
+
             <div className="rounded-2xl bg-surface-container-low p-lg space-y-sm">
               <div className="flex justify-between text-[13.5px]">
                 <span className="text-on-surface-variant">Plan</span>
@@ -334,10 +431,16 @@ export default function Plans() {
               <div className="flex justify-between text-[13.5px]">
                 <span className="text-on-surface-variant">Current</span>
                 <span className="font-semibold text-on-surface capitalize">
-                  {currentStatus}
+                  {paidActive ? 'active' : trialActive ? 'free trial' : currentStatus}
                   {currentPlanKey ? ` · ${currentPlanKey}` : ''}
                 </span>
               </div>
+              {trialActive && (
+                <div className="flex justify-between text-[13.5px]">
+                  <span className="text-on-surface-variant">Trial ends</span>
+                  <span className="font-semibold text-on-surface">{trialEndLabel}</span>
+                </div>
+              )}
             </div>
 
             <div>
@@ -394,7 +497,7 @@ export default function Plans() {
               <button
               type="button"
               onClick={handlePayNow}
-              disabled={!isAdmin || sending || paymentState === 'waiting'}
+              disabled={!isAdmin || sending || paymentState === 'waiting' || startingTrial}
               className="btn-primary w-full justify-center"
             >
               {sending ? 'Sending prompt...' : paymentState === 'waiting' ? `Waiting ${countdown}s` : 'Pay & Activate'}
