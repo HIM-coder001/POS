@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const { z } = require('zod');
 const Sale = require('../models/Sale');
 const Product = require('../models/Product');
+const ProductVariant = require('../models/ProductVariant');
 const PharmacyBatch = require('../models/PharmacyBatch');
 const SerialUnit = require('../models/SerialUnit');
 const Customer = require('../models/Customer');
@@ -36,6 +37,7 @@ const { dayBoundsEAT } = require('../utils/dates');
 const { startOfUtcDay } = require('../utils/pharmacy');
 const { MIN_AGE_YEARS, calculateAge } = require('../utils/age');
 const { normalizeSerialList, computeWarrantyEnd } = require('../utils/serials');
+const { buildVariantSnapshot } = require('../utils/variants');
 const {
   objectId,
   requiredNumber,
@@ -88,6 +90,7 @@ const checkoutSchema = z.object({
     productId: objectId,
     quantity: requiredNumber({ min: 1, int: true, message: 'Quantity must be an integer of at least 1' }),
     serials: z.array(z.string().trim().min(1).max(120)).max(2000).optional(),
+    variantId: optionalObjectId,
   })).min(1, 'Cart must have at least one item'),
   paymentMethod: z.enum(['cash', 'card', 'mpesa', 'split'], { message: 'Invalid payment method' }),
   customerId: optionalObjectId,
@@ -139,11 +142,13 @@ function checkoutFingerprint(body, user, businessId, idempotencyKey) {
     .map((item) => {
       const { serials } = normalizeSerialList(item.serials);
       const entry = { productId: String(item.productId), quantity: Number(item.quantity) };
+      if (item.variantId) entry.variantId = String(item.variantId);
       if (serials.length > 0) entry.serials = serials.sort();
       return entry;
     })
     .sort((a, b) => a.productId.localeCompare(b.productId)
       || a.quantity - b.quantity
+      || (a.variantId || '').localeCompare(b.variantId || '')
       || (a.serials || []).join(',').localeCompare((b.serials || []).join(',')));
   const payload = {
     businessId: businessId ? String(businessId) : null,
@@ -281,6 +286,22 @@ async function restoreSerialUsage({ sale, req, session, reason }) {
 
 const isDuplicateKey = (err) => err && (err.code === 11000 || err.code === 11001);
 
+async function restoreVariantUsage({ sale, req, session }) {
+  const items = Array.isArray(sale.items) ? sale.items : [];
+  for (const item of items) {
+    const variantId = item.variant?.variantId || item.variant;
+    const quantity = Number(item.quantity) || 0;
+    if (!variantId || !item.product || quantity <= 0) continue;
+    // Product aggregate stock is restored by the sale-item loop; variant units return here.
+    // eslint-disable-next-line no-await-in-loop
+    await ProductVariant.findOneAndUpdate(
+      { _id: variantId, product: item.product, ...tenantFilter(req.user) },
+      { $inc: { stock: quantity } },
+      { session }
+    );
+  }
+}
+
 // Validates a short-lived manager override token issued by POST /api/auth/verify-manager.
 const isValidManagerOverride = (token, user) => {
   if (!token) return false;
@@ -370,6 +391,11 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         businessSettings?.enabledModules,
         'serials'
       );
+      const variantsEnabled = isModuleEnabled(
+        businessSettings?.businessType,
+        businessSettings?.enabledModules,
+        'variants'
+      );
       let serialsSold = 0;
 
       const subtotalParts = [];
@@ -384,9 +410,37 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           ...tenantFilter(req.user),
         }).session(session);
         if (!product) throw routeError(404, `Product ${item.productId} not found`);
+
+        let selectedVariant = null;
+        if (variantsEnabled && product.hasVariants === true) {
+          if (!item.variantId) {
+            throw routeError(400, `Select a variant for "${product.name}".`);
+          }
+          // eslint-disable-next-line no-await-in-loop
+          selectedVariant = await ProductVariant.findOne({
+            _id: item.variantId,
+            product: product._id,
+            ...tenantFilter(req.user),
+            isActive: true,
+          }).session(session);
+          if (!selectedVariant) {
+            throw routeError(400, `Variant not found for "${product.name}".`);
+          }
+          if (enforceStock && selectedVariant.stock < item.quantity) {
+            throw routeError(
+              400,
+              `Insufficient stock for "${product.name} (${selectedVariant.label})". Available: ${selectedVariant.stock}`
+            );
+          }
+        } else if (variantsEnabled && item.variantId) {
+          throw routeError(400, `Product "${product.name}" does not have variants.`);
+        }
+
         if (enforceStock && product.stock < item.quantity) {
           throw routeError(400, `Insufficient stock for "${product.name}". Available: ${product.stock}`);
         }
+        const unitPrice = round2(selectedVariant ? selectedVariant.price : product.price);
+        const unitSku = selectedVariant ? selectedVariant.sku : product.sku;
         if (product.requiresPrescription === true) {
           prescriptionRequiredItems.push(product.name);
         }
@@ -398,7 +452,9 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           });
         }
 
-        let itemCostPrice = round2(Number(product.costPrice) || 0);
+        let itemCostPrice = selectedVariant
+          ? round2(Number(selectedVariant.costPrice) || Number(product.costPrice) || 0)
+          : round2(Number(product.costPrice) || 0);
         if (pharmacyEnabled) {
           // eslint-disable-next-line no-await-in-loop
           const batches = await PharmacyBatch.find({
@@ -525,18 +581,19 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           }
         }
 
-        const itemSubtotalCents = multiplyCents(toCents(product.price), item.quantity);
+        const itemSubtotalCents = multiplyCents(toCents(unitPrice), item.quantity);
         subtotalParts.push(itemSubtotalCents);
         if (product.vatApplicable !== false) vatableParts.push(itemSubtotalCents);
 
         enrichedItems.push({
           product: product._id,
           name: product.name,
-          sku: product.sku,
-          price: round2(product.price),
+          sku: unitSku,
+          price: unitPrice,
           costPrice: itemCostPrice,
           quantity: item.quantity,
           subtotal: fromCents(itemSubtotalCents),
+          ...(selectedVariant ? { variant: buildVariantSnapshot(selectedVariant) } : {}),
           ...(itemSerials.length ? { serials: itemSerials } : {}),
         });
 
@@ -551,6 +608,26 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         );
         if (!stockUpdate) {
           throw routeError(409, `Stock changed while processing "${product.name}". Please retry.`);
+        }
+        if (selectedVariant) {
+          // eslint-disable-next-line no-await-in-loop
+          const variantUpdate = await ProductVariant.findOneAndUpdate(
+            {
+              _id: selectedVariant._id,
+              product: product._id,
+              ...tenantFilter(req.user),
+              isActive: true,
+              stock: { $gte: item.quantity },
+            },
+            { $inc: { stock: -item.quantity } },
+            { session, new: true }
+          );
+          if (!variantUpdate) {
+            throw routeError(
+              409,
+              `Variant stock changed while processing "${product.name} (${selectedVariant.label})". Please retry.`
+            );
+          }
         }
         stockMovementDrafts.push({
           product: product._id,
@@ -990,6 +1067,8 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
         reason: refundReason || 'Refund',
       });
 
+      await restoreVariantUsage({ sale, req, session });
+
       if (sale.customer) {
         const customer = await Customer.findOne({
           _id: sale.customer,
@@ -1103,6 +1182,8 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
         session,
         reason: reason || 'Sale voided',
       });
+
+      await restoreVariantUsage({ sale: existing, req, session });
 
       const updatedSale = await Sale.findOneAndUpdate(
         { ...filter, status: 'completed' },

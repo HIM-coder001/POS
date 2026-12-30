@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { z } = require('zod');
 const Product = require('../models/Product');
+const ProductVariant = require('../models/ProductVariant');
 require('../models/Supplier'); // Register Supplier model for populate()
 const StockMovement = require('../models/StockMovement');
 const { protect } = require('../middleware/auth');
@@ -17,7 +18,7 @@ const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
   'name', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
-  'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'reorderLevel',
+  'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'hasVariants', 'reorderLevel',
   'supplier', 'barcode', 'sku', 'stock',
 ];
 
@@ -40,6 +41,7 @@ const productFieldsSchema = {
   ageRestricted: boolish.optional(),
   trackSerials: boolish.optional(),
   warrantyMonths: optionalNumber({ int: true, min: 0, max: 120, message: 'Warranty must be 0-120 months' }),
+  hasVariants: boolish.optional(),
   reorderLevel: optionalNumber({ min: 0, message: 'Reorder level must be non-negative' }),
   supplier: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
   barcode: optionalText(100),
@@ -216,7 +218,57 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
       ],
     })).populate('supplier', 'name');
 
-    if (!product) {
+    if (product) {
+      res.json({
+        product: {
+          _id: product._id,
+          productId: product.productId,
+          sku: product.sku,
+          barcode: product.barcode,
+          name: product.name,
+          category: product.category,
+          price: product.price,
+          costPrice: product.costPrice,
+          stock: product.stock,
+          reorderLevel: product.reorderLevel,
+          unit: product.unit,
+          image: product.image,
+          vatApplicable: product.vatApplicable,
+          requiresPrescription: product.requiresPrescription === true,
+          ageRestricted: product.ageRestricted === true,
+          trackSerials: product.trackSerials === true,
+          warrantyMonths: Number(product.warrantyMonths) || 0,
+          hasVariants: product.hasVariants === true,
+          stockStatus: product.stockStatus,
+          supplier: product.supplier,
+          branch: product.branch,
+        },
+        matchedBy: code === product.barcode ? 'barcode' : code.toUpperCase() === product.sku ? 'sku' : 'productId',
+        inStock: product.stock > 0,
+        stock: product.stock,
+      });
+      return;
+    }
+
+    const variant = await ProductVariant.findOne(tenantFilter(req.user, {
+      isActive: true,
+      $or: [
+        { barcode: code },
+        { sku: code.toUpperCase() },
+      ],
+    }));
+    if (!variant) {
+      return res.status(404).json({
+        message: `No product found for code: ${code}`,
+        code,
+      });
+    }
+
+    const parent = await Product.findOne(tenantFilter(req.user, {
+      _id: variant.product,
+      isActive: true,
+    })).populate('supplier', 'name');
+    if (!parent) {
       return res.status(404).json({
         message: `No product found for code: ${code}`,
         code,
@@ -225,30 +277,39 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
 
     res.json({
       product: {
-        _id: product._id,
-        productId: product.productId,
-        sku: product.sku,
-        barcode: product.barcode,
-        name: product.name,
-        category: product.category,
-        price: product.price,
-        costPrice: product.costPrice,
-        stock: product.stock,
-        reorderLevel: product.reorderLevel,
-        unit: product.unit,
-        image: product.image,
-        vatApplicable: product.vatApplicable,
-        requiresPrescription: product.requiresPrescription === true,
-        ageRestricted: product.ageRestricted === true,
-        trackSerials: product.trackSerials === true,
-        warrantyMonths: Number(product.warrantyMonths) || 0,
-        stockStatus: product.stockStatus,
-        supplier: product.supplier,
-        branch: product.branch,
+        _id: parent._id,
+        productId: parent.productId,
+        sku: variant.sku || parent.sku,
+        barcode: variant.barcode || '',
+        name: parent.name,
+        category: parent.category,
+        price: variant.price,
+        costPrice: Number(variant.costPrice) || Number(parent.costPrice) || 0,
+        stock: variant.stock,
+        reorderLevel: variant.reorderLevel,
+        unit: parent.unit,
+        image: parent.image,
+        vatApplicable: parent.vatApplicable,
+        requiresPrescription: parent.requiresPrescription === true,
+        ageRestricted: parent.ageRestricted === true,
+        trackSerials: parent.trackSerials === true,
+        warrantyMonths: Number(parent.warrantyMonths) || 0,
+        hasVariants: parent.hasVariants === true,
+        stockStatus: parent.stockStatus,
+        supplier: parent.supplier,
+        branch: parent.branch,
       },
-      matchedBy: code === product.barcode ? 'barcode' : code.toUpperCase() === product.sku ? 'sku' : 'productId',
-      inStock: product.stock > 0,
-      stock: product.stock,
+      variant: {
+        variantId: variant._id,
+        label: variant.label,
+        size: variant.size || '',
+        color: variant.color || '',
+        style: variant.style || '',
+        sku: variant.sku || '',
+      },
+      matchedBy: 'variant',
+      inStock: variant.stock > 0,
+      stock: variant.stock,
     });
   } catch (error) {
     logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });

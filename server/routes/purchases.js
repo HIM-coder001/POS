@@ -6,6 +6,7 @@ const { z } = require('zod');
 const Purchase = require('../models/Purchase');
 const Supplier = require('../models/Supplier');
 const Product = require('../models/Product');
+const ProductVariant = require('../models/ProductVariant');
 const PharmacyBatch = require('../models/PharmacyBatch');
 const SerialUnit = require('../models/SerialUnit');
 const StockMovement = require('../models/StockMovement');
@@ -37,6 +38,7 @@ const optionalDateString = z.preprocess(
 const purchaseItemSchema = z.object({
   productId: z.preprocess(emptyToUndefined, objectId.optional()),
   product: z.preprocess(emptyToUndefined, objectId.optional()),
+  variantId: z.preprocess(emptyToUndefined, objectId.optional()),
   productName: z.string().trim().min(1, 'Each item must have a product name').max(200),
   quantity: requiredNumber({ int: true, min: 1, message: 'Each item quantity must be an integer >= 1' }),
   unitCost: requiredNumber({ min: 0.01, max: 1e12, message: 'Each item unit cost must be a number > 0' }),
@@ -223,6 +225,7 @@ router.post(
 
         normalizedItems.push({
           product: item.productId || item.product || undefined,
+          variant: item.variantId || undefined,
           productName: String(item.productName || '').trim(),
           quantity,
           unitCost,
@@ -268,6 +271,31 @@ router.post(
         }
 
         const itemSerials = normalized.serials || [];
+        let receivedVariant = null;
+        if (product.hasVariants === true) {
+          if (!normalized.variant) {
+            const err = new Error(`Select a variant for "${product.name}" before receiving stock.`);
+            err.statusCode = 400;
+            throw err;
+          }
+          // eslint-disable-next-line no-await-in-loop
+          receivedVariant = await ProductVariant.findOne({
+            _id: normalized.variant,
+            product: product._id,
+            ...tenantFilter(req.user),
+            isActive: true,
+          }).session(session);
+          if (!receivedVariant) {
+            const err = new Error(`Variant not found for "${product.name}".`);
+            err.statusCode = 400;
+            throw err;
+          }
+          normalized.variantLabel = receivedVariant.label;
+        } else if (normalized.variant) {
+          const err = new Error(`Product "${product.name}" does not have variants.`);
+          err.statusCode = 400;
+          throw err;
+        }
         if (product.trackSerials === true) {
           if (itemSerials.length !== normalized.quantityReceived) {
             const err = new Error(
@@ -338,6 +366,15 @@ router.post(
           sessionOpts
         );
 
+        if (receivedVariant) {
+          // eslint-disable-next-line no-await-in-loop
+          await ProductVariant.findOneAndUpdate(
+            { _id: receivedVariant._id, ...tenantFilter(req.user) },
+            { $inc: { stock: normalized.quantityReceived } },
+            { session }
+          );
+        }
+
         // eslint-disable-next-line no-await-in-loop
         await StockMovement.create([{
           product: product._id,
@@ -347,7 +384,9 @@ router.post(
           balanceBefore: stockBefore,
           balanceAfter: stockBefore + normalized.quantityReceived,
           reference: poReference,
-          reason: 'Purchased stock received',
+          reason: receivedVariant
+            ? `Purchased stock received (${receivedVariant.label})`
+            : 'Purchased stock received',
           performedBy: req.user._id,
           performedByName: req.user.name,
           branch: req.user.branch,
@@ -549,6 +588,25 @@ router.put('/:id/cancel', protect, requirePermission('purchases'), requireModule
           branch: req.user.branch,
           businessId,
         }], { session });
+
+        if (item.variant) {
+          // eslint-disable-next-line no-await-in-loop
+          const variant = await ProductVariant.findOne({
+            _id: item.variant,
+            product: item.product,
+            ...tenantFilter(req.user),
+          }).session(session);
+          const variantStock = Number(variant?.stock) || 0;
+          const take = Math.min(variantStock, qty);
+          if (variant && take > 0) {
+            // eslint-disable-next-line no-await-in-loop
+            await ProductVariant.findOneAndUpdate(
+              { _id: variant._id, ...tenantFilter(req.user) },
+              { $inc: { stock: -take } },
+              { session }
+            );
+          }
+        }
 
         const itemSerials = Array.isArray(item.serials) ? item.serials : [];
         if (itemSerials.length > 0) {

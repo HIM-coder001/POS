@@ -7,6 +7,15 @@ const saleItemSerialSchema = new mongoose.Schema({
   warrantyEnd: { type: Date, default: null },
 }, { _id: false });
 
+const saleItemVariantSchema = new mongoose.Schema({
+  variantId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductVariant', required: true },
+  label: { type: String, default: '', trim: true },
+  size: { type: String, default: '', trim: true },
+  color: { type: String, default: '', trim: true },
+  style: { type: String, default: '', trim: true },
+  sku: { type: String, default: '', trim: true },
+}, { _id: false });
+
 const saleItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', default: null },
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
@@ -18,6 +27,7 @@ const saleItemSchema = new mongoose.Schema({
   quantity: { type: Number, required: true, min: 1 },
   subtotal: Number,
   serials: { type: [saleItemSerialSchema], default: undefined },
+  variant: { type: saleItemVariantSchema, default: undefined },
 });
 
 const ingredientUsageSchema = new mongoose.Schema({
