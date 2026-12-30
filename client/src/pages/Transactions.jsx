@@ -5,6 +5,7 @@ import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
+import ReceiptPaper from '../components/checkout/ReceiptPaper';
 import { resolveUserPermissions } from '../config/industries';
 
 const PAGE_SIZE = 15;
@@ -239,57 +240,7 @@ export default function Transactions() {
               </button>
             </div>
           </div>
-          <div id="print-receipt-container" className="bg-white text-black font-mono tabular-nums text-[15px] space-y-2">
-            <div className="text-center space-y-1">
-              {settings?.logoUrl && settings?.receiptShowLogo !== false && (
-                <img src={settings.logoUrl} alt={`${settings?.name || 'Business'} logo`} className="w-12 h-12 object-contain mx-auto" />
-              )}
-              <h2 className="text-[16px] font-black uppercase">{settings?.name || 'Duka POS'}</h2>
-              <p className="text-[14px] text-gray-500">{selectedSale.branch}</p>
-            </div>
-            <div className="border-t border-dashed border-black/30" />
-            <div className="space-y-1 text-[14px]">
-              {[['Receipt', selectedSale.receiptNumber], ['Date', new Date(selectedSale.createdAt).toLocaleString('en-KE')], ['Cashier', selectedSale.cashierName || selectedSale.cashier?.name], ['Customer', selectedSale.customerName || selectedSale.customer?.name || 'Walk-in']].map(([k, v]) => (
-                <div key={k} className="flex justify-between"><span>{k}:</span><span className="font-bold">{v}</span></div>
-              ))}
-            </div>
-            <div className="border-t border-dashed border-black/30" />
-            <table className="w-full text-[14px] tabular-nums">
-              <thead><tr className="border-b border-dashed border-black/30">
-                <th className="pb-1 font-bold text-left">Item</th>
-                <th className="pb-1 text-center font-bold">Qty</th>
-                <th className="pb-1 text-right font-bold">Total</th>
-              </tr></thead>
-              <tbody>
-                {selectedSale.items.map(item => (
-                  <tr key={item._id}>
-                    <td className="py-1 truncate max-w-[150px]">{item.name}</td>
-                    <td className="py-1 text-center tabular-nums">{item.quantity}</td>
-                    <td className="py-1 text-right font-mono tabular-nums">{fmt(item.price * item.quantity)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="border-t border-dashed border-black/30" />
-            <div className="space-y-1 text-[14px] tabular-nums">
-              <div className="flex justify-between"><span>Subtotal:</span><span>{fmt(selectedSale.subtotal)}</span></div>
-              <div className="flex justify-between"><span>VAT ({selectedSale.vatRate ?? settings?.vatRate ?? 0}%):</span><span>{fmt(selectedSale.vatAmount)}</span></div>
-              {selectedSale.discount > 0 && <div className="flex justify-between text-red-600 font-bold"><span>Discount:</span><span>- {fmt(selectedSale.discount)}</span></div>}
-              <div className="flex justify-between font-black text-[16px] border-t border-dashed border-black/30 pt-1 mt-1">
-                <span>GRAND TOTAL:</span><span>{fmt(selectedSale.grandTotal)}</span>
-              </div>
-            </div>
-            <div className="border-t border-dashed border-black/30" />
-            <div className="flex justify-between text-[14px]">
-              <span>Payment:</span><span className="font-bold uppercase">{selectedSale.paymentMethod}</span>
-            </div>
-            {selectedSale.status === 'refunded' && (
-              <div className="border-t border-dashed border-red-300 pt-1 text-red-600 font-bold text-center">
-                *** REFUNDED ***
-                {selectedSale.refundReason && <p className="font-normal text-[14px]">{selectedSale.refundReason}</p>}
-              </div>
-            )}
-          </div>
+          <ReceiptPaper sale={selectedSale} settings={settings} printable />
         </div>
       </div>
     )}

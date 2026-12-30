@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { useTheme, COLOR_PRESETS, resolveColorName } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
+import ReceiptPaper from '../components/checkout/ReceiptPaper';
 import {
   INDUSTRIES as INDUSTRY_PROFILES,
   MODULES,
@@ -19,6 +20,7 @@ import {
   normalizeEnabledModules,
   normalizeIndustryKey,
 } from '../config/industries';
+import { getReceiptSample } from '../config/receiptSamples';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const INDUSTRIES = ['Clothing & Apparel','Grocery & Supermarket','Electronics','Pharmacy & Health','Restaurant & Food','Beauty & Cosmetics','Hardware & Construction','Bookshop & Stationery','Other'];
@@ -1127,53 +1129,23 @@ export default function Settings() {
                   {/* Live receipt preview */}
                   <div className="card p-[20px] sticky top-[24px]">
                     <h4 className="text-[14px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em] mb-[16px]">Live Preview</h4>
-                    <div 
-                      className="max-w-[240px] mx-auto bg-white text-black p-[14px] rounded-lg shadow border border-black/[0.08] space-y-[6px] tabular-nums"
-                      style={{ 
-                        fontFamily: biz.receiptFontType || 'Arial',
-                        fontSize: biz.receiptFontSize === 'small' ? '8px' : biz.receiptFontSize === 'large' ? '12px' : '10px'
+                    <ReceiptPaper
+                      sale={getReceiptSample(biz.businessType, {
+                        vatEnabled: biz.vatEnabled !== false,
+                        vatRate: biz.vatRate,
+                        branch: user?.branch || 'Main Branch',
+                      })}
+                      settings={{
+                        ...biz,
+                        currency: biz.currency || 'KES',
+                        receiptAddress: biz.receiptAddress || biz.address,
+                        receiptPhone: biz.receiptPhone || biz.phone,
+                        receiptShowTaxBreakdown: Boolean(biz.receiptShowTaxBreakdown && biz.vatEnabled !== false),
+                        receiptShowServedBy: biz.receiptShowServedBy !== false,
+                        receiptShowDateTime: biz.receiptShowDateTime !== false,
                       }}
-                    >
-                      <div className="text-center space-y-[2px]">
-                        {biz.logoUrl && biz.receiptShowLogo && <img src={biz.logoUrl} alt="logo" className="w-10 h-10 object-contain mx-auto mb-[4px]" />}
-                        <p className="font-black uppercase" style={{ fontSize: '1.2em' }}>{biz.name}</p>
-                        <p className="text-gray-600">{biz.receiptAddress || biz.address}</p>
-                        <p className="text-gray-600">Tel: {biz.receiptPhone || biz.phone}</p>
-                        <p className="text-gray-600">PIN: {biz.kraPin}</p>
-                      </div>
-                      <div className="border-t border-dashed border-gray-300" />
-                      <div className="space-y-[2px]">
-                        <div className="flex justify-between"><span>Receipt:</span><b>POS-00042</b></div>
-                        {biz.receiptShowDateTime !== false && (
-                          <div className="flex justify-between"><span>Date:</span><span>{new Date().toLocaleDateString()}</span></div>
-                        )}
-                        {biz.receiptShowServedBy !== false && (
-                          <div className="flex justify-between"><span>Cashier:</span><span>Grace W.</span></div>
-                        )}
-                      </div>
-                      <div className="border-t border-dashed border-gray-300" />
-                      <div className="space-y-[2px]">
-                        <div className="flex justify-between"><span className="flex-1 truncate">Unga 2kg</span><span className="ml-2">KES 180</span></div>
-                        <div className="flex justify-between"><span className="flex-1 truncate">Yogurt 500g</span><span className="ml-2">KES 320</span></div>
-                      </div>
-                      <div className="border-t border-dashed border-gray-300" />
-                      <div className="space-y-[2px]">
-                        {biz.receiptShowTaxBreakdown && (
-                          <>
-                            <div className="flex justify-between"><span>Subtotal:</span><span>KES 500</span></div>
-                            <div className="flex justify-between"><span>VAT ({biz.vatRate}%):</span><span>KES {(500*biz.vatRate/100).toFixed(0)}</span></div>
-                          </>
-                        )}
-                        <div className="flex justify-between font-bold border-t border-dashed pt-[2px] mt-[2px]">
-                          <span>TOTAL:</span><span>KES {(500*(1+biz.vatRate/100)).toFixed(0)}</span>
-                        </div>
-                      </div>
-                      <div className="border-t border-dashed border-gray-300" />
-                      <div className="text-center space-y-[2px] pt-[4px]">
-                        <p className="font-bold uppercase" style={{ fontSize: '0.9em' }}>{biz.receiptHeader}</p>
-                        <p className="text-gray-600" style={{ fontSize: '0.9em' }}>{biz.receiptFooter}</p>
-                      </div>
-                    </div>
+                      className="max-w-[340px] mx-auto"
+                    />
                   </div>
                 </div>
                 <SaveBar saving={saving} onSave={saveBiz} />

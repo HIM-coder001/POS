@@ -141,6 +141,9 @@ describe('Onboarding setup flow', () => {
 
     await waitForStep('Make receipts feel like yours.');
     const preview = screen.getByRole('complementary', { name: 'Receipt preview' });
+    expect(preview.textContent).toContain('Amoxicillin 500 mg');
+    expect(preview.textContent).toContain('Prescription');
+    expect(preview.textContent).not.toContain('Rice · 5 kg');
     const receiptFooter = screen.getByLabelText('Receipt footer');
     fireEvent.change(receiptFooter, { target: { value: 'Asante kwa kununua nasi!' } });
     expect(preview.textContent).toContain('Asante kwa kununua nasi!');
@@ -150,7 +153,7 @@ describe('Onboarding setup flow', () => {
     expect(api.put.mock.calls.length).toBe(putCountBeforeStaff);
 
     fireEvent.change(screen.getByLabelText('Tax rate (%)'), { target: { value: '16' } });
-    expect(preview.textContent).toContain('Tax (16%)');
+    expect(preview.textContent).toContain('VAT (16%)');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     await waitForStep(/Pharmacy is ready to open\./);
@@ -171,6 +174,34 @@ describe('Onboarding setup flow', () => {
     expect(api.put).toHaveBeenCalledWith('/auth/profile', { setupComplete: true });
     expect(authMock.updateUser).toHaveBeenCalledWith({ setupComplete: true, branch: 'Westlands Store' });
     expect(toast.success).toHaveBeenCalledWith('Workspace ready. Welcome to Duka.');
+  });
+
+  it('shows hardware goods and bulk conversions in the receipt preview', async () => {
+    renderOnboarding();
+    await waitForStep('What do you sell?');
+
+    fireEvent.click(screen.getByRole('button', { name: /Hardware/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Create your first branch.');
+    fireEvent.change(screen.getByLabelText('Branch name'), { target: { value: 'Nakuru Yard' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Choose how customers pay.');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Add your team after setup.');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Make receipts feel like yours.');
+    const preview = screen.getByRole('complementary', { name: 'Receipt preview' });
+    expect(preview.textContent).toContain('Hardware');
+    expect(preview.textContent).toContain('Cement · 50 kg');
+    expect(preview.textContent).toContain('2 bag');
+    expect(preview.textContent).toContain('= 100 kg');
+    expect(preview.textContent).toContain('Nails · 2 inch');
+    expect(preview.textContent).not.toContain('Rice · 5 kg');
+    expect(preview.textContent).not.toContain('Milk · 500 ml');
   });
 
   it('prefills saved settings and routes to the selected plan after setup', async () => {

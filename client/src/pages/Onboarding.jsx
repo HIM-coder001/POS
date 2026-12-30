@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import BrandLockup from '../components/BrandLockup';
+import ReceiptPaper from '../components/checkout/ReceiptPaper';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -14,6 +15,7 @@ import {
   INDUSTRIES, MODULES, ROLE_META, defaultModulesFor,
   normalizeEnabledModules, normalizeIndustryKey,
 } from '../config/industries';
+import { getReceiptSample } from '../config/receiptSamples';
 import toast from 'react-hot-toast';
 
 const INDUSTRY_ICONS = {
@@ -52,15 +54,6 @@ const PAYMENT_OPTIONS = [
   ['gatewaySplit', 'Split payments', 'call_split', 'Split one sale across more than one method.'],
 ];
 
-const PREVIEW_ITEMS = [
-  { name: 'Rice · 5 kg', qty: '1 × 1,250', amount: 1250 },
-  { name: 'Milk · 500 ml', qty: '2 × 110', amount: 220 },
-  { name: 'Bread · White', qty: '1 × 180', amount: 180 },
-];
-
-const formatMoney = (currency, value) =>
-  `${currency || 'KES'} ${Math.round(value).toLocaleString('en-US')}`;
-
 function StepHeader({ title, lead }) {
   return (
     <>
@@ -71,12 +64,24 @@ function StepHeader({ title, lead }) {
 }
 
 function ReceiptPreview({ form, preset }) {
-  const subtotal = PREVIEW_ITEMS.reduce((sum, item) => sum + item.amount, 0);
   const parsedRate = Number(form.vatRate);
   const safeRate = Number.isFinite(parsedRate) && parsedRate >= 0 && parsedRate <= 100 ? parsedRate : 0;
-  const tax = form.vatEnabled ? (subtotal * safeRate) / 100 : 0;
-  const total = subtotal + tax;
-  const footer = form.receiptFooter?.trim() || 'Thank you for shopping with us!';
+  const previewSettings = {
+    name: form.name?.trim() || preset?.label || 'Your business',
+    currency: form.currency || 'KES',
+    vatRate: safeRate,
+    receiptShowLogo: false,
+    receiptShowDateTime: true,
+    receiptShowServedBy: true,
+    receiptShowTaxBreakdown: form.vatEnabled,
+    receiptHeader: form.receiptHeader?.trim() || '',
+    receiptFooter: form.receiptFooter?.trim() || '',
+  };
+  const sample = getReceiptSample(form.businessType, {
+    vatEnabled: form.vatEnabled,
+    vatRate: safeRate,
+    branch: form.branch?.trim() || 'Main Branch',
+  });
 
   return (
     <aside className="setup-receipt-preview" aria-label="Receipt preview">
@@ -90,40 +95,9 @@ function ReceiptPreview({ form, preset }) {
         </div>
       </div>
 
-      <div className="setup-receipt-paper">
-        <div className="setup-receipt-items">
-          {PREVIEW_ITEMS.map((item) => (
-            <div key={item.name} className="setup-receipt-item">
-              <span className="setup-receipt-item-left">
-                {item.name}
-                <small>{item.qty}</small>
-              </span>
-              <span>{formatMoney(form.currency, item.amount)}</span>
-            </div>
-          ))}
-        </div>
+      <ReceiptPaper sale={sample} settings={previewSettings} className="setup-receipt-paper" />
 
-        <div className="setup-receipt-totals">
-          <div className="setup-receipt-row">
-            <span>Subtotal</span>
-            <span>{formatMoney(form.currency, subtotal)}</span>
-          </div>
-          {form.vatEnabled && (
-            <div className="setup-receipt-row">
-              <span>Tax ({safeRate}%)</span>
-              <span>{formatMoney(form.currency, tax)}</span>
-            </div>
-          )}
-          <div className="setup-receipt-row total">
-            <span>Total</span>
-            <span>{formatMoney(form.currency, total)}</span>
-          </div>
-        </div>
-
-        <p className="setup-receipt-footer">{footer}</p>
-      </div>
-
-      <p className="setup-receipt-note">Preview updates as you edit the tax rate and footer.</p>
+      <p className="setup-receipt-note">Preview updates as you choose a business type, tax rate and footer.</p>
     </aside>
   );
 }
@@ -137,6 +111,7 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [form, setForm] = useState({
+    name: '',
     businessType: '',
     enabledModules: [],
     branch: '',
@@ -147,7 +122,8 @@ export default function Onboarding() {
     gatewayCard: false,
     gatewayMpesa: false,
     gatewaySplit: false,
-    receiptFooter: 'Thank you for shopping with us!',
+    receiptHeader: 'Thank you for shopping with us!',
+    receiptFooter: 'Goods once sold cannot be returned. Thank you!',
     vatEnabled: true,
     vatRate: 16,
   });
@@ -188,6 +164,7 @@ export default function Onboarding() {
         const settings = data || {};
         setForm((current) => ({
           ...current,
+          name: settings.name || current.name,
           businessType: normalizeIndustryKey(settings.businessType) || current.businessType,
           enabledModules: normalizeEnabledModules(settings.businessType, settings.enabledModules),
           branch: user?.branch || current.branch,
@@ -198,7 +175,8 @@ export default function Onboarding() {
           gatewayCard: settings.gatewayCard ?? current.gatewayCard,
           gatewayMpesa: settings.gatewayMpesa ?? current.gatewayMpesa,
           gatewaySplit: settings.gatewaySplit ?? current.gatewaySplit,
-          receiptFooter: settings.receiptFooter || current.receiptFooter,
+          receiptHeader: settings.receiptHeader ?? current.receiptHeader,
+          receiptFooter: settings.receiptFooter ?? current.receiptFooter,
           vatEnabled: settings.vatEnabled ?? current.vatEnabled,
           vatRate: settings.vatRate ?? current.vatRate,
         }));
