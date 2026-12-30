@@ -11,6 +11,15 @@ import { isModuleEnabled, resolveUserPermissions } from '../config/industries';
 import { MIN_AGE_YEARS, calculateAge, dateOfBirthInput, getAgeVerificationIssue } from '../config/liquor';
 import { normalizeSerial } from '../config/serials';
 import { buildVariantCartItem, filterVariants } from '../config/variants';
+import {
+  buildBulkCartItem,
+  bulkUnitOptions,
+  formatBulkQuantity,
+  hasBulkUnits,
+  isBulkLine,
+  lineBaseQuantity,
+  maxSellableQuantity,
+} from '../config/bulkUnits';
 import { creditSaleIssue, wholesaleUnitPrice } from '../config/wholesale';
 import api from '../services/api';
 import axios from 'axios';
@@ -118,6 +127,8 @@ export default function Checkout() {
   const [serialDrafts, setSerialDrafts] = useState({});
   const [serialInputs, setSerialInputs] = useState({});
   const [variantPicker, setVariantPicker] = useState(null);
+  const [bulkPicker, setBulkPicker] = useState(null);
+  const [qtyDrafts, setQtyDrafts] = useState({});
 
   // Synchronous double-submit locks + stable idempotency/attempt refs
   const saleLockRef = useRef(false);
@@ -296,6 +307,13 @@ export default function Checkout() {
         return false;
       }
 
+      if (bulkUnitsEnabled && hasBulkUnits(p)) {
+        setBulkPicker({ product: p });
+        showScanFeedback({ name: p.name, matchedBy: data.matchedBy, status: 'select_variant' });
+        toast.success(`Select a selling unit for ${p.name}`);
+        return false;
+      }
+
       if (!data.inStock) {
         playScanSound(false);
         showScanFeedback({ name: p.name, matchedBy: data.matchedBy, status: 'out_of_stock', stock: p.stock });
@@ -392,6 +410,7 @@ export default function Checkout() {
   const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
   const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
   const wholesaleEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'wholesale');
+  const bulkUnitsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'bulk_units');
   const creditSaleIssueMessage = activePaymentMethod === 'credit'
     ? creditSaleIssue(selectedCustomer, finalGrandTotal)
     : null;
@@ -416,6 +435,10 @@ export default function Checkout() {
       void openVariantPicker(product);
       return;
     }
+    if (bulkUnitsEnabled && hasBulkUnits(product)) {
+      setBulkPicker({ product });
+      return;
+    }
     if (product.stock > 0 || !enforceStock) addItem(product);
     else toast.error('Out of stock');
   };
@@ -428,6 +451,32 @@ export default function Checkout() {
     addItem(buildVariantCartItem(variantPicker.product, variant));
     setVariantPicker(null);
   };
+  const handleBulkSelect = (unit) => {
+    if (!bulkPicker) return;
+    const { product } = bulkPicker;
+    const stock = Number(product.stock) || 0;
+    const maxQty = unit.isBase ? stock : Math.floor((stock + 1e-9) / unit.factor);
+    if (enforceStock && maxQty < 1) {
+      toast.error('Out of stock');
+      return;
+    }
+    addItem(buildBulkCartItem(product, unit.isBase ? '' : unit.name));
+    setBulkPicker(null);
+  };
+  const handleQtyInput = (item, raw) => {
+    setQtyDrafts(prev => ({ ...prev, [item._id]: raw }));
+    if (raw === '') return;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) return;
+    if (item.bulkIsPack && !Number.isInteger(value)) return;
+    updateQty(item._id, value);
+  };
+  const clearQtyDraft = (id) => setQtyDrafts(prev => {
+    if (!(id in prev)) return prev;
+    const next = { ...prev };
+    delete next[id];
+    return next;
+  });
   const trackedSerialItems = serialsEnabled ? items.filter(item => item.trackSerials === true) : [];
   const getSerialDrafts = (productId) => serialDrafts[productId] || [];
   const getSerialIssue = (item) => {
@@ -600,9 +649,10 @@ export default function Checkout() {
   };
 
   const buildSaleItems = () => items.map(i => ({
-    productId: i.variantId ? i.productId : i._id,
+    productId: (i.variantId || isBulkLine(i)) ? i.productId : i._id,
     quantity: i.quantity,
     ...(i.variantId ? { variantId: i.variantId } : {}),
+    ...(i.unitName ? { unitName: i.unitName } : {}),
     ...(serialsEnabled && i.trackSerials === true && (serialDrafts[i._id] || []).length
       ? { serials: serialDrafts[i._id] }
       : {}),
@@ -1434,6 +1484,9 @@ export default function Checkout() {
                 </div>
               ) : items.map(item => {
                 const { unitPrice: cartUnitPrice, tier: cartWholesaleTier } = wholesaleUnitPrice(item, wholesaleEnabled);
+                const bulkLine = isBulkLine(item);
+                const maxQty = maxSellableQuantity(item);
+                const atMax = enforceStock && item.quantity >= maxQty - 1e-9;
                 return (
                 <div key={item._id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-surface-container-low transition-colors group animate-fade-in">
                   {/* Thumbnail */}
@@ -1452,7 +1505,9 @@ export default function Checkout() {
                       <p className="text-[12px] text-muted truncate leading-tight">{item.variantLabel}</p>
                     )}
                     <div className="flex items-center gap-[6px] mt-0.5">
-                      <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">{fmt(cartUnitPrice)}</p>
+                      <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">
+                        {fmt(cartUnitPrice)}{bulkLine && item.bulkUnitName ? ` / ${item.bulkUnitName}` : ''}
+                      </p>
                       {cartWholesaleTier && (
                         <>
                           <span className="text-[12px] text-outline font-mono tabular-nums line-through">{fmt(item.price)}</span>
@@ -1476,23 +1531,55 @@ export default function Checkout() {
                       {serialsEnabled && item.trackSerials === true && (
                         <span className="text-[11px] font-extrabold uppercase tracking-wide text-primary bg-primary/10 px-1.5 py-[1px] rounded-full">SN</span>
                       )}
-                      {enforceStock && item.quantity >= item.stock && (
+                      {bulkLine && (
+                        <span
+                          data-testid="bulk-unit-badge"
+                          className="text-[11px] font-extrabold uppercase tracking-wide text-primary bg-primary/10 px-1.5 py-[1px] rounded-full"
+                        >
+                          {item.bulkIsPack ? item.bulkUnitName : 'BULK'}
+                        </span>
+                      )}
+                      {atMax && (
                         <span className="text-[14px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
                       )}
                     </div>
+                    {bulkLine && item.bulkIsPack && (
+                      <p data-testid="bulk-base-qty" className="text-[12px] text-muted leading-tight">
+                        = {formatBulkQuantity(lineBaseQuantity(item))} {item.bulkBaseUnit} stock
+                      </p>
+                    )}
                   </div>
                   {/* Qty controls */}
                   <div className="flex items-center gap-1 bg-surface-container rounded-lg p-1 flex-shrink-0">
                     <button
-                      onClick={() => item.quantity > 1 ? updateQty(item._id, item.quantity - 1) : removeItem(item._id)}
+                      onClick={() => item.quantity > 1 ? updateQty(item._id, round2(item.quantity - 1)) : removeItem(item._id)}
                       className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[15px] font-bold leading-none">
                       −
                     </button>
-                    <span className="w-6 text-center text-[15px] font-bold tabular-nums text-on-surface">{item.quantity}</span>
+                    {bulkLine && !item.bulkIsPack ? (
+                      <input
+                        aria-label={`Quantity in ${item.bulkUnitName} for ${item.name}`}
+                        type="number"
+                        step="any"
+                        min="0.001"
+                        inputMode="decimal"
+                        value={qtyDrafts[item._id] ?? item.quantity}
+                        onChange={e => handleQtyInput(item, e.target.value)}
+                        onBlur={() => clearQtyDraft(item._id)}
+                        className="w-12 bg-surface text-center text-[14px] font-bold tabular-nums text-on-surface rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    ) : (
+                      <span className="min-w-6 px-1 text-center text-[15px] font-bold tabular-nums text-on-surface leading-none">
+                        {item.quantity}
+                        {bulkLine && item.bulkUnitName && (
+                          <span className="block text-[11px] font-medium text-muted leading-tight">{item.bulkUnitName}</span>
+                        )}
+                      </span>
+                    )}
                     <button
                       onClick={() => updateQty(item._id, item.quantity + 1)}
-                      disabled={enforceStock && item.quantity >= item.stock}
-                      title={enforceStock && item.quantity >= item.stock ? `Max stock: ${item.stock}` : ''}
+                      disabled={atMax}
+                      title={atMax ? `Max stock: ${formatBulkQuantity(maxQty)}${item.bulkUnitName ? ` ${item.bulkUnitName}` : ''}` : ''}
                       className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[15px] font-bold leading-none disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:hover:text-primary">
                       +
                     </button>
@@ -2030,6 +2117,60 @@ export default function Checkout() {
         )}
       </Modal>
 
+      {/* Bulk / fractional unit picker modal */}
+      <Modal
+        open={Boolean(bulkPicker)}
+        onClose={() => setBulkPicker(null)}
+        title={bulkPicker ? `Select selling unit — ${bulkPicker.product.name}` : 'Select selling unit'}
+      >
+        {bulkPicker && (() => {
+          const product = bulkPicker.product;
+          const stock = Number(product.stock) || 0;
+          const baseUnit = String(product.unit || 'unit').trim() || 'unit';
+          return (
+            <div className="space-y-3">
+              <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+                {bulkUnitOptions(product).map(unit => {
+                  const maxQty = unit.isBase ? stock : Math.floor((stock + 1e-9) / unit.factor);
+                  const outOfStock = enforceStock && maxQty < 1;
+                  return (
+                    <button
+                      key={unit.isBase ? '__base' : unit.name}
+                      type="button"
+                      onClick={() => handleBulkSelect(unit)}
+                      disabled={outOfStock}
+                      aria-label={`Select ${unit.isBase ? baseUnit : unit.name}`}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold text-ink">
+                          {unit.isBase ? `${baseUnit} (base unit)` : unit.name}
+                        </span>
+                        <span className="block truncate text-[12px] text-muted">
+                          {unit.isBase
+                            ? 'Sell any quantity, including fractions'
+                            : `1 ${unit.name} = ${formatBulkQuantity(unit.factor)} ${unit.baseUnit}`}
+                          {' · '}
+                          {outOfStock
+                            ? 'Out of stock'
+                            : `${formatBulkQuantity(maxQty)} ${unit.isBase ? baseUnit : unit.name} available`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[14px] font-bold text-primary">
+                        {fmt(unit.price)}{unit.isBase ? '' : ` / ${unit.name}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[12px] text-muted">
+                Stock is tracked in {baseUnit}. Pack sales deduct {baseUnit} stock by the unit factor.
+              </p>
+            </div>
+          );
+        })()}
+      </Modal>
+
       {/* Quick Add Customer Modal */}
       {showAddCustomerModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -2140,7 +2281,9 @@ export default function Checkout() {
                       <div className="max-h-24 overflow-y-auto space-y-1 mt-1 pr-1">
                         {sale.items.map(item => (
                           <div key={item._id} className="flex justify-between text-[14px] font-mono tabular-nums text-on-surface-variant">
-                            <span className="truncate max-w-[200px]">{item.name} x{item.quantity}</span>
+                            <span className="truncate max-w-[200px]">
+                              {item.name} x{formatBulkQuantity(item.quantity)}{item.bulkUnitName ? ` ${item.bulkUnitName}` : ''}
+                            </span>
                             <span>{fmt(round2(wholesaleUnitPrice(item, wholesaleEnabled).unitPrice * item.quantity))}</span>
                           </div>
                         ))}

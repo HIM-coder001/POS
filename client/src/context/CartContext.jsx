@@ -5,7 +5,8 @@ import toast from 'react-hot-toast';
 import { useSettings } from './SettingsContext';
 import { useAuth } from './AuthContext';
 import { requestManagerOverride } from '../lib/managerOverride';
-import { round2 } from '../lib/money';
+import { round2, roundQuantity } from '../lib/money';
+import { formatBulkQuantity, isBulkLine, maxSellableQuantity } from '../config/bulkUnits';
 import { isModuleEnabled } from '../config/industries';
 import { wholesaleUnitPrice } from '../config/wholesale';
 
@@ -22,6 +23,12 @@ const readLS = (key, fallback) => {
 /** Safely write to localStorage — silently fails if storage is full */
 const writeLS = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { return; }
+};
+
+const stockLimitMessage = (item) => {
+  const maxQty = maxSellableQuantity(item);
+  const unitLabel = item.bulkUnitName || (maxQty === 1 ? 'unit' : 'units');
+  return `Only ${formatBulkQuantity(maxQty)} ${unitLabel} in stock for "${item.name}"`;
 };
 
 export const CartProvider = ({ children }) => {
@@ -90,10 +97,8 @@ export const CartProvider = ({ children }) => {
     const enforceStock = settings?.preventOverselling !== false;
 
     if (existing) {
-      if (enforceStock && existing.quantity >= product.stock) {
-        toast.error(
-          `Max stock reached — only ${product.stock} unit${product.stock !== 1 ? 's' : ''} available for "${product.name}"`
-        );
+      if (enforceStock && existing.quantity + 1 > maxSellableQuantity(existing)) {
+        toast.error(stockLimitMessage(existing));
         return;
       }
       const newQty = existing.quantity + 1;
@@ -119,19 +124,23 @@ export const CartProvider = ({ children }) => {
 
   // ── updateQty ─────────────────────────────────────────────────────────────
   const updateQty = useCallback(async (id, qty) => {
-    if (qty < 1) return;
+    const nextQty = Number(qty);
+    if (!Number.isFinite(nextQty) || nextQty <= 0) return;
     const current = itemsRef.current;
     const item = current.find(i => i._id === id);
     if (!item) return;
 
-    if (qty < item.quantity && !(await approveRemoval())) return;
+    const normalizedQty = isBulkLine(item) && !item.bulkIsPack ? roundQuantity(nextQty) : nextQty;
+    if (item.bulkIsPack && !Number.isInteger(normalizedQty)) return;
 
-    if (checkStock && qty > item.stock) {
-      toast.error(`Only ${item.stock} unit${item.stock !== 1 ? 's' : ''} in stock for "${item.name}"`);
+    if (normalizedQty < item.quantity && !(await approveRemoval())) return;
+
+    if (checkStock && normalizedQty > maxSellableQuantity(item) + 1e-9) {
+      toast.error(stockLimitMessage(item));
       return;
     }
 
-    itemsRef.current = current.map(i => i._id === id ? { ...i, quantity: qty } : i);
+    itemsRef.current = current.map(i => i._id === id ? { ...i, quantity: normalizedQty } : i);
     setItems(itemsRef.current);
     writeLS(cartKey, itemsRef.current);
   }, [approveRemoval, cartKey, checkStock]);

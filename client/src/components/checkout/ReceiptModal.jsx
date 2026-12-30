@@ -1,5 +1,6 @@
 import { formatDob, formatVerifiedAt } from '../../config/liquor';
 import { formatSerialDate } from '../../config/serials';
+import { formatBulkQuantity } from '../../config/bulkUnits';
 
 const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
 
@@ -112,7 +113,14 @@ export default function ReceiptModal({
                       <div className="truncate text-[12px] text-gray-600 print:text-black">{item.variant.label}</div>
                     )}
                   </td>
-                  <td className="py-unit text-center">{item.quantity}</td>
+                  <td className="py-unit text-center">
+                    <span>{formatBulkQuantity(item.quantity)}{item.bulkUnit?.name ? ` ${item.bulkUnit.name}` : ''}</span>
+                    {item.bulkUnit?.baseQuantity !== undefined && Number(item.bulkUnit?.factor) > 1 && (
+                      <div className="text-[12px] text-gray-600 print:text-black">
+                        = {formatBulkQuantity(item.bulkUnit.baseQuantity)} {item.bulkUnit.baseUnit}
+                      </div>
+                    )}
+                  </td>
                   <td className="py-unit text-right font-mono">{fmt(item.subtotal)}</td>
                 </tr>
               ))}

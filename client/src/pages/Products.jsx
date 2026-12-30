@@ -61,6 +61,7 @@ export default function Products() {
   const ageVerificationEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'age_verification');
   const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
   const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
+  const bulkUnitsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'bulk_units');
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -85,6 +86,7 @@ export default function Products() {
     name: '', sku: '', category: 'Groceries', price: '', costPrice: '',
     stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '',
     requiresPrescription: false, ageRestricted: false, trackSerials: false, warrantyMonths: '',
+    bulkUnits: [],
   });
 
   // Categories tab state
@@ -336,7 +338,7 @@ export default function Products() {
   const openAdd = () => {
     setEditProduct(null);
     stagedImageIdsRef.current = [];
-    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
+    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload', bulkUnits: [] });
     setShowModal(true);
   };
 
@@ -407,7 +409,7 @@ export default function Products() {
   const openEdit = (p) => {
     setEditProduct(p);
     stagedImageIdsRef.current = [];
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, trackSerials: p.trackSerials === true, hasVariants: p.hasVariants === true, warrantyMonths: p.warrantyMonths ?? '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
+    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, trackSerials: p.trackSerials === true, hasVariants: p.hasVariants === true, warrantyMonths: p.warrantyMonths ?? '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload', bulkUnits: (p.bulkUnits || []).map(unit => ({ name: unit.name ?? '', factor: String(unit.factor ?? ''), price: String(unit.price ?? '') })) });
     setShowModal(true);
   };
 
@@ -492,8 +494,21 @@ export default function Products() {
         setForm(p => ({ ...p, image: imageUrl, imagePublicId, urlDraft: imageUrl, imageUploading: false }));
       }
 
+      const bulkUnits = (form.bulkUnits || [])
+        .filter(row => (
+          String(row.name || '').trim()
+          || String(row.factor ?? '').trim() !== ''
+          || String(row.price ?? '').trim() !== ''
+        ))
+        .map(row => ({
+          name: String(row.name || '').trim(),
+          factor: Number(row.factor),
+          price: Number(row.price),
+        }));
+
       const body = {
         ...form,
+        bulkUnits,
         price: Number(form.price),
         costPrice: Number(form.costPrice),
         stock: Number(form.stock),
@@ -784,6 +799,9 @@ export default function Products() {
                                 <span className="min-w-0 truncate font-semibold">{p.name}</span>
                                 {p.hasVariants === true && (
                                   <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-primary">VAR</span>
+                                )}
+                                {Array.isArray(p.bulkUnits) && p.bulkUnits.length > 0 && (
+                                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-primary">BULK</span>
                                 )}
                               </div>
                             </td>
@@ -1088,6 +1106,101 @@ export default function Products() {
                     <span className="block text-[13px] text-muted">Checkout requires choosing an active variant for this product. Add and adjust variants on the Variants page.</span>
                   </span>
                 </label>
+              )}
+              {bulkUnitsEnabled && (
+                <div className="rounded-lg border border-line bg-surface-low px-3 py-2.5 space-y-2 sm:col-span-2" data-testid="bulk-units-section">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[14px] font-semibold text-ink">Bulk &amp; fractional units</p>
+                      <p className="text-[13px] text-muted">
+                        Stock is tracked in {form.unit || 'unit'}. Add packs like Bag (50 kg) with their own price; checkout can also sell fractional {form.unit || 'unit'}.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setForm(p => ({
+                        ...p,
+                        bulkUnits: [...(p.bulkUnits || []), { name: '', factor: '', price: '' }],
+                      }))}
+                      className="btn-secondary text-[13px] px-3 py-1.5 shrink-0"
+                    >
+                      Add unit
+                    </button>
+                  </div>
+                  {(form.bulkUnits || []).length === 0 ? (
+                    <p className="text-[13px] text-muted">No pack units configured.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(form.bulkUnits || []).map((row, index) => (
+                        <div key={index} className="grid grid-cols-12 gap-2 items-end">
+                          <div className="col-span-5">
+                            <label className="label" htmlFor={`bulk-unit-name-${index}`}>Unit name</label>
+                            <input
+                              id={`bulk-unit-name-${index}`}
+                              value={row.name}
+                              placeholder="e.g. Bag"
+                              onChange={e => setForm(p => ({
+                                ...p,
+                                bulkUnits: (p.bulkUnits || []).map((u, i) => (i === index ? { ...u, name: e.target.value } : u)),
+                              }))}
+                              className="input"
+                            />
+                          </div>
+                          <div className="col-span-3">
+                            <label className="label" htmlFor={`bulk-unit-factor-${index}`}>
+                              Factor ({form.unit || 'unit'} per unit)
+                            </label>
+                            <input
+                              id={`bulk-unit-factor-${index}`}
+                              type="number"
+                              min="0.000001"
+                              step="any"
+                              value={row.factor}
+                              placeholder="50"
+                              onChange={e => setForm(p => ({
+                                ...p,
+                                bulkUnits: (p.bulkUnits || []).map((u, i) => (i === index ? { ...u, factor: e.target.value } : u)),
+                              }))}
+                              className="input font-mono tabular-nums"
+                            />
+                          </div>
+                          <div className="col-span-3">
+                            <label className="label" htmlFor={`bulk-unit-price-${index}`}>Price (KES)</label>
+                            <input
+                              id={`bulk-unit-price-${index}`}
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={row.price}
+                              placeholder="3500"
+                              onChange={e => setForm(p => ({
+                                ...p,
+                                bulkUnits: (p.bulkUnits || []).map((u, i) => (i === index ? { ...u, price: e.target.value } : u)),
+                              }))}
+                              className="input font-mono tabular-nums"
+                            />
+                          </div>
+                          <div className="col-span-1">
+                            <button
+                              type="button"
+                              aria-label={`Remove unit ${index + 1}`}
+                              onClick={() => setForm(p => ({
+                                ...p,
+                                bulkUnits: (p.bulkUnits || []).filter((_, i) => i !== index),
+                              }))}
+                              className="btn-secondary w-full justify-center px-2 py-2 text-outline hover:text-error"
+                            >
+                              <span className="material-symbols-outlined text-[18px] leading-none">close</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      <p className="text-[12px] text-muted">
+                        The Sell Price is per 1 {form.unit || 'unit'} (the base unit). Pack prices are per 1 pack unit.
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
                 </div>
               </section>

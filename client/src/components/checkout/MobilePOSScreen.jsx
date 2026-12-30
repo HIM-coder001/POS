@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CATEGORIES, fmt } from '../../pages/Checkout';
 import { cloudinaryCard } from '../../lib/image';
+import { isModuleEnabled } from '../../config/industries';
+import { formatBulkQuantity } from '../../config/bulkUnits';
 
 /**
  * MobilePOSScreen
@@ -36,6 +38,7 @@ export default function MobilePOSScreen({
   onProductSelect,
 }) {
   const navigate = useNavigate();
+  const bulkUnitsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'bulk_units');
 
   // Tracks navigator.onLine so the Top_Bar and Cart_Summary_Bar can reflect
   // connectivity status. Initialised synchronously to avoid a flash of the
@@ -224,6 +227,10 @@ export default function MobilePOSScreen({
           ) : (
             products.map((p) => {
               const cartEntry = items.find((i) => i._id === p._id);
+              const bulkQty = items
+                .filter((i) => i.bulkUnitName && i.productId === p._id)
+                .reduce((sum, i) => sum + i.quantity, 0);
+              const isBulkProduct = bulkUnitsEnabled && Array.isArray(p.bulkUnits) && p.bulkUnits.length > 0;
               const isOutOfStock = p.stock === 0;
               const isLowStock = p.stock > 0 && p.stock <= p.reorderLevel;
               return (
@@ -255,12 +262,12 @@ export default function MobilePOSScreen({
                       </span>
                     )}
 
-                    {cartEntry && (
+                    {(cartEntry || bulkQty > 0) && (
                       <span
                         className="absolute right-1.5 top-1.5 min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[14px] font-bold text-on-primary"
                         style={{ backgroundColor: 'var(--color-primary)' }}
                       >
-                        {cartEntry.quantity}
+                        {bulkQty > 0 ? (bulkQty > 999 ? '999+' : formatBulkQuantity(bulkQty)) : cartEntry.quantity}
                       </span>
                     )}
 
@@ -285,6 +292,9 @@ export default function MobilePOSScreen({
                       )}
                       {p.ageRestricted && (
                         <span className="flex-shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-800">18+</span>
+                      )}
+                      {isBulkProduct && (
+                        <span className="flex-shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-primary">Bulk</span>
                       )}
                     </div>
                     <p className="text-on-surface-variant text-[15px]">{p.stock} in stock</p>
