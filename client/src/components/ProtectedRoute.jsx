@@ -17,19 +17,22 @@ export default function ProtectedRoute({ children, allowedRoles, permission, mod
   const enabledModules = normalizeEnabledModules(settings?.businessType, settings?.enabledModules);
   const restaurantEnabled = enabledModules.includes('restaurant');
   const pharmacyEnabled = enabledModules.includes('pharmacy');
+  const servicesEnabled = enabledModules.includes('services');
   const defaultPath = permissions.includes('dashboard')
     ? '/dashboard'
     : user?.role === 'waiter' && restaurantEnabled && permissions.includes('restaurant_orders')
       ? '/restaurant/orders'
       : user?.role === 'pharmacist' && pharmacyEnabled && permissions.includes('pharmacy_dispense')
         ? '/pharmacy'
-        : permissions.includes('pos') && enabledModules.includes('pos')
-          ? '/checkout'
-          : permissions.includes('restaurant_kitchen') && restaurantEnabled
-            ? '/restaurant/kitchen'
-            : permissions.includes('restaurant_orders') && restaurantEnabled
-              ? '/restaurant/orders'
-              : '/profile';
+        : user?.role === 'stylist' && servicesEnabled && permissions.includes('services_manage')
+          ? '/services/appointments'
+          : permissions.includes('pos') && enabledModules.includes('pos')
+            ? '/checkout'
+            : permissions.includes('restaurant_kitchen') && restaurantEnabled
+              ? '/restaurant/kitchen'
+              : permissions.includes('restaurant_orders') && restaurantEnabled
+                ? '/restaurant/orders'
+                : '/profile';
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
     return <Navigate to={defaultPath} replace />;

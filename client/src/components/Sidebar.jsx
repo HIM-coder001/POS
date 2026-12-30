@@ -8,12 +8,12 @@ import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
 import {
-  Activity, ArrowRight, BarChart3, BookOpen, Boxes, Building2, ChefHat, ChevronDown, CircleUserRound, ClipboardList,
+  Activity, ArrowRight, BarChart3, BookOpen, Boxes, Building2, CalendarDays, ChefHat, ChevronDown, CircleUserRound, ClipboardList, Clock,
   CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, MonitorSmartphone, Package, PanelLeftClose, PanelLeftOpen, Pill,
-  Plus, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
+  Plus, ReceiptText, Scissors, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, event: CalendarDays, content_cut: Scissors, schedule: Clock, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -60,6 +60,14 @@ const NAV = [
     title: 'Liquor',
     items: [
       { to: '/liquor', icon: 'wine', label: 'Age Verification', permission: 'sales_view', module: 'age_verification' },
+    ],
+  },
+  {
+    title: 'Services & Appointments',
+    items: [
+      { to: '/services/appointments', icon: 'event', label: 'Appointments', permission: 'services_manage', module: 'services' },
+      { to: '/services/catalog', icon: 'content_cut', label: 'Services', permission: 'services_manage', module: 'services' },
+      { to: '/services/staff', icon: 'schedule', label: 'Staff Schedules', permission: 'services_manage', module: 'services' },
     ],
   },
   {
@@ -144,6 +152,13 @@ const BOTTOM_TABS = {
     { to: '/transactions', icon: 'receipt_long',   label: 'Sales',    permission: 'sales_view', module: 'transactions' },
     { to: '/products',     icon: 'inventory_2',    label: 'Products', permission: 'products_view', module: 'products' },
     { to: '__more__',      icon: 'grid_view',      label: 'More' },
+  ],
+  stylist: [
+    { to: '/services/appointments', icon: 'event',         label: 'Appointments', primary: true, permission: 'services_manage', module: 'services' },
+    { to: '/services/catalog',      icon: 'content_cut',   label: 'Services',     permission: 'services_manage', module: 'services' },
+    { to: '/services/staff',        icon: 'schedule',      label: 'Staff',        permission: 'services_manage', module: 'services' },
+    { to: '/profile',               icon: 'account_circle', label: 'Profile' },
+    { to: '__more__',               icon: 'grid_view',     label: 'More' },
   ],
 };
 

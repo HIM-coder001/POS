@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowDown, ArrowUp, BarChart3, Bell, Building2, ChevronDown, CircleDollarSign, Clock,
+  ArrowDown, ArrowUp, BarChart3, Bell, Building2, CalendarDays, ChevronDown, CircleDollarSign, Clock,
   CornerDownLeft, CreditCard, Crown, FileDown, Landmark, LayoutDashboard, Loader2,
-  LogOut, MonitorSmartphone, Moon, Package, PackagePlus, Plus, ReceiptText, Search, Settings as SettingsIcon,
+  LogOut, MonitorSmartphone, Moon, Package, PackagePlus, Plus, ReceiptText, Scissors, Search, Settings as SettingsIcon,
   ShoppingBag, ShoppingCart, Sun, Truck, UserRound, Users, Warehouse, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +34,9 @@ const COMMANDS = [
   { group: 'Pages', label: 'Profile', hint: 'Your account details', icon: 'account_circle', to: '/profile', keywords: 'account user me', roles: ALL_ROLES },
   { group: 'Pages', label: 'Branches', hint: 'Outlets and branch switching', icon: 'branches', to: '/branches', keywords: 'branch outlets locations switch', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Devices', hint: 'POS terminals and device pairing', icon: 'devices', to: '/devices', keywords: 'device terminal tablet pair heartbeat', roles: MANAGER_ROLES },
+  { group: 'Pages', label: 'Appointments', hint: 'Salon booking diary and checkout', icon: 'calendar_days', to: '/services/appointments', keywords: 'appointment booking salon schedule client service', roles: MANAGER_ROLES },
+  { group: 'Pages', label: 'Service Catalog', hint: 'Salon services, durations and pricing', icon: 'scissors', to: '/services/catalog', keywords: 'service catalog salon treatments prices', roles: MANAGER_ROLES },
+  { group: 'Pages', label: 'Staff Schedules', hint: 'Stylist working hours', icon: 'schedule', to: '/services/staff', keywords: 'staff stylist schedule hours availability', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Plans', hint: 'Subscription and billing', icon: 'workspace_premium', to: '/plans', keywords: 'subscription billing plan', roles: ['admin'] },
   { group: 'Pages', label: 'Settings', hint: 'Workspace and store settings', icon: 'settings', to: '/settings', keywords: 'preferences store configuration', roles: MANAGER_ROLES },
 ];
@@ -63,6 +66,9 @@ const COMMAND_ICONS = {
   account_circle: UserRound,
   branches: Building2,
   devices: MonitorSmartphone,
+  calendar_days: CalendarDays,
+  scissors: Scissors,
+  schedule: Clock,
   workspace_premium: Crown,
   settings: SettingsIcon,
 };

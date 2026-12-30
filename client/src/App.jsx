@@ -34,6 +34,9 @@ const RestaurantOrders = lazy(() => import('./pages/RestaurantOrders'));
 const KitchenDisplay = lazy(() => import('./pages/KitchenDisplay'));
 const Pharmacy = lazy(() => import('./pages/Pharmacy'));
 const Liquor = lazy(() => import('./pages/Liquor'));
+const ServicesCatalog = lazy(() => import('./pages/ServicesCatalog'));
+const ServicesStaff = lazy(() => import('./pages/ServicesStaff'));
+const ServicesAppointments = lazy(() => import('./pages/ServicesAppointments'));
 const Branches = lazy(() => import('./pages/Branches'));
 const Devices = lazy(() => import('./pages/Devices'));
 
@@ -86,6 +89,9 @@ export default function App() {
               <Route path="/restaurant/kitchen" element={<ProtectedRoute permission="restaurant_kitchen" module="restaurant"><KitchenDisplay /></ProtectedRoute>} />
               <Route path="/pharmacy" element={<ProtectedRoute permission="pharmacy_dispense" module="pharmacy"><Pharmacy /></ProtectedRoute>} />
               <Route path="/liquor" element={<ProtectedRoute permission="sales_view" module="age_verification"><Liquor /></ProtectedRoute>} />
+              <Route path="/services/catalog" element={<ProtectedRoute permission="services_manage" module="services"><ServicesCatalog /></ProtectedRoute>} />
+              <Route path="/services/staff" element={<ProtectedRoute permission="services_manage" module="services"><ServicesStaff /></ProtectedRoute>} />
+              <Route path="/services/appointments" element={<ProtectedRoute permission="services_manage" module="services"><ServicesAppointments /></ProtectedRoute>} />
               <Route path="/products" element={<ProtectedRoute permission="products_view" module="products"><Products /></ProtectedRoute>} />
               <Route path="/inventory" element={<ProtectedRoute permission="inventory" module="inventory"><Inventory /></ProtectedRoute>} />
               <Route path="/customers" element={<ProtectedRoute permission="customers" module="customers"><Customers /></ProtectedRoute>} />
