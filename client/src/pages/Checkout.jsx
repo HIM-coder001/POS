@@ -8,6 +8,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { resolveUserPermissions } from '../config/industries';
+import { MIN_AGE_YEARS, calculateAge, dateOfBirthInput, getAgeVerificationIssue } from '../config/liquor';
 import api from '../services/api';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -81,6 +82,9 @@ export default function Checkout() {
   const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
+  const [newCustomerDob, setNewCustomerDob] = useState('');
+  const [newCustomerNationalId, setNewCustomerNationalId] = useState('');
+  const [ageIdentity, setAgeIdentity] = useState({ dateOfBirth: '', nationalId: '' });
 
   // Hold/Resume and Split payment states
   const [showHeldSalesDrawer, setShowHeldSalesDrawer] = useState(false);
@@ -285,17 +289,41 @@ export default function Checkout() {
     setSearch('');
   };
 
+  const selectCustomer = (customer) => {
+    setSelectedCustomer(customer);
+    setAgeIdentity({
+      dateOfBirth: dateOfBirthInput(customer?.dateOfBirth),
+      nationalId: customer?.nationalId || '',
+    });
+  };
+
   const handleAddCustomer = async (e) => {
     e.preventDefault();
     if (!newCustomerName || !newCustomerPhone) return toast.error('Please enter name and phone');
+    const needsAge = items.some(item => item.ageRestricted === true);
+    const nationalId = newCustomerNationalId.trim();
+    if (needsAge) {
+      if (!newCustomerDob || !nationalId) {
+        return toast.error('Enter date of birth and national ID for age-restricted sales.');
+      }
+      const age = calculateAge(newCustomerDob);
+      if (age === null || age < MIN_AGE_YEARS) {
+        return toast.error(`Customer must be at least ${MIN_AGE_YEARS} years old to purchase age-restricted items.`);
+      }
+    }
     try {
-      const { data } = await api.post('/customers', { name: newCustomerName, phone: newCustomerPhone });
+      const payload = { name: newCustomerName, phone: newCustomerPhone };
+      if (newCustomerDob) payload.dateOfBirth = newCustomerDob;
+      if (nationalId) payload.nationalId = nationalId;
+      const { data } = await api.post('/customers', payload);
       toast.success('Customer registered!');
-      setSelectedCustomer(data);
+      selectCustomer(data);
       setCustomers(prev => [data, ...prev]);
       setShowAddCustomerModal(false);
       setNewCustomerName('');
       setNewCustomerPhone('');
+      setNewCustomerDob('');
+      setNewCustomerNationalId('');
       setCustomerSearch('');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to register customer');
@@ -316,6 +344,16 @@ export default function Checkout() {
     .filter(item => item.requiresPrescription === true)
     .map(item => item.name)
     .join(', ');
+  const hasAgeRestrictedItems = items.some(item => item.ageRestricted === true);
+  const ageRestrictedItemNames = items
+    .filter(item => item.ageRestricted === true)
+    .map(item => item.name)
+    .join(', ');
+  const ageDraftCustomer = selectedCustomer
+    ? { ...selectedCustomer, dateOfBirth: ageIdentity.dateOfBirth, nationalId: ageIdentity.nationalId }
+    : null;
+  const selectedCustomerAge = selectedCustomer ? calculateAge(ageIdentity.dateOfBirth) : null;
+  const ageVerificationIssue = hasAgeRestrictedItems ? getAgeVerificationIssue(ageDraftCustomer) : null;
 
   const updatePrescription = (field) => (e) => {
     setPrescription(prev => ({ ...prev, [field]: e.target.value }));
@@ -336,12 +374,47 @@ export default function Checkout() {
     };
   };
 
+  const ensureAgeIdentitySaved = async () => {
+    if (!selectedCustomer) {
+      toast.error('Select or register a customer to verify age for age-restricted items.');
+      return null;
+    }
+    const draft = ageDraftCustomer;
+    const issue = getAgeVerificationIssue(draft);
+    if (issue) {
+      toast.error(issue);
+      return null;
+    }
+    const normalizedDob = dateOfBirthInput(ageIdentity.dateOfBirth);
+    const normalizedId = ageIdentity.nationalId.trim();
+    const dobChanged = normalizedDob !== dateOfBirthInput(selectedCustomer.dateOfBirth);
+    const idChanged = normalizedId !== String(selectedCustomer.nationalId || '').trim();
+    if (!dobChanged && !idChanged) return draft;
+    try {
+      const { data } = await api.put(`/customers/${selectedCustomer._id}`, {
+        dateOfBirth: normalizedDob,
+        nationalId: normalizedId,
+      });
+      const updated = { ...selectedCustomer, ...data, dateOfBirth: normalizedDob, nationalId: normalizedId };
+      selectCustomer(updated);
+      setCustomers(prev => prev.map(c => (c._id === updated._id ? { ...c, ...updated } : c)));
+      return updated;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save age verification identity');
+      return null;
+    }
+  };
+
   // Applies business rules before money moves: customer requirement and
   // manager approval for cashier discounts.
   const prepareSale = async () => {
     if (customerRequired && !selectedCustomer) {
       toast.error('Select or register a customer before completing this sale.');
       return null;
+    }
+    if (hasAgeRestrictedItems) {
+      const verified = await ensureAgeIdentitySaved();
+      if (!verified) return null;
     }
     if (hasPrescriptionItems) {
       if (!canDispense) {
@@ -395,6 +468,9 @@ export default function Checkout() {
     setActivePaymentMethod('cash');
     setPaymentModal(false);
     setSelectedCustomer(null);
+    setAgeIdentity({ dateOfBirth: '', nationalId: '' });
+    setNewCustomerDob('');
+    setNewCustomerNationalId('');
     setPointsRedemptionApplied(false);
     setPrescription({ patientName: '', prescriberName: '', prescriptionNumber: '', notes: '' });
     setCompletedSaleData(data);
@@ -993,6 +1069,9 @@ export default function Checkout() {
                       {p.requiresPrescription && (
                         <span className="absolute top-[6px] left-[6px] z-10 rounded-md bg-blue-600 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">Rx</span>
                       )}
+                      {p.ageRestricted && (
+                        <span className={`absolute left-[6px] z-10 rounded-md bg-amber-500 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white ${p.requiresPrescription ? 'top-[28px]' : 'top-[6px]'}`}>18+</span>
+                      )}
                       {p.stock === 0 && (
                         <div className="absolute inset-0 bg-surface-dim/80 flex items-center justify-center">
                           <span className="badge-red">Out of Stock</span>
@@ -1108,7 +1187,7 @@ export default function Checkout() {
                           <div
                             key={c._id}
                             onClick={() => {
-                              setSelectedCustomer(c);
+                              selectCustomer(c);
                               setCustomerSearch('');
                             }}
                             className="px-3 py-2 hover:bg-surface-container-high cursor-pointer flex justify-between items-center border-b border-outline-variant/30 last:border-0"
@@ -1138,6 +1217,7 @@ export default function Checkout() {
                   <button
                     onClick={() => {
                       setSelectedCustomer(null);
+                      setAgeIdentity({ dateOfBirth: '', nationalId: '' });
                       setPointsRedemptionApplied(false);
                     }}
                     className="absolute top-2 right-2 text-outline hover:text-error p-unit"
@@ -1177,6 +1257,21 @@ export default function Checkout() {
                       Will earn {Math.floor(finalGrandTotal / 10)} loyalty points
                     </div>
                   )}
+
+                  {hasAgeRestrictedItems && (
+                    <div
+                      data-testid="cart-age-status"
+                      className={`mt-xs rounded-lg px-2 py-1.5 text-[13px] font-medium ${
+                        ageVerificationIssue
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      {ageVerificationIssue
+                        ? ageVerificationIssue
+                        : `Verified: age ${selectedCustomerAge} · DOB and national ID on file`}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1207,6 +1302,9 @@ export default function Checkout() {
                       <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">{fmt(item.price)}</p>
                       {item.requiresPrescription && (
                         <span className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700 bg-blue-50 px-1.5 py-[1px] rounded-full">Rx</span>
+                      )}
+                      {item.ageRestricted && (
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-amber-700 bg-amber-50 px-1.5 py-[1px] rounded-full">18+</span>
                       )}
                       {enforceStock && item.quantity >= item.stock && (
                         <span className="text-[14px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
@@ -1288,6 +1386,9 @@ export default function Checkout() {
                   onClick={() => {
                     if (items.length === 0) return toast.error('Cart is empty');
                     if (customerRequired && !selectedCustomer) return toast.error('Select or register a customer for this sale.');
+                    if (hasAgeRestrictedItems && !selectedCustomer) {
+                      return toast.error('Select or register a customer to verify age for age-restricted items.');
+                    }
                     // auto-select first enabled payment method
                     if (enabledMethods.length > 0) setActivePaymentMethod(enabledMethods[0].id);
                     setSaleError('');
@@ -1366,6 +1467,95 @@ export default function Checkout() {
               <div className="flex-1 flex flex-col overflow-hidden min-h-0">
                 {/* Scrollable content area */}
                 <div className="flex-1 overflow-y-auto p-lg">
+                  {hasAgeRestrictedItems && (
+                    <div data-testid="age-verification-card" className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-[15px] font-bold text-ink">Age verification ({MIN_AGE_YEARS}+)</h4>
+                          <p className="mt-0.5 text-[13px] text-muted">
+                            Restricted items: {ageRestrictedItemNames}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[12px] font-bold text-amber-700 ring-1 ring-inset ring-amber-500/20">
+                          18+ required
+                        </span>
+                      </div>
+                      {!selectedCustomer ? (
+                        <>
+                          <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
+                            Select or register a customer and confirm their date of birth and national ID before selling age-restricted items.
+                          </p>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <select
+                              aria-label="Select customer for age verification"
+                              value=""
+                              onChange={e => {
+                                const customer = customers.find(c => c._id === e.target.value);
+                                if (customer) selectCustomer(customer);
+                              }}
+                              className="input flex-1"
+                            >
+                              <option value="" disabled>Select a customer…</option>
+                              {customers.map(c => (
+                                <option key={c._id} value={c._id}>{c.name} — {c.phone}</option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => setShowAddCustomerModal(true)}
+                              className="btn-secondary justify-center sm:w-auto"
+                            >
+                              Register new customer
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[13px] text-on-surface-variant">
+                            Customer: <span className="font-semibold text-on-surface">{selectedCustomer.name}</span>
+                            {selectedCustomer.phone ? ` · ${selectedCustomer.phone}` : ''}
+                          </div>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label htmlFor="age-date-of-birth" className="label">Date of birth</label>
+                              <input
+                                id="age-date-of-birth"
+                                type="date"
+                                value={ageIdentity.dateOfBirth}
+                                onChange={e => setAgeIdentity(p => ({ ...p, dateOfBirth: e.target.value }))}
+                                className="input tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="age-national-id" className="label">National ID</label>
+                              <input
+                                id="age-national-id"
+                                value={ageIdentity.nationalId}
+                                onChange={e => setAgeIdentity(p => ({ ...p, nationalId: e.target.value }))}
+                                className="input font-mono"
+                                placeholder="e.g. 12345678"
+                              />
+                            </div>
+                          </div>
+                          <p
+                            data-testid="age-verification-status"
+                            className={`rounded-lg px-3 py-2 text-[13px] font-semibold ${
+                              ageVerificationIssue
+                                ? 'bg-amber-50 text-amber-800'
+                                : 'bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            {ageVerificationIssue
+                              ? ageVerificationIssue
+                              : `Age ${selectedCustomerAge} · Verified for 18+ sale`}
+                          </p>
+                          <p className="text-[12px] text-muted">
+                            Age is calculated from date of birth as of today (East Africa Time). Details are saved to the customer and recorded on the sale audit trail.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {hasPrescriptionItems && (
                     <div className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1557,6 +1747,23 @@ export default function Checkout() {
               <input type="tel" required value={newCustomerPhone} onChange={e => setNewCustomerPhone(e.target.value)}
                 placeholder="0712345678" className="input" />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label">Date of birth{hasAgeRestrictedItems ? ' *' : ' (optional)'}</label>
+                <input type="date" value={newCustomerDob} onChange={e => setNewCustomerDob(e.target.value)}
+                  className="input tabular-nums" />
+              </div>
+              <div>
+                <label className="label">National ID{hasAgeRestrictedItems ? ' *' : ' (optional)'}</label>
+                <input value={newCustomerNationalId} onChange={e => setNewCustomerNationalId(e.target.value)}
+                  placeholder="e.g. 12345678" className="input font-mono" />
+              </div>
+            </div>
+            {hasAgeRestrictedItems && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-medium text-amber-800">
+                Age-restricted items in cart. Customer must be at least {MIN_AGE_YEARS} years old and provide date of birth and national ID.
+              </p>
+            )}
             <div className="flex gap-sm pt-sm">
               <button type="button" onClick={() => setShowAddCustomerModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
               <button type="submit" className="btn-primary flex-1 justify-center">Register</button>

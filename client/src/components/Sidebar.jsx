@@ -7,10 +7,10 @@ import api from '../services/api';
 import {
   Activity, ArrowRight, BarChart3, BookOpen, Boxes, ChefHat, ChevronDown, CircleUserRound, ClipboardList,
   CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, Pill,
-  Plus, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, X,
+  Plus, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -51,6 +51,12 @@ const NAV = [
     title: 'Pharmacy',
     items: [
       { to: '/pharmacy', icon: 'medication', label: 'Medicines & Batches', permission: 'pharmacy_dispense', module: 'pharmacy' },
+    ],
+  },
+  {
+    title: 'Liquor',
+    items: [
+      { to: '/liquor', icon: 'wine', label: 'Age Verification', permission: 'sales_view', module: 'age_verification' },
     ],
   },
   {

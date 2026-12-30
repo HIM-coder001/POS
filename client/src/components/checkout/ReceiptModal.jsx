@@ -1,3 +1,5 @@
+import { formatDob, formatVerifiedAt } from '../../config/liquor';
+
 const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
 
 export default function ReceiptModal({
@@ -183,6 +185,55 @@ export default function ReceiptModal({
                   <p className="text-[13px] text-gray-600 print:text-black">
                     Notes: {completedSaleData.prescription.notes}
                   </p>
+                )}
+              </div>
+            </>
+          )}
+
+          {completedSaleData.ageVerification && (
+            <>
+              <div className="border-t border-dashed border-black/30 my-xs" />
+              <div className="text-[14px] space-y-unit" data-testid="receipt-age-verification">
+                <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Age Verification</p>
+                <div className="flex justify-between">
+                  <span>Customer:</span>
+                  <span className="font-bold">
+                    {completedSaleData.ageVerification.customerName || completedSaleData.customerName || 'Customer'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Date of Birth:</span>
+                  <span className="tabular-nums">{formatDob(completedSaleData.ageVerification.dateOfBirth)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Age Verified:</span>
+                  <span className="font-bold tabular-nums">
+                    {completedSaleData.ageVerification.ageAtPurchase} (minimum {completedSaleData.ageVerification.minimumAge ?? 18})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>National ID:</span>
+                  <span className="font-mono">{completedSaleData.ageVerification.nationalId}</span>
+                </div>
+                {Array.isArray(completedSaleData.ageVerification.items) && completedSaleData.ageVerification.items.length > 0 && (
+                  <div className="flex justify-between gap-2">
+                    <span>Restricted Items:</span>
+                    <span className="text-right">
+                      {completedSaleData.ageVerification.items.map(item => `${item.name} ×${item.quantity}`).join(', ')}
+                    </span>
+                  </div>
+                )}
+                {completedSaleData.ageVerification.verifiedByName && (
+                  <div className="flex justify-between">
+                    <span>Verified By:</span>
+                    <span>{completedSaleData.ageVerification.verifiedByName}</span>
+                  </div>
+                )}
+                {completedSaleData.ageVerification.verifiedAt && (
+                  <div className="flex justify-between">
+                    <span>Verified At:</span>
+                    <span className="tabular-nums">{formatVerifiedAt(completedSaleData.ageVerification.verifiedAt)}</span>
+                  </div>
                 )}
               </div>
             </>

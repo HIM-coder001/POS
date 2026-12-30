@@ -278,6 +278,9 @@ export default function MobilePOSScreen({
                       {p.requiresPrescription && (
                         <span className="flex-shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-blue-700">Rx</span>
                       )}
+                      {p.ageRestricted && (
+                        <span className="flex-shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-800">18+</span>
+                      )}
                     </div>
                     <p className="text-on-surface-variant text-[15px]">{p.stock} in stock</p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
