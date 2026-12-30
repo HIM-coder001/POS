@@ -174,6 +174,24 @@ describe('products routes hardening', () => {
     expect(Product.findOneAndUpdate.mock.calls[0][1].$set.requiresPrescription).toBe(false);
   });
 
+  it('persists ageRestricted on create and update via schema whitelist', async () => {
+    const createRes = await request(app).post('/api/products').send({
+      name: 'Kenya Cane 750ml',
+      category: 'Spirits',
+      price: 1500,
+      ageRestricted: true,
+    });
+    expect(createRes.status).toBe(201);
+    expect(Product.create.mock.calls[0][0].ageRestricted).toBe(true);
+
+    Product.findOneAndUpdate.mockResolvedValueOnce(makeProduct({ ageRestricted: false }));
+    const updateRes = await request(app)
+      .put(`/api/products/${PRODUCT_ID}`)
+      .send({ ageRestricted: 'false' });
+    expect(updateRes.status).toBe(200);
+    expect(Product.findOneAndUpdate.mock.calls[0][1].$set.ageRestricted).toBe(false);
+  });
+
   it('maps duplicate SKU/barcode errors to 409', async () => {
     Product.create.mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
     const res = await request(app).post('/api/products').send({

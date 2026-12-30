@@ -17,7 +17,7 @@ const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
   'name', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
-  'requiresPrescription', 'reorderLevel', 'supplier', 'barcode', 'sku', 'stock',
+  'requiresPrescription', 'ageRestricted', 'reorderLevel', 'supplier', 'barcode', 'sku', 'stock',
 ];
 
 const pickProductFields = (source) => PRODUCT_FIELDS.reduce((result, field) => {
@@ -36,6 +36,7 @@ const productFieldsSchema = {
   unit: optionalText(50),
   vatApplicable: boolish.optional(),
   requiresPrescription: boolish.optional(),
+  ageRestricted: boolish.optional(),
   reorderLevel: optionalNumber({ min: 0, message: 'Reorder level must be non-negative' }),
   supplier: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
   barcode: optionalText(100),
@@ -235,6 +236,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
         image: product.image,
         vatApplicable: product.vatApplicable,
         requiresPrescription: product.requiresPrescription === true,
+        ageRestricted: product.ageRestricted === true,
         stockStatus: product.stockStatus,
         supplier: product.supplier,
         branch: product.branch,

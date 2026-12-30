@@ -33,6 +33,7 @@ const { claimMpesaPayment } = require('../utils/mpesaClaim');
 const { encodeCursor, decodeCursor, cursorCondition, escapeRegex } = require('../utils/pagination');
 const { dayBoundsEAT } = require('../utils/dates');
 const { startOfUtcDay } = require('../utils/pharmacy');
+const { MIN_AGE_YEARS, calculateAge } = require('../utils/age');
 const {
   objectId,
   requiredNumber,
@@ -310,6 +311,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       );
       const todayStart = startOfUtcDay();
       const prescriptionRequiredItems = [];
+      const ageRestrictedItems = [];
       const batchUsage = [];
 
       const subtotalParts = [];
@@ -329,6 +331,13 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         }
         if (product.requiresPrescription === true) {
           prescriptionRequiredItems.push(product.name);
+        }
+        if (product.ageRestricted === true) {
+          ageRestrictedItems.push({
+            product: product._id,
+            name: product.name,
+            quantity: item.quantity,
+          });
         }
 
         let itemCostPrice = round2(Number(product.costPrice) || 0);
@@ -460,6 +469,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       }
 
       let customer = null;
+      let ageVerification = null;
       let appliedPointsCents = 0;
       const grossBeforePointsCents = Math.max(0, subtotalCents + vatCents - discountCents);
 
@@ -474,6 +484,51 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           }
           appliedPointsCents = Math.min(toCents(requestedPoints), grossBeforePointsCents);
         }
+      }
+
+      if (ageRestrictedItems.length > 0) {
+        const restrictedNames = ageRestrictedItems.map((entry) => entry.name).join(', ');
+        if (!customer) {
+          throw routeError(
+            400,
+            `A customer with date of birth and national ID is required for age-restricted items: ${restrictedNames}`
+          );
+        }
+        if (!customer.dateOfBirth) {
+          throw routeError(
+            400,
+            `Customer date of birth is required for age-restricted items: ${restrictedNames}`
+          );
+        }
+        const nationalId = String(customer.nationalId || '').trim();
+        if (!nationalId) {
+          throw routeError(
+            400,
+            `Customer national ID is required for age-restricted items: ${restrictedNames}`
+          );
+        }
+        const ageAtPurchase = calculateAge(customer.dateOfBirth);
+        if (ageAtPurchase === null) {
+          throw routeError(400, 'Customer date of birth is invalid.');
+        }
+        if (ageAtPurchase < MIN_AGE_YEARS) {
+          throw routeError(
+            403,
+            `Customer must be at least ${MIN_AGE_YEARS} years old to purchase age-restricted items.`
+          );
+        }
+        ageVerification = {
+          customer: customer._id,
+          customerName: customer.name,
+          dateOfBirth: customer.dateOfBirth,
+          nationalId,
+          ageAtPurchase,
+          minimumAge: MIN_AGE_YEARS,
+          verifiedBy: req.user._id,
+          verifiedByName: req.user.name,
+          verifiedAt: new Date(),
+          items: ageRestrictedItems,
+        };
       }
 
       const appliedPointsDiscount = fromCents(appliedPointsCents);
@@ -546,6 +601,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         items: enrichedItems,
         batchUsage,
         ...(prescription ? { prescription } : {}),
+        ...(ageVerification ? { ageVerification } : {}),
         subtotal,
         vatAmount,
         vatRate,

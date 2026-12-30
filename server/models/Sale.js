@@ -36,6 +36,25 @@ const prescriptionSchema = new mongoose.Schema({
   notes: { type: String, trim: true, default: '' },
 }, { _id: false });
 
+const ageVerificationItemSchema = new mongoose.Schema({
+  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+  name: { type: String, default: '' },
+  quantity: { type: Number, required: true, min: 1 },
+}, { _id: false });
+
+const ageVerificationSchema = new mongoose.Schema({
+  customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true },
+  customerName: { type: String, default: '' },
+  dateOfBirth: { type: Date, required: true },
+  nationalId: { type: String, required: true, trim: true },
+  ageAtPurchase: { type: Number, required: true, min: 0 },
+  minimumAge: { type: Number, default: 18 },
+  verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  verifiedByName: { type: String, default: '' },
+  verifiedAt: { type: Date, default: Date.now },
+  items: { type: [ageVerificationItemSchema], default: [] },
+}, { _id: false });
+
 const saleSchema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   receiptNumber: { type: String, unique: true },
@@ -67,6 +86,7 @@ const saleSchema = new mongoose.Schema({
   ingredientUsage: { type: [ingredientUsageSchema], default: [] },
   batchUsage: { type: [batchUsageSchema], default: [] },
   prescription: { type: prescriptionSchema, default: undefined },
+  ageVerification: { type: ageVerificationSchema, default: undefined },
   status:  { type: String, enum: ['completed', 'refunded', 'voided'], default: 'completed' },
   refundedAt:   { type: Date },
   refundReason: { type: String },

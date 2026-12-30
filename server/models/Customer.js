@@ -12,6 +12,8 @@ const customerSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   phone: { type: String, required: true, trim: true },
   email: { type: String, trim: true, lowercase: true },
+  dateOfBirth: { type: Date, default: null },
+  nationalId: { type: String, default: '', trim: true },
   loyaltyPoints: { type: Number, default: 0 },
   totalSpend: { type: Number, default: 0 },
   totalVisits: { type: Number, default: 0 },

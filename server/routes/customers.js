@@ -10,8 +10,9 @@ const { emptyToUndefined, optionalNumber, pageParam, limitParam, searchParam, re
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { round2 } = require('../utils/money');
 const { escapeRegex } = require('../utils/pagination');
+const { parseDateOfBirth, isFutureDateOfBirth } = require('../utils/age');
 
-const BASE_CUSTOMER_FIELDS = ['name', 'phone', 'email', 'notes', 'creditLimit'];
+const BASE_CUSTOMER_FIELDS = ['name', 'phone', 'email', 'notes', 'creditLimit', 'dateOfBirth', 'nationalId'];
 const ADMIN_CREDIT_FIELDS = ['creditBalance', 'loyaltyPoints'];
 const MANAGER_ROLES = new Set(['admin', 'manager']);
 
@@ -20,10 +21,38 @@ const optionalEmail = z.preprocess(
   z.string().trim().email('Invalid email address').max(200).optional()
 );
 
+const optionalDateOfBirth = z.preprocess(
+  (value) => (value === '' || value === null ? undefined : value),
+  z.union([z.string(), z.date()]).optional()
+).transform((value, ctx) => {
+  if (value === undefined) return undefined;
+  const dob = parseDateOfBirth(value);
+  if (!dob) {
+    ctx.addIssue({ code: 'custom', message: 'Date of birth must be a valid date (YYYY-MM-DD)' });
+    return z.NEVER;
+  }
+  if (isFutureDateOfBirth(dob)) {
+    ctx.addIssue({ code: 'custom', message: 'Date of birth cannot be in the future' });
+    return z.NEVER;
+  }
+  if (dob.getUTCFullYear() < 1900) {
+    ctx.addIssue({ code: 'custom', message: 'Date of birth is out of range' });
+    return z.NEVER;
+  }
+  return dob;
+});
+
+const optionalNationalId = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().max(50, 'National ID must be at most 50 characters').optional()
+);
+
 const customerCreateSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(150),
   phone: z.string().trim().min(1, 'Phone is required').max(50),
   email: optionalEmail,
+  dateOfBirth: optionalDateOfBirth,
+  nationalId: optionalNationalId,
   notes: z.string().trim().max(1000).optional(),
   creditLimit: optionalNumber({ min: 0, max: 1e12 }),
   creditBalance: optionalNumber({ max: 1e12 }),
