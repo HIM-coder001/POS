@@ -1,6 +1,9 @@
+import { creditAvailable, creditSaleIssue } from '../../config/wholesale';
+
 export default function PaymentMethodBody({
   activePaymentMethod,
   finalGrandTotal,
+  selectedCustomer,
   fmt,
   mpesaStatus,
   mpesaCountdown,
@@ -32,6 +35,13 @@ export default function PaymentMethodBody({
   resetSplitMpesaState,
   splitMpesaRef,
 }) {
+  const creditIssue = activePaymentMethod === 'credit'
+    ? creditSaleIssue(selectedCustomer, finalGrandTotal)
+    : null;
+  const creditBalanceAfter = selectedCustomer
+    ? Number(selectedCustomer.creditBalance || 0) + Number(finalGrandTotal || 0)
+    : 0;
+
   return (
     <div className="flex-1 overflow-y-auto p-lg">
       <div className="space-y-md">
@@ -383,6 +393,63 @@ export default function PaymentMethodBody({
                 </span>
               )}
             </div>
+          </div>
+        )}
+
+        {activePaymentMethod === 'credit' && (
+          <div className="space-y-md animate-fade-in" data-testid="credit-sale-panel">
+            <div className="flex items-center gap-sm text-primary mb-sm">
+              <span className="material-symbols-outlined">account_balance_wallet</span>
+              <h4 className="font-bold text-[15px] uppercase tracking-wide">Charge to Wholesale Account</h4>
+            </div>
+
+            <div className="bg-surface-container p-md rounded-xl text-center">
+              <p className="text-[15px] text-on-surface-variant uppercase tracking-wider">Amount to Charge Account</p>
+              <p className="text-headline-md font-bold text-primary font-mono tabular-nums">{fmt(finalGrandTotal)}</p>
+            </div>
+
+            {selectedCustomer ? (
+              <div className="bg-surface-container-low p-md rounded-xl space-y-sm border border-outline-variant/30 text-[15px]">
+                <div className="flex justify-between gap-3">
+                  <span className="text-on-surface-variant">Account</span>
+                  <span className="font-bold text-on-surface">{selectedCustomer.name}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-on-surface-variant">Credit limit</span>
+                  <span className="font-mono tabular-nums font-semibold text-on-surface">{fmt(selectedCustomer.creditLimit)}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-on-surface-variant">Outstanding balance</span>
+                  <span className="font-mono tabular-nums font-semibold text-on-surface">{fmt(selectedCustomer.creditBalance)}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-on-surface-variant">Available credit</span>
+                  <span className="font-mono tabular-nums font-semibold text-on-surface">
+                    {fmt(Math.max(0, creditAvailable(selectedCustomer)))}
+                  </span>
+                </div>
+                {!creditIssue && (
+                  <div className="flex justify-between gap-3 border-t border-outline-variant/30 pt-sm">
+                    <span className="text-on-surface-variant">Balance after sale</span>
+                    <span className="font-mono tabular-nums font-bold text-on-surface">{fmt(creditBalanceAfter)}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-[15px] text-on-surface-variant bg-surface-container-low p-md rounded-lg border border-outline-variant/30">
+                Select a wholesale customer in the customer section to charge this sale to their credit account.
+              </p>
+            )}
+
+            {creditIssue ? (
+              <div role="alert" className="bg-red-50 border border-red-200 p-md rounded-xl text-[15px] font-semibold text-red-700">
+                {creditIssue}
+              </div>
+            ) : (
+              <p className="text-[15px] text-emerald-700 bg-emerald-50 border border-emerald-200 p-md rounded-xl">
+                This sale will be added to {selectedCustomer?.name}&apos;s credit balance.
+              </p>
+            )}
           </div>
         )}
       </div>

@@ -70,16 +70,17 @@ export const SettingsProvider = ({ children }) => {
   // Called by Settings page after a successful save so Checkout sees changes immediately
   const refreshSettings = loadSettings;
 
+  // Resolve the active module list for the selected industry profile
+  const enabledModules = normalizeEnabledModules(settings.businessType, settings.enabledModules);
+
   // Derive the enabled payment methods list for Checkout
   const enabledMethods = [
     settings.gatewayCash  && { id: 'cash',  label: 'Cash',   icon: 'payments'    },
     settings.gatewayCard  && { id: 'card',  label: 'Card',   icon: 'credit_card' },
     settings.gatewayMpesa && { id: 'mpesa', label: 'M-Pesa', icon: 'smartphone'  },
     settings.gatewaySplit && { id: 'split', label: 'Split',  icon: 'call_split'  },
+    enabledModules.includes('wholesale') && { id: 'credit', label: 'Credit', icon: 'account_balance_wallet' },
   ].filter(Boolean);
-
-  // Resolve the active module list for the selected industry profile
-  const enabledModules = normalizeEnabledModules(settings.businessType, settings.enabledModules);
 
   return (
     <SettingsContext.Provider value={{ settings, setSettings, refreshSettings, enabledMethods, enabledModules, loaded }}>

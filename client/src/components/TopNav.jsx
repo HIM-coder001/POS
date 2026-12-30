@@ -39,6 +39,7 @@ const COMMANDS = [
   { group: 'Pages', label: 'Staff Schedules', hint: 'Stylist working hours', icon: 'schedule', to: '/services/staff', keywords: 'staff stylist schedule hours availability', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Serials & Warranty', hint: 'Serial/IMEI registry and warranty lookup', icon: 'qr_code', to: '/serials', keywords: 'serial imei warranty electronics device', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Variants & Sizes', hint: 'Product variants, prices and stock', icon: 'shirt', to: '/variants', keywords: 'variant size colour color style fashion sku barcode', roles: MANAGER_ROLES },
+  { group: 'Pages', label: 'Wholesale Pricing & Credit', hint: 'Quantity price tiers and trade credit accounts', icon: 'truck', to: '/wholesale', keywords: 'wholesale tier price bulk credit account debt ledger', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Plans', hint: 'Subscription and billing', icon: 'workspace_premium', to: '/plans', keywords: 'subscription billing plan', roles: ['admin'] },
   { group: 'Pages', label: 'Settings', hint: 'Workspace and store settings', icon: 'settings', to: '/settings', keywords: 'preferences store configuration', roles: MANAGER_ROLES },
 ];
@@ -73,6 +74,7 @@ const COMMAND_ICONS = {
   schedule: Clock,
   qr_code: QrCode,
   shirt: Shirt,
+  truck: Truck,
   workspace_premium: Crown,
   settings: SettingsIcon,
 };

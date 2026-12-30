@@ -11,6 +11,7 @@ import { isModuleEnabled, resolveUserPermissions } from '../config/industries';
 import { MIN_AGE_YEARS, calculateAge, dateOfBirthInput, getAgeVerificationIssue } from '../config/liquor';
 import { normalizeSerial } from '../config/serials';
 import { buildVariantCartItem, filterVariants } from '../config/variants';
+import { creditSaleIssue, wholesaleUnitPrice } from '../config/wholesale';
 import api from '../services/api';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -390,6 +391,10 @@ export default function Checkout() {
     .join(', ');
   const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
   const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
+  const wholesaleEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'wholesale');
+  const creditSaleIssueMessage = activePaymentMethod === 'credit'
+    ? creditSaleIssue(selectedCustomer, finalGrandTotal)
+    : null;
   const openVariantPicker = useCallback(async (product) => {
     setVariantPicker({ product, variants: [], loading: true, search: '' });
     try {
@@ -632,6 +637,10 @@ export default function Checkout() {
   const completeSale = async (method, { checkoutRequestId, overrideToken } = {}) => {
     if (saleLockRef.current) return false;
     if (!items.length) { toast.error('Cart is empty'); return false; }
+    if (method === 'credit') {
+      const issue = creditSaleIssue(selectedCustomer, finalGrandTotal);
+      if (issue) { toast.error(issue); return false; }
+    }
     saleLockRef.current = true;
     try {
       const prep = await prepareSale();
@@ -1423,7 +1432,9 @@ export default function Checkout() {
                   <p className="text-[15px] font-medium">Cart is empty</p>
                   <p className="text-[15px] text-center opacity-60 max-w-[160px]">Click a product to add it here</p>
                 </div>
-              ) : items.map(item => (
+              ) : items.map(item => {
+                const { unitPrice: cartUnitPrice, tier: cartWholesaleTier } = wholesaleUnitPrice(item, wholesaleEnabled);
+                return (
                 <div key={item._id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-surface-container-low transition-colors group animate-fade-in">
                   {/* Thumbnail */}
                   <div className="h-11 w-11 rounded-lg bg-surface-container overflow-hidden border border-outline-variant flex-shrink-0">
@@ -1441,7 +1452,18 @@ export default function Checkout() {
                       <p className="text-[12px] text-muted truncate leading-tight">{item.variantLabel}</p>
                     )}
                     <div className="flex items-center gap-[6px] mt-0.5">
-                      <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">{fmt(item.price)}</p>
+                      <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">{fmt(cartUnitPrice)}</p>
+                      {cartWholesaleTier && (
+                        <>
+                          <span className="text-[12px] text-outline font-mono tabular-nums line-through">{fmt(item.price)}</span>
+                          <span
+                            data-testid="wholesale-tier-badge"
+                            className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-700 bg-emerald-50 px-1.5 py-[1px] rounded-full"
+                          >
+                            {cartWholesaleTier.minQuantity}+ wholesale
+                          </span>
+                        </>
+                      )}
                       {item.variantId && (
                         <span className="text-[11px] font-extrabold uppercase tracking-wide text-primary bg-primary/10 px-1.5 py-[1px] rounded-full">VAR</span>
                       )}
@@ -1477,10 +1499,11 @@ export default function Checkout() {
                   </div>
                   {/* Line total */}
                   <p className="text-[15px] font-mono tabular-nums font-bold text-primary w-20 text-right flex-shrink-0">
-                    {fmt(item.price * item.quantity)}
+                    {fmt(round2(cartUnitPrice * item.quantity))}
                   </p>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Footer: totals + payment — fixed, never scrolls */}
@@ -1845,6 +1868,7 @@ export default function Checkout() {
                   <PaymentMethodBody
                     activePaymentMethod={activePaymentMethod}
                     finalGrandTotal={finalGrandTotal}
+                    selectedCustomer={selectedCustomer}
                     fmt={fmt}
                     mpesaStatus={mpesaStatus}
                     mpesaCountdown={mpesaCountdown}
@@ -1932,7 +1956,11 @@ export default function Checkout() {
                           }
                           completeSale(activePaymentMethod);
                         }}
-                        disabled={completingLoading || (activePaymentMethod === 'cash' && Number(cashReceived) > 0 && Number(cashReceived) < finalGrandTotal)}
+                        disabled={
+                          completingLoading
+                          || (activePaymentMethod === 'cash' && Number(cashReceived) > 0 && Number(cashReceived) < finalGrandTotal)
+                          || (activePaymentMethod === 'credit' && Boolean(creditSaleIssueMessage))
+                        }
                         className="btn-primary flex-1 justify-center"
                       >
                         {completingLoading ? (
@@ -2113,7 +2141,7 @@ export default function Checkout() {
                         {sale.items.map(item => (
                           <div key={item._id} className="flex justify-between text-[14px] font-mono tabular-nums text-on-surface-variant">
                             <span className="truncate max-w-[200px]">{item.name} x{item.quantity}</span>
-                            <span>{fmt(item.price * item.quantity)}</span>
+                            <span>{fmt(round2(wholesaleUnitPrice(item, wholesaleEnabled).unitPrice * item.quantity))}</span>
                           </div>
                         ))}
                       </div>

@@ -6,6 +6,8 @@ import { useSettings } from './SettingsContext';
 import { useAuth } from './AuthContext';
 import { requestManagerOverride } from '../lib/managerOverride';
 import { round2 } from '../lib/money';
+import { isModuleEnabled } from '../config/industries';
+import { wholesaleUnitPrice } from '../config/wholesale';
 
 const CartContext = createContext(null);
 const CART_KEY        = 'duka_cart';
@@ -190,9 +192,14 @@ export const CartProvider = ({ children }) => {
   }, [heldKey]);
 
   // ── Derived totals (rounded to cents to match server-side sale totals) ──
-  const subtotal = round2(items.reduce((sum, i) => sum + round2(i.price * i.quantity), 0));
+  const wholesaleEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'wholesale');
+  const lineSubtotal = (item) => {
+    const { unitPrice } = wholesaleUnitPrice(item, wholesaleEnabled);
+    return round2(unitPrice * item.quantity);
+  };
+  const subtotal = round2(items.reduce((sum, i) => sum + lineSubtotal(i), 0));
   const vatableSubtotal = round2(items.reduce(
-    (sum, i) => sum + (i.vatApplicable === false ? 0 : round2(i.price * i.quantity)),
+    (sum, i) => sum + (i.vatApplicable === false ? 0 : lineSubtotal(i)),
     0
   ));
   const vatRate    = Number(settings?.vatRate ?? 0);

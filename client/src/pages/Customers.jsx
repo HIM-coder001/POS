@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
 import { ErrorBanner, Pagination } from '../components/ui';
+import { useSettings } from '../context/SettingsContext';
+import { isModuleEnabled } from '../config/industries';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
 import { formatDob } from '../config/liquor';
@@ -13,6 +15,8 @@ const TIERS = { Platinum: 'bg-purple-100 text-purple-800', Gold: 'bg-yellow-100 
 const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
 
 export default function Customers() {
+  const { settings } = useSettings();
+  const wholesaleEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'wholesale');
   const [customers, setCustomers] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -24,7 +28,7 @@ export default function Customers() {
   const [selected, setSelected] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ name: '', phone: '', email: '', notes: '', dateOfBirth: '', nationalId: '' });
+  const [form, setForm] = useState({ name: '', phone: '', email: '', notes: '', dateOfBirth: '', nationalId: '', isWholesale: false, creditLimit: '' });
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -67,15 +71,20 @@ export default function Customers() {
   const handleAdd = async (e) => {
     e.preventDefault();
     try {
+      const { isWholesale, creditLimit, ...baseForm } = form;
       const payload = {
-        ...form,
+        ...baseForm,
         dateOfBirth: form.dateOfBirth || undefined,
         nationalId: form.nationalId.trim() || undefined,
       };
+      if (wholesaleEnabled && isWholesale) {
+        payload.isWholesale = true;
+        payload.creditLimit = Number(creditLimit) || 0;
+      }
       await api.post('/customers', payload);
       toast.success('Customer added');
       setShowAdd(false);
-      setForm({ name: '', phone: '', email: '', notes: '', dateOfBirth: '', nationalId: '' });
+      setForm({ name: '', phone: '', email: '', notes: '', dateOfBirth: '', nationalId: '', isWholesale: false, creditLimit: '' });
       fetchCustomers();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
   };
@@ -130,6 +139,9 @@ export default function Customers() {
                       <div className="flex items-center gap-2">
                         <h3 className="text-[16px] font-bold text-on-surface truncate">{c.name}</h3>
                         <span className={`badge text-[14px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
+                        {c.isWholesale && (
+                          <span className="badge text-[13px] px-1.5 py-0.5 bg-emerald-100 text-emerald-800">Wholesale</span>
+                        )}
                       </div>
                       <p className="text-[15px] text-on-surface-variant/60 font-mono tabular-nums mt-0.5">{c.phone}</p>
                     </div>
@@ -223,6 +235,30 @@ export default function Customers() {
                       </span>
                     </div>
                   </div>
+                  {(selected.isWholesale || Number(selected.creditLimit) > 0) && (
+                    <div className="rounded-lg border border-line bg-surface-container-low p-4 space-y-2 text-[15px]" data-testid="customer-wholesale">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-[14px] font-bold uppercase tracking-wide text-muted">Wholesale credit account</p>
+                        <span className="text-[13px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          {selected.isWholesale ? 'Wholesale' : 'Credit limit'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <span className="text-on-surface-variant">Credit limit</span>
+                        <span className="font-mono font-medium text-on-surface tabular-nums">{fmt(selected.creditLimit)}</span>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <span className="text-on-surface-variant">Outstanding</span>
+                        <span className="font-mono font-medium text-on-surface tabular-nums">{fmt(Math.max(0, Number(selected.creditBalance) || 0))}</span>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <span className="text-on-surface-variant">Available credit</span>
+                        <span className="font-mono font-medium text-on-surface tabular-nums">
+                          {fmt(Math.max(0, Number(selected.creditLimit || 0) - Number(selected.creditBalance || 0)))}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                   {selected.creditBalance != null && (
                     <div className="flex items-center justify-between rounded-lg bg-surface-container px-4 py-3 text-[16px]">
                       <span className="text-on-surface-variant">Credit Balance</span>
@@ -271,6 +307,31 @@ export default function Customers() {
               </div>
               <div><label className="label">Email (Optional)</label><input type="email" value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))} className="input" /></div>
               <div><label className="label">Notes</label><textarea value={form.notes} onChange={e => setForm(p => ({...p, notes: e.target.value}))} className="input" rows="2" /></div>
+              {wholesaleEnabled && (
+                <>
+                  <label className="flex items-center gap-2 text-[15px] font-semibold text-on-surface cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isWholesale}
+                      onChange={e => setForm(p => ({ ...p, isWholesale: e.target.checked }))}
+                    />
+                    Wholesale customer
+                  </label>
+                  {form.isWholesale && (
+                    <div>
+                      <label className="label">Credit limit (KES)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.creditLimit}
+                        onChange={e => setForm(p => ({ ...p, creditLimit: e.target.value }))}
+                        className="input font-mono tabular-nums"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
               <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
                 <button type="button" onClick={() => setShowAdd(false)} className="btn-secondary flex-1 justify-center min-h-11">Cancel</button>
                 <button type="submit" className="btn-primary flex-1 justify-center min-h-11">Add Customer</button>

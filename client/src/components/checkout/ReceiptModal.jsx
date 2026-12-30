@@ -193,6 +193,39 @@ export default function ReceiptModal({
             )}
           </div>
 
+          {completedSaleData.creditSale && (
+            <>
+              <div className="border-t border-dashed border-black/30 my-xs" />
+              <div className="text-[14px] space-y-unit" data-testid="receipt-credit-sale">
+                <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Credit Account</p>
+                <div className="flex justify-between">
+                  <span>Account:</span>
+                  <span className="font-bold">
+                    {completedSaleData.creditSale.customerName || completedSaleData.customer?.name || 'Customer'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Charged to account:</span>
+                  <span className="font-mono">{fmt(completedSaleData.creditSale.amount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Previous balance:</span>
+                  <span className="font-mono">{fmt(completedSaleData.creditSale.balanceBefore)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>New balance:</span>
+                  <span className="font-mono font-bold">{fmt(completedSaleData.creditSale.balanceAfter)}</span>
+                </div>
+                {completedSaleData.creditSale.creditLimit !== undefined && (
+                  <div className="flex justify-between">
+                    <span>Credit limit:</span>
+                    <span className="font-mono">{fmt(completedSaleData.creditSale.creditLimit)}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
           {completedSaleData.prescription && (
             <>
               <div className="border-t border-dashed border-black/30 my-xs" />

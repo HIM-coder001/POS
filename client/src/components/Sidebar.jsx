@@ -13,7 +13,7 @@ import {
   Plus, QrCode, ReceiptText, Scissors, Settings, Shirt, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, event: CalendarDays, content_cut: Scissors, schedule: Clock, shirt: Shirt, qr_code: QrCode, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, event: CalendarDays, content_cut: Scissors, schedule: Clock, shirt: Shirt, qr_code: QrCode, truck: Truck, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -80,6 +80,12 @@ const NAV = [
     title: 'Variants & Sizes',
     items: [
       { to: '/variants', icon: 'shirt', label: 'Variants', permission: 'products_view', module: 'variants' },
+    ],
+  },
+  {
+    title: 'Wholesale',
+    items: [
+      { to: '/wholesale', icon: 'truck', label: 'Price Tiers & Credit', permission: 'wholesale_manage', module: 'wholesale' },
     ],
   },
   {
