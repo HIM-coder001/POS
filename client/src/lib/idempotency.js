@@ -21,7 +21,9 @@ export function createOrderId(prefix = 'POS') {
 export function fingerprintCart({ items, paymentMethod, customerId, discount, pointsRedeemed, splitPayments, prescription }) {
   return JSON.stringify({
     items: (items || []).map((i) => {
-      const entry = [i._id || i.productId, i.quantity];
+      const productId = i.variantId ? i.productId : (i._id || i.productId);
+      const entry = [productId, i.quantity];
+      if (i.variantId) entry.push(i.variantId);
       const serials = Array.isArray(i.serials)
         ? [...i.serials].map((s) => String(s).trim().toUpperCase()).filter(Boolean).sort()
         : [];

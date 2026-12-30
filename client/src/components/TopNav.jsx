@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowDown, ArrowUp, BarChart3, Bell, Building2, CalendarDays, ChevronDown, CircleDollarSign, Clock,
   CornerDownLeft, CreditCard, Crown, FileDown, Landmark, LayoutDashboard, Loader2,
-  LogOut, MonitorSmartphone, Moon, Package, PackagePlus, Plus, QrCode, ReceiptText, Scissors, Search, Settings as SettingsIcon,
+  LogOut, MonitorSmartphone, Moon, Package, PackagePlus, Plus, QrCode, ReceiptText, Scissors, Search, Settings as SettingsIcon, Shirt,
   ShoppingBag, ShoppingCart, Sun, Truck, UserRound, Users, Warehouse, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -38,6 +38,7 @@ const COMMANDS = [
   { group: 'Pages', label: 'Service Catalog', hint: 'Salon services, durations and pricing', icon: 'scissors', to: '/services/catalog', keywords: 'service catalog salon treatments prices', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Staff Schedules', hint: 'Stylist working hours', icon: 'schedule', to: '/services/staff', keywords: 'staff stylist schedule hours availability', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Serials & Warranty', hint: 'Serial/IMEI registry and warranty lookup', icon: 'qr_code', to: '/serials', keywords: 'serial imei warranty electronics device', roles: MANAGER_ROLES },
+  { group: 'Pages', label: 'Variants & Sizes', hint: 'Product variants, prices and stock', icon: 'shirt', to: '/variants', keywords: 'variant size colour color style fashion sku barcode', roles: MANAGER_ROLES },
   { group: 'Pages', label: 'Plans', hint: 'Subscription and billing', icon: 'workspace_premium', to: '/plans', keywords: 'subscription billing plan', roles: ['admin'] },
   { group: 'Pages', label: 'Settings', hint: 'Workspace and store settings', icon: 'settings', to: '/settings', keywords: 'preferences store configuration', roles: MANAGER_ROLES },
 ];
@@ -71,6 +72,7 @@ const COMMAND_ICONS = {
   scissors: Scissors,
   schedule: Clock,
   qr_code: QrCode,
+  shirt: Shirt,
   workspace_premium: Crown,
   settings: SettingsIcon,
 };

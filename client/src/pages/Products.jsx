@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
 import { ErrorBanner, Pagination } from '../components/ui';
@@ -49,6 +50,7 @@ function getPreviewSku(category, sku) {
 }
 
 export default function Products() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { settings } = useSettings();
   const permissions = resolveUserPermissions(user, settings);
@@ -58,6 +60,7 @@ export default function Products() {
   const pharmacyEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'pharmacy');
   const ageVerificationEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'age_verification');
   const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
+  const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -333,7 +336,7 @@ export default function Products() {
   const openAdd = () => {
     setEditProduct(null);
     stagedImageIdsRef.current = [];
-    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
+    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -404,7 +407,7 @@ export default function Products() {
   const openEdit = (p) => {
     setEditProduct(p);
     stagedImageIdsRef.current = [];
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, trackSerials: p.trackSerials === true, warrantyMonths: p.warrantyMonths ?? '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
+    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, trackSerials: p.trackSerials === true, hasVariants: p.hasVariants === true, warrantyMonths: p.warrantyMonths ?? '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -779,6 +782,9 @@ export default function Products() {
                                   )}
                                 </div>
                                 <span className="min-w-0 truncate font-semibold">{p.name}</span>
+                                {p.hasVariants === true && (
+                                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-primary">VAR</span>
+                                )}
                               </div>
                             </td>
                             <td className="px-md py-md font-mono tabular-nums text-label-sm text-outline">{p.sku || '—'}</td>
@@ -812,6 +818,17 @@ export default function Products() {
                               <div className="flex items-center justify-end gap-xs ">
                                 <button onClick={() => setBarcodeProduct(p)} title="View barcode"
                                   className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">barcode_scanner</button>
+                                {variantsEnabled && canEdit && (
+                                  <button
+                                    type="button"
+                                    onClick={() => navigate(`/variants?product=${p._id}`)}
+                                    title="Manage variants"
+                                    aria-label={`Manage variants for ${p.name}`}
+                                    className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg"
+                                  >
+                                    style
+                                  </button>
+                                )}
                                 {canEdit && <button onClick={() => openEdit(p)} title="Edit product"
                                   className="material-symbols-outlined p-xs text-outline hover:text-primary transition-colors text-lg">edit</button>}
                                 {canDelete && <button onClick={() => handleDelete(p._id)} title="Delete product"
@@ -1057,6 +1074,20 @@ export default function Products() {
                     </div>
                   )}
                 </>
+              )}
+              {variantsEnabled && (
+                <label className="flex items-start gap-2.5 rounded-lg border border-line bg-surface-low px-3 py-2.5 cursor-pointer sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={form.hasVariants === true}
+                    onChange={e => setForm(p => ({ ...p, hasVariants: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-outline text-primary"
+                  />
+                  <span>
+                    <span className="block text-[14px] font-semibold text-ink">Sell by variants (size / colour / style)</span>
+                    <span className="block text-[13px] text-muted">Checkout requires choosing an active variant for this product. Add and adjust variants on the Variants page.</span>
+                  </span>
+                </label>
               )}
                 </div>
               </section>

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
 import { EmptyState, SkeletonRows } from '../components/ui';
+import { useSettings } from '../context/SettingsContext';
+import { isModuleEnabled } from '../config/industries';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -10,6 +12,7 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 const blankLine = () => ({
   productId: '',
   productName: '',
+  variantId: '',
   quantity: 1,
   quantityReceived: 1,
   unitCost: '',
@@ -22,10 +25,13 @@ function calcLine(item) {
 }
 
 export default function Purchases() {
+  const { settings } = useSettings();
+  const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
   const [purchases, setPurchases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [suppliers, setSuppliers] = useState([]);
   const [products, setProducts] = useState([]);
+  const [variantsByProduct, setVariantsByProduct] = useState({});
   const [showForm, setShowForm] = useState(false);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [form, setForm] = useState(() => ({
@@ -107,6 +113,16 @@ export default function Purchases() {
   const addLine = () => setForm((p) => ({ ...p, items: [...p.items, blankLine()] }));
   const removeLine = (index) => setForm((p) => ({ ...p, items: p.items.length === 1 ? p.items : p.items.filter((_, i) => i !== index) }));
 
+  const loadVariants = async (productId) => {
+    if (!productId || variantsByProduct[productId]) return;
+    try {
+      const { data } = await api.get(`/variants/product/${productId}`);
+      setVariantsByProduct((prev) => ({ ...prev, [productId]: data?.variants || [] }));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load variants');
+    }
+  };
+
   const uploadAttachment = async (file) => {
     if (!file) return;
     setAttachmentBusy(true);
@@ -140,6 +156,15 @@ export default function Purchases() {
     if (form.items.some((item) => !item.productName.trim() || Number(item.quantity) < 1 || Number(item.unitCost) <= 0)) {
       return toast.error('Please complete every line item');
     }
+    const missingVariant = form.items.find((item) => {
+      const product = products.find((p) => p._id === item.productId);
+      const needsVariant = variantsEnabled && product?.hasVariants === true;
+      const receiving = Number(item.quantityReceived || 0) > 0;
+      return needsVariant && receiving && !item.variantId;
+    });
+    if (missingVariant) {
+      return toast.error(`Select a variant for "${missingVariant.productName.trim()}" before receiving stock.`);
+    }
 
     try {
       const payload = {
@@ -166,6 +191,7 @@ export default function Purchases() {
         items: form.items.map((item) => ({
           productId: item.productId || undefined,
           productName: item.productName.trim(),
+          ...(variantsEnabled && item.variantId ? { variantId: item.variantId } : {}),
           quantity: Number(item.quantity),
           quantityReceived: Number(item.quantityReceived || 0),
           unitCost: Number(item.unitCost),
@@ -371,13 +397,40 @@ export default function Purchases() {
                                 const name = e.target.value;
                                 const selected = products.find((p) => p.name === name);
                                 updateLine(index, 'productName', name);
+                                updateLine(index, 'variantId', '');
                                 if (selected) {
                                   updateLine(index, 'productId', selected._id);
                                   if (!item.unitCost) updateLine(index, 'unitCost', selected.costPrice || selected.price || 0);
+                                  if (variantsEnabled && selected.hasVariants) void loadVariants(selected._id);
                                 }
                               }}
                               placeholder="Search product"
                             />
+                            {variantsEnabled && (() => {
+                              const product = products.find((p) => p._id === item.productId);
+                              if (!product?.hasVariants) return null;
+                              const variants = variantsByProduct[product._id] || [];
+                              return (
+                                <select
+                                  aria-label={`Variant for ${product.name}`}
+                                  className="input mt-1.5"
+                                  value={item.variantId}
+                                  onFocus={() => loadVariants(product._id)}
+                                  onChange={(e) => {
+                                    updateLine(index, 'variantId', e.target.value);
+                                    const chosen = variants.find((v) => v._id === e.target.value);
+                                    if (chosen?.costPrice) updateLine(index, 'unitCost', chosen.costPrice);
+                                  }}
+                                >
+                                  <option value="">Select variant</option>
+                                  {variants.map((v) => (
+                                    <option key={v._id} value={v._id}>
+                                      {v.label} ({v.stock} in stock)
+                                    </option>
+                                  ))}
+                                </select>
+                              );
+                            })()}
                           </td>
                           <td className="px-md py-md w-[90px]"><input type="number" min="1" className="input" value={item.quantity} onChange={(e) => updateLine(index, 'quantity', e.target.value)} /></td>
                           <td className="px-md py-md w-[110px]"><input type="number" min="0" className="input" value={item.quantityReceived} onChange={(e) => updateLine(index, 'quantityReceived', e.target.value)} /></td>

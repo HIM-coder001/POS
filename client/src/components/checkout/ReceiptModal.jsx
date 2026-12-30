@@ -106,7 +106,12 @@ export default function ReceiptModal({
             <tbody>
               {completedSaleData.items.map(item => (
                 <tr key={item._id} className="align-top">
-                  <td className="py-unit max-w-[150px] truncate">{item.name}</td>
+                  <td className="py-unit max-w-[150px]">
+                    <div className="truncate">{item.name}</div>
+                    {item.variant?.label && (
+                      <div className="truncate text-[12px] text-gray-600 print:text-black">{item.variant.label}</div>
+                    )}
+                  </td>
                   <td className="py-unit text-center">{item.quantity}</td>
                   <td className="py-unit text-right font-mono">{fmt(item.subtotal)}</td>
                 </tr>

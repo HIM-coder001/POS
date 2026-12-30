@@ -10,12 +10,13 @@ import { useSettings } from '../context/SettingsContext';
 import { isModuleEnabled, resolveUserPermissions } from '../config/industries';
 import { MIN_AGE_YEARS, calculateAge, dateOfBirthInput, getAgeVerificationIssue } from '../config/liquor';
 import { normalizeSerial } from '../config/serials';
+import { buildVariantCartItem, filterVariants } from '../config/variants';
 import api from '../services/api';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { requestManagerOverride } from '../lib/managerOverride';
 import { round2, stkAmount } from '../lib/money';
-import { ErrorBanner } from '../components/ui';
+import { ErrorBanner, Modal } from '../components/ui';
 import { createIdempotencyKey, createOrderId, fingerprintCart } from '../lib/idempotency';
 import { getApiErrorMessage } from '../services/apiError';
 import { cloudinaryCard, cloudinaryThumb } from '../lib/image';
@@ -115,6 +116,7 @@ export default function Checkout() {
   });
   const [serialDrafts, setSerialDrafts] = useState({});
   const [serialInputs, setSerialInputs] = useState({});
+  const [variantPicker, setVariantPicker] = useState(null);
 
   // Synchronous double-submit locks + stable idempotency/attempt refs
   const saleLockRef = useRef(false);
@@ -259,6 +261,40 @@ export default function Checkout() {
       const { data } = await api.get(`/products/scan/${encodeURIComponent(term)}`);
       const p = data.product;
 
+      if (data.variant && data.variant.variantId) {
+        if (!data.inStock) {
+          playScanSound(false);
+          const variantName = `${p.name}${data.variant.label ? ` (${data.variant.label})` : ''}`;
+          showScanFeedback({ name: variantName, matchedBy: data.matchedBy, status: 'out_of_stock', stock: data.stock ?? p.stock });
+          toast.error(`Out of stock — ${variantName}`);
+          return false;
+        }
+        const cartItem = buildVariantCartItem(p, {
+          _id: data.variant.variantId,
+          label: data.variant.label,
+          size: data.variant.size,
+          color: data.variant.color,
+          style: data.variant.style,
+          sku: data.variant.sku || p.sku,
+          price: p.price,
+          costPrice: p.costPrice,
+          stock: data.stock ?? p.stock,
+        });
+        addItem(cartItem);
+        playScanSound(true);
+        const variantName = `${p.name}${data.variant.label ? ` (${data.variant.label})` : ''}`;
+        showScanFeedback({ name: variantName, matchedBy: data.matchedBy || 'variant', status: 'added', stock: data.stock ?? p.stock, price: p.price });
+        toast.success(`✓ Scanned & added: ${variantName}`);
+        return true;
+      }
+
+      if (variantsEnabled && p.hasVariants === true) {
+        void openVariantPicker(p);
+        showScanFeedback({ name: p.name, matchedBy: data.matchedBy, status: 'select_variant' });
+        toast.success(`Select a variant for ${p.name}`);
+        return false;
+      }
+
       if (!data.inStock) {
         playScanSound(false);
         showScanFeedback({ name: p.name, matchedBy: data.matchedBy, status: 'out_of_stock', stock: p.stock });
@@ -353,6 +389,40 @@ export default function Checkout() {
     .map(item => item.name)
     .join(', ');
   const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
+  const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
+  const openVariantPicker = useCallback(async (product) => {
+    setVariantPicker({ product, variants: [], loading: true, search: '' });
+    try {
+      const { data } = await api.get(`/variants/product/${product._id}`);
+      setVariantPicker(prev => (
+        prev && prev.product._id === product._id
+          ? { ...prev, variants: data?.variants || [], loading: false }
+          : prev
+      ));
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not load variants'));
+      setVariantPicker(prev => (
+        prev && prev.product._id === product._id ? { ...prev, loading: false } : prev
+      ));
+    }
+  }, []);
+  const handleProductSelect = (product) => {
+    if (variantsEnabled && product.hasVariants === true) {
+      void openVariantPicker(product);
+      return;
+    }
+    if (product.stock > 0 || !enforceStock) addItem(product);
+    else toast.error('Out of stock');
+  };
+  const handleVariantSelect = (variant) => {
+    if (!variantPicker) return;
+    if (enforceStock && Number(variant.stock) <= 0) {
+      toast.error('Out of stock');
+      return;
+    }
+    addItem(buildVariantCartItem(variantPicker.product, variant));
+    setVariantPicker(null);
+  };
   const trackedSerialItems = serialsEnabled ? items.filter(item => item.trackSerials === true) : [];
   const getSerialDrafts = (productId) => serialDrafts[productId] || [];
   const getSerialIssue = (item) => {
@@ -525,8 +595,9 @@ export default function Checkout() {
   };
 
   const buildSaleItems = () => items.map(i => ({
-    productId: i._id,
+    productId: i.variantId ? i.productId : i._id,
     quantity: i.quantity,
+    ...(i.variantId ? { variantId: i.variantId } : {}),
     ...(serialsEnabled && i.trackSerials === true && (serialDrafts[i._id] || []).length
       ? { serials: serialDrafts[i._id] }
       : {}),
@@ -959,6 +1030,7 @@ export default function Checkout() {
     c.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
     c.phone.includes(customerSearch)
   );
+  const pickerVariants = filterVariants(variantPicker?.variants || [], variantPicker?.search || '');
 
   return (
     <div className="flex h-screen bg-canvas overflow-hidden">
@@ -983,6 +1055,7 @@ export default function Checkout() {
           setPaymentModal={setPaymentModal}
           settings={settings}
           user={user}
+          onProductSelect={handleProductSelect}
         />
       )}
       {!isMobile && (
@@ -1104,7 +1177,7 @@ export default function Checkout() {
                   <div key={i} className="rounded-xl bg-surface-container-high h-52 animate-pulse" />
                 )) : (showFavsOnly ? products.filter(p => favIds.includes(p._id)) : products).map(p => (
                   <div key={p._id}
-                    onClick={() => { if (p.stock > 0 || !enforceStock) addItem(p); else toast.error('Out of stock'); }}
+                    onClick={() => handleProductSelect(p)}
                     className={`card flex flex-col overflow-hidden cursor-pointer active:scale-95 group relative ${p.stock === 0 ? 'opacity-60' : ''}`}>
                     {/* Star button */}
                     <button
@@ -1140,9 +1213,14 @@ export default function Checkout() {
                     <div className="p-md flex flex-col flex-1">
                       <div className="flex items-center justify-between gap-1 mb-unit">
                         <p className="text-[15px] text-on-surface-variant uppercase tracking-wider">{p.category}</p>
-                        {serialsEnabled && p.trackSerials === true && (
-                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-primary">SN</span>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {serialsEnabled && p.trackSerials === true && (
+                            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-primary">SN</span>
+                          )}
+                          {variantsEnabled && p.hasVariants === true && (
+                            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-primary">VAR</span>
+                          )}
+                        </div>
                       </div>
                       <h3 className="text-body-sm font-semibold text-on-surface line-clamp-1 mb-auto">{p.name}</h3>
                       <div className="mt-sm flex items-center justify-between">
@@ -1359,8 +1437,14 @@ export default function Checkout() {
                   {/* Name + price */}
                   <div className="flex-1 min-w-0">
                     <h4 className="text-[15px] font-semibold text-on-surface truncate leading-tight">{item.name}</h4>
+                    {item.variantLabel && (
+                      <p className="text-[12px] text-muted truncate leading-tight">{item.variantLabel}</p>
+                    )}
                     <div className="flex items-center gap-[6px] mt-0.5">
                       <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">{fmt(item.price)}</p>
+                      {item.variantId && (
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-primary bg-primary/10 px-1.5 py-[1px] rounded-full">VAR</span>
+                      )}
                       {item.requiresPrescription && (
                         <span className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700 bg-blue-50 px-1.5 py-[1px] rounded-full">Rx</span>
                       )}
@@ -1865,6 +1949,58 @@ export default function Checkout() {
           </div>
         </div>
       )}
+
+      {/* Variant picker modal */}
+      <Modal
+        open={Boolean(variantPicker)}
+        onClose={() => setVariantPicker(null)}
+        title={variantPicker ? `Select variant — ${variantPicker.product.name}` : 'Select variant'}
+      >
+        {variantPicker && (
+          <div className="space-y-3">
+            <input
+              aria-label="Search variants"
+              value={variantPicker.search}
+              onChange={e => setVariantPicker(prev => (prev ? { ...prev, search: e.target.value } : prev))}
+              placeholder="Search size, colour, style or SKU"
+              className="input"
+            />
+            {variantPicker.loading ? (
+              <p className="py-6 text-center text-[14px] text-muted">Loading variants…</p>
+            ) : pickerVariants.length === 0 ? (
+              <p className="py-6 text-center text-[14px] text-muted">
+                {variantPicker.variants.length === 0
+                  ? 'No variants available for this product.'
+                  : 'No variants match your search.'}
+              </p>
+            ) : (
+              <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+                {pickerVariants.map(variant => {
+                  const outOfStock = enforceStock && Number(variant.stock) <= 0;
+                  return (
+                    <button
+                      key={variant._id}
+                      type="button"
+                      onClick={() => handleVariantSelect(variant)}
+                      disabled={outOfStock}
+                      aria-label={`Select ${variant.label}`}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold text-ink">{variant.label}</span>
+                        <span className="block truncate text-[12px] text-muted">
+                          {variant.sku || 'No SKU'} · {outOfStock ? 'Out of stock' : `${Number(variant.stock) || 0} in stock`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[14px] font-bold text-primary">{fmt(variant.price)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* Quick Add Customer Modal */}
       {showAddCustomerModal && (

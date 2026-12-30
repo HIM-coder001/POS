@@ -33,6 +33,7 @@ export default function MobilePOSScreen({
   setPaymentModal,
   settings,
   user,
+  onProductSelect,
 }) {
   const navigate = useNavigate();
 
@@ -229,7 +230,11 @@ export default function MobilePOSScreen({
                 <div
                   key={p._id}
                   onClick={() => {
-                    if (p.stock > 0 || settings?.preventOverselling === false) addItem(p);
+                    if (onProductSelect) {
+                      onProductSelect(p);
+                    } else if (p.stock > 0 || settings?.preventOverselling === false) {
+                      addItem(p);
+                    }
                   }}
                   className="rounded-xl overflow-hidden bg-surface-container-low border border-line cursor-pointer"
                 >
@@ -291,7 +296,8 @@ export default function MobilePOSScreen({
                         disabled={isOutOfStock}
                         onClick={(e) => {
                           e.stopPropagation();
-                          addItem(p);
+                          if (onProductSelect) onProductSelect(p);
+                          else addItem(p);
                         }}
                         className={`w-7 h-7 rounded-full flex items-center justify-center bg-success text-white flex-shrink-0 ${
                           isOutOfStock ? 'opacity-50 pointer-events-none' : ''
