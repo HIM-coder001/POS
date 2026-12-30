@@ -4,6 +4,7 @@ const { nextVal } = require('./AtomicCounter');
 const saleItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', default: null },
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
+  service: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceItem', default: null },
   name: String,
   sku: String,
   price: Number,
@@ -81,8 +82,9 @@ const saleSchema = new mongoose.Schema({
   customer:     { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
   customerName: String,
   branch:  { type: String, default: 'Nairobi Main Branch' },
-  source:  { type: String, enum: ['pos', 'restaurant'], default: 'pos' },
+  source:  { type: String, enum: ['pos', 'restaurant', 'service'], default: 'pos' },
   restaurantOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'RestaurantOrder', default: null },
+  appointment: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
   ingredientUsage: { type: [ingredientUsageSchema], default: [] },
   batchUsage: { type: [batchUsageSchema], default: [] },
   prescription: { type: prescriptionSchema, default: undefined },
@@ -106,6 +108,10 @@ saleSchema.index(
 saleSchema.index(
   { restaurantOrder: 1 },
   { unique: true, partialFilterExpression: { restaurantOrder: { $type: 'objectId' } } }
+);
+saleSchema.index(
+  { appointment: 1 },
+  { unique: true, partialFilterExpression: { appointment: { $type: 'objectId' } } }
 );
 
 /**
