@@ -21,14 +21,21 @@ export const DUKA_PALETTE = {
   info: '#2563EB',
 };
 
-const LEGACY_DEFAULT_COLORS = new Set(['#006b4f', '#16a34a', '#00236f']);
+const LEGACY_DEFAULT_COLORS = new Set(['#006b4f', '#00236f']);
 const LEGACY_DEFAULT_NAMES = new Set(['duka green']);
 
 /** Normalize stored/legacy default brand hexes onto the official emerald primary. */
-export function normalizeBrand(hex) {
+export function normalizeBrand(hex, name = '') {
   if (!hex) return DUKA_PALETTE.primary;
   const value = normalizeHex(hex, DUKA_PALETTE.primary);
-  return LEGACY_DEFAULT_COLORS.has(value.toLowerCase()) ? DUKA_PALETTE.primary : value;
+  const lower = value.toLowerCase();
+  if (LEGACY_DEFAULT_COLORS.has(lower)) return DUKA_PALETTE.primary;
+  // #16A34A is both a legacy default and the Emerald Green preset; only migrate
+  // it when it still carries the legacy default name.
+  if (lower === '#16a34a' && LEGACY_DEFAULT_NAMES.has(String(name).trim().toLowerCase())) {
+    return DUKA_PALETTE.primary;
+  }
+  return value;
 }
 
 export function normalizeBrandName(name) {
@@ -245,7 +252,7 @@ export const ThemeProvider = ({ children }) => {
     api.get('/settings')
       .then(({ data }) => {
         if (data?.brandColor) {
-          setBrandColor(normalizeBrand(data.brandColor));
+          setBrandColor(normalizeBrand(data.brandColor, data.brandColorName));
           setBrandColorName(normalizeBrandName(data.brandColorName) || 'Duka Emerald');
         }
       })

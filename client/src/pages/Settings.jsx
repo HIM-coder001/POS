@@ -1,11 +1,17 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
 import api from '../services/api';
 import toast from 'react-hot-toast';
-import { useTheme, COLOR_PRESETS, resolveColorName } from '../context/ThemeContext';
+import {
+  useTheme,
+  COLOR_PRESETS,
+  resolveColorName,
+  normalizeBrand,
+  normalizeBrandName,
+} from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import ReceiptPaper from '../components/checkout/ReceiptPaper';
@@ -249,6 +255,7 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [savingRoles, setSavingRoles] = useState(false);
   const [hexInput, setHexInput] = useState('087F5B');
+  const brandSaveTimer = useRef(null);
   const { setThemeColor } = useTheme();
   const { refreshSettings } = useSettings();
   const { user } = useAuth();
@@ -279,14 +286,45 @@ export default function Settings() {
     return { ...prev, paymentAccounts: typeof updater === 'function' ? updater(current) : updater };
   });
   const sb = (k, v) => setBiz(p => ({ ...p, [k]: v }));
-  const applyBrandColor = (hex, name = '') => {
+  const persistBrandColor = useCallback(async (hex, colorName) => {
+    try {
+      await api.put('/settings', { brandColor: hex, brandColorName: colorName });
+      refreshSettings();
+      toast.success('Brand colour saved');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not save brand colour');
+    }
+  }, [refreshSettings]);
+  const queueBrandColorSave = useCallback((hex, colorName, immediate) => {
+    if (brandSaveTimer.current) {
+      clearTimeout(brandSaveTimer.current);
+      brandSaveTimer.current = null;
+    }
+    if (immediate) {
+      persistBrandColor(hex, colorName);
+      return;
+    }
+    brandSaveTimer.current = setTimeout(() => {
+      brandSaveTimer.current = null;
+      persistBrandColor(hex, colorName);
+    }, 250);
+  }, [persistBrandColor]);
+  useEffect(() => () => {
+    if (brandSaveTimer.current) clearTimeout(brandSaveTimer.current);
+  }, []);
+  const applyBrandColor = (hex, name = '', immediate = true) => {
     const colorName = name || resolveColorName(hex, COLOR_PRESETS);
     sb('brandColor', hex);
     sb('brandColorName', colorName);
     setHexInput(hex.replace('#', ''));
     setThemeColor(hex, colorName);
+    queueBrandColorSave(hex, colorName, immediate);
   };
   const persistBiz = async (nextBiz) => {
+    if (brandSaveTimer.current) {
+      clearTimeout(brandSaveTimer.current);
+      brandSaveTimer.current = null;
+    }
     setSaving(true);
     try {
       await api.put('/settings', nextBiz);
@@ -325,18 +363,23 @@ export default function Settings() {
       .then(({ data }) => {
         if (data) {
           const normalizedType = normalizeIndustryKey(data.businessType);
+          const normalizedColor = normalizeBrand(data.brandColor, data.brandColorName);
+          const normalizedColorName = normalizeBrandName(data.brandColorName)
+            || resolveColorName(normalizedColor, COLOR_PRESETS);
           setBiz(f => ({
             ...f,
             ...data,
+            brandColor: normalizedColor,
+            brandColorName: normalizedColorName,
             businessType: normalizedType,
             enabledModules: normalizeEnabledModules(normalizedType, data.enabledModules),
             rolePermissions: data.rolePermissions || {},
             paymentAccounts: Array.isArray(data.paymentAccounts) ? data.paymentAccounts : [],
           }));
           if (data.brandColor) {
-            setThemeColor(data.brandColor, data.brandColorName || '');
-            if (/^#[0-9a-fA-F]{6}$/.test(data.brandColor)) {
-              setHexInput(data.brandColor.slice(1));
+            setThemeColor(normalizedColor, normalizedColorName);
+            if (/^#[0-9a-fA-F]{6}$/.test(normalizedColor)) {
+              setHexInput(normalizedColor.slice(1));
             }
           }
           // Load gateway toggles from DB
@@ -825,7 +868,7 @@ export default function Settings() {
                       <div>
                         <label className="label">Brand Colour</label>
                       <p className="text-[13.5px] text-on-surface-variant/60 mb-[14px]">
-                        Changes apply instantly across the entire interface — buttons, nav, highlights and more.
+                        Changes apply instantly and save automatically across the entire interface — buttons, nav, highlights and more.
                       </p>
 
                       {/* Live preview strip */}
@@ -894,7 +937,7 @@ export default function Settings() {
                               style={{ background: /^#[0-9a-fA-F]{6}$/.test(biz.brandColor) ? biz.brandColor : '#087F5B' }}>
                               <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(biz.brandColor) ? biz.brandColor : '#087F5B'}
                                 aria-label="Pick brand colour"
-                                onChange={e => applyBrandColor(e.target.value)}
+                                onChange={e => applyBrandColor(e.target.value, '', false)}
                                 className="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
                             </div>
                           </label>

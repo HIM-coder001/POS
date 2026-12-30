@@ -45,6 +45,8 @@ vi.mock('../context/ThemeContext', () => {
     COLOR_PRESETS: presets,
     resolveColorName: (hex) =>
       presets.find((preset) => preset.hex.toLowerCase() === String(hex).toLowerCase())?.name || 'Custom',
+    normalizeBrand: (hex) => /^#[0-9a-fA-F]{6}$/.test(String(hex)) ? hex : '#087F5B',
+    normalizeBrandName: (name) => name || '',
   };
 });
 
@@ -197,6 +199,40 @@ describe('Settings page', () => {
         '/settings',
         expect.objectContaining({ brandColor: '#ff0000', brandColorName: 'Custom' })
       );
+    });
+  });
+
+  it('auto-saves brand colour selections so they survive a refresh', async () => {
+    renderSettings();
+    await screen.findByLabelText('VAT Rate (%)');
+    await waitFor(() => expect(mockSetThemeColor).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: /Branding/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Navy Blue' }));
+
+    await waitFor(() => {
+      expect(api.put).toHaveBeenCalledWith('/settings', {
+        brandColor: '#0F172A',
+        brandColorName: 'Navy Blue',
+      });
+    });
+    expect(mockRefreshSettings).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Brand colour saved');
+  });
+
+  it('auto-saves custom colour input once a full hex is typed', async () => {
+    renderSettings();
+    await screen.findByLabelText('VAT Rate (%)');
+    await waitFor(() => expect(mockSetThemeColor).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: /Branding/i }));
+    fireEvent.change(screen.getByLabelText('Brand colour hex code'), { target: { value: '1e40af' } });
+
+    await waitFor(() => {
+      expect(api.put).toHaveBeenCalledWith('/settings', {
+        brandColor: '#1e40af',
+        brandColorName: 'Custom',
+      });
     });
   });
 
