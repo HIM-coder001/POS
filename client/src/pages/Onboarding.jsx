@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import './Onboarding.css';
 import {
-  ArrowLeft, ArrowRight, Check, Hammer, MapPin, Package, Pill, Scissors,
-  Shirt, ShoppingBag, Store, Truck, Tv, Users, UtensilsCrossed, Wine,
+  ArrowLeft, ArrowRight, Check, Hammer, LoaderCircle, MapPin, Package, Pill,
+  ReceiptText, Scissors, Shirt, ShoppingBag, Store, Truck, Tv, Users,
+  UtensilsCrossed, Wine,
 } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import BrandLockup from '../components/BrandLockup';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -34,7 +36,14 @@ const businessTypes = INDUSTRIES.map((profile) => ({
   copy: profile.description,
 }));
 
-const steps = ['Business type', 'First branch', 'Payments', 'Staff', 'Receipt', 'Ready'];
+const steps = [
+  { label: 'Business type', hint: 'What you sell' },
+  { label: 'First branch', hint: 'Name and location' },
+  { label: 'Payments', hint: 'How customers pay' },
+  { label: 'Staff', hint: 'Roles and access' },
+  { label: 'Receipt', hint: 'Tax and footer' },
+  { label: 'Ready', hint: 'Review and open' },
+];
 
 const PAYMENT_OPTIONS = [
   ['gatewayCash', 'Cash', 'payments', 'Always available as a fallback.'],
@@ -43,12 +52,79 @@ const PAYMENT_OPTIONS = [
   ['gatewaySplit', 'Split payments', 'call_split', 'Split one sale across more than one method.'],
 ];
 
+const PREVIEW_ITEMS = [
+  { name: 'Rice · 5 kg', qty: '1 × 1,250', amount: 1250 },
+  { name: 'Milk · 500 ml', qty: '2 × 110', amount: 220 },
+  { name: 'Bread · White', qty: '1 × 180', amount: 180 },
+];
+
+const formatMoney = (currency, value) =>
+  `${currency || 'KES'} ${Math.round(value).toLocaleString('en-US')}`;
+
 function StepHeader({ title, lead }) {
   return (
     <>
       <h2 id="setup-heading" className="setup-title">{title}</h2>
       <p className="setup-lead">{lead}</p>
     </>
+  );
+}
+
+function ReceiptPreview({ form, preset }) {
+  const subtotal = PREVIEW_ITEMS.reduce((sum, item) => sum + item.amount, 0);
+  const parsedRate = Number(form.vatRate);
+  const safeRate = Number.isFinite(parsedRate) && parsedRate >= 0 && parsedRate <= 100 ? parsedRate : 0;
+  const tax = form.vatEnabled ? (subtotal * safeRate) / 100 : 0;
+  const total = subtotal + tax;
+  const footer = form.receiptFooter?.trim() || 'Thank you for shopping with us!';
+
+  return (
+    <aside className="setup-receipt-preview" aria-label="Receipt preview">
+      <div className="setup-receipt-head">
+        <span><ReceiptText size={17} /></span>
+        <div>
+          <p className="setup-receipt-title">Receipt preview</p>
+          <p className="setup-receipt-sub">
+            {form.branch?.trim() || preset?.label || 'Your business'}
+          </p>
+        </div>
+      </div>
+
+      <div className="setup-receipt-paper">
+        <div className="setup-receipt-items">
+          {PREVIEW_ITEMS.map((item) => (
+            <div key={item.name} className="setup-receipt-item">
+              <span className="setup-receipt-item-left">
+                {item.name}
+                <small>{item.qty}</small>
+              </span>
+              <span>{formatMoney(form.currency, item.amount)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="setup-receipt-totals">
+          <div className="setup-receipt-row">
+            <span>Subtotal</span>
+            <span>{formatMoney(form.currency, subtotal)}</span>
+          </div>
+          {form.vatEnabled && (
+            <div className="setup-receipt-row">
+              <span>Tax ({safeRate}%)</span>
+              <span>{formatMoney(form.currency, tax)}</span>
+            </div>
+          )}
+          <div className="setup-receipt-row total">
+            <span>Total</span>
+            <span>{formatMoney(form.currency, total)}</span>
+          </div>
+        </div>
+
+        <p className="setup-receipt-footer">{footer}</p>
+      </div>
+
+      <p className="setup-receipt-note">Preview updates as you edit the tax rate and footer.</p>
+    </aside>
   );
 }
 
@@ -201,25 +277,6 @@ export default function Onboarding() {
     }
   };
 
-  if (!settingsLoaded) {
-    return (
-      <div className="setup-page" aria-busy="true">
-        <header className="setup-topbar">
-          <div className="setup-topbar-inner">
-            <Link to="/" className="setup-brand">
-              <span className="setup-logo"><img src="/logo-mark.svg" alt="" /></span>
-              <span>Duka</span>
-            </Link>
-            <span className="setup-topbar-title">Workspace setup</span>
-          </div>
-        </header>
-        <main className="setup-main">
-          <p className="setup-lead">Loading your workspace setup…</p>
-        </main>
-      </div>
-    );
-  }
-
   const paymentLabels = [
     form.gatewayCash && 'Cash',
     form.gatewayCard && 'Card',
@@ -228,265 +285,346 @@ export default function Onboarding() {
   ].filter(Boolean);
 
   return (
-    <div className="setup-page">
-      <header className="setup-topbar">
-        <div className="setup-topbar-inner">
-          <Link to="/" className="setup-brand">
-            <span className="setup-logo"><img src="/logo-mark.svg" alt="" /></span>
-            <span>Duka</span>
-          </Link>
-          <span className="setup-topbar-title">Workspace setup</span>
-          <span className="setup-counter" aria-hidden="true">
-            {String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}
-          </span>
+    <div className="setup-page" aria-busy={!settingsLoaded ? 'true' : undefined}>
+      <aside className="setup-rail">
+        <div className="setup-rail-inner">
+          <BrandLockup inverse className="setup-rail-brand" />
+
+          <div className="setup-rail-intro">
+            <p className="setup-eyebrow">Workspace setup</p>
+            <h1 className="setup-rail-title">Get your counter ready.</h1>
+            <p className="setup-rail-copy">
+              A few short steps to set your business type, first branch, payments and receipts.
+            </p>
+          </div>
+
+          {settingsLoaded ? (
+            <ol className="setup-progress" aria-label="Setup progress">
+              {steps.map(({ label, hint }, index) => (
+                <li
+                  key={label}
+                  className={index < step ? 'completed' : index === step ? 'active' : ''}
+                  aria-current={index === step ? 'step' : undefined}
+                >
+                  <span className="setup-step-dot">
+                    {index < step ? <Check size={13} /> : index + 1}
+                  </span>
+                  <span className="setup-step-text">
+                    <span className="setup-step-label">{label}</span>
+                    <small>{hint}</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="setup-rail-wait">Preparing your steps…</p>
+          )}
+
+          <p className="setup-rail-foot">Everything here can be changed later in Settings.</p>
         </div>
-      </header>
+      </aside>
 
-      <main className="setup-main">
-        <ol className="setup-progress" aria-label="Setup progress">
-          {steps.map((label, index) => (
-            <li
-              key={label}
-              className={index < step ? 'completed' : index === step ? 'active' : ''}
-              aria-current={index === step ? 'step' : undefined}
-            >
-              <span>{index < step ? <Check size={13} /> : index + 1}</span>
-              <small>{label}</small>
-            </li>
-          ))}
-        </ol>
+      <div className="setup-workspace">
+        <header className="setup-mobilebar">
+          <BrandLockup />
+          <span className="setup-counter" aria-hidden="true">
+            {settingsLoaded
+              ? `${String(step + 1).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`
+              : 'Setup'}
+          </span>
+        </header>
 
-        <section className="setup-panel" aria-labelledby="setup-heading">
-          {step === 0 && (
-            <>
-              <StepHeader
-                title="What do you sell?"
-                lead="This shapes your dashboard, checkout and workflows. You can change it later in Settings."
-              />
-              <div className="setup-type-grid">
-                {businessTypes.map(({ id, label, icon: Icon, copy }) => (
-                  <button
-                    type="button"
-                    key={id}
-                    className={form.businessType === id ? 'selected' : ''}
-                    aria-pressed={form.businessType === id}
-                    onClick={() => selectBusinessType(id)}
-                  >
-                    <Icon size={22} />
-                    <strong>{label}</strong>
-                    <small>{copy}</small>
-                    {form.businessType === id && <Check className="setup-selected" size={17} />}
-                  </button>
-                ))}
-              </div>
+        {settingsLoaded && (
+          <div className="setup-mobile-progress" aria-hidden="true">
+            <span style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+          </div>
+        )}
 
-              {industryProfile && (
-                <div className="setup-modules">
-                  <div className="setup-modules-head">
-                    <div>
-                      <p className="text-[15px] font-bold text-on-surface">Modules for {industryProfile.shortLabel}</p>
-                      <p className="text-[14px] text-muted">
-                        Core point of sale, stock, customers and reporting are always included.
-                      </p>
-                    </div>
-                    <span className="setup-count">{activeModules.length} active</span>
+        <main className="setup-main">
+          {!settingsLoaded ? (
+            <div className="setup-loading-card">
+              <LoaderCircle size={26} />
+              <p className="setup-loading-title">Workspace setup</p>
+              <p className="setup-lead">Loading your workspace setup…</p>
+            </div>
+          ) : (
+            <section className="setup-panel" aria-labelledby="setup-heading">
+              <p className="setup-panel-step">
+                Step {step + 1} of {steps.length} · {steps[step].label}
+              </p>
+
+              {step === 0 && (
+                <>
+                  <StepHeader
+                    title="What do you sell?"
+                    lead="This shapes your dashboard, checkout and workflows. You can change it later in Settings."
+                  />
+                  <div className="setup-type-grid">
+                    {businessTypes.map(({ id, label, icon: Icon, copy }) => (
+                      <button
+                        type="button"
+                        key={id}
+                        className={form.businessType === id ? 'selected' : ''}
+                        aria-pressed={form.businessType === id}
+                        onClick={() => selectBusinessType(id)}
+                      >
+                        <span className="setup-type-top">
+                          <span className="setup-type-icon"><Icon size={20} /></span>
+                          {form.businessType === id && (
+                            <span className="setup-selected"><Check size={13} /></span>
+                          )}
+                        </span>
+                        <strong>{label}</strong>
+                        <small>{copy}</small>
+                      </button>
+                    ))}
                   </div>
-                  <div className="setup-modules-grid">
-                    {industryModules.map((module) => {
-                      const checked = activeModules.includes(module.key);
-                      const recommended = industryProfile.industryModules.includes(module.key);
-                      return (
-                        <label key={module.key} className="setup-module-option">
+
+                  {industryProfile && (
+                    <div className="setup-modules">
+                      <div className="setup-modules-head">
+                        <div>
+                          <p className="setup-modules-title">Modules for {industryProfile.shortLabel}</p>
+                          <p className="setup-modules-sub">
+                            Core point of sale, stock, customers and reporting are always included.
+                          </p>
+                        </div>
+                        <span className="setup-count">{activeModules.length} active</span>
+                      </div>
+                      <div className="setup-modules-grid">
+                        {industryModules.map((module) => {
+                          const checked = activeModules.includes(module.key);
+                          const recommended = industryProfile.industryModules.includes(module.key);
+                          return (
+                            <label key={module.key} className="setup-module-option">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleModule(module.key)}
+                              />
+                              <span>
+                                <span className="setup-module-label">
+                                  {module.label}
+                                  {recommended && <span className="setup-recommended">Recommended</span>}
+                                </span>
+                                <span className="setup-module-copy">{module.description}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {step === 1 && (
+                <>
+                  <StepHeader
+                    title="Create your first branch."
+                    lead="Stock and sales start with this branch. You can add more branches later."
+                  />
+                  <div className="setup-form-grid setup-form-narrow">
+                    <label>
+                      Branch name
+                      <input
+                        className="setup-input"
+                        value={form.branch}
+                        onChange={(e) => set('branch', e.target.value)}
+                        placeholder="e.g. Westlands Store"
+                      />
+                    </label>
+                    <label>
+                      Location
+                      <input
+                        className="setup-input"
+                        value={form.branchLocation}
+                        onChange={(e) => set('branchLocation', e.target.value)}
+                        placeholder="e.g. Nairobi, Kenya"
+                      />
+                    </label>
+                    <label>
+                      Contact phone
+                      <input
+                        className="setup-input"
+                        value={form.phone}
+                        onChange={(e) => set('phone', e.target.value)}
+                        placeholder="+254 7XX XXX XXX"
+                      />
+                    </label>
+                    <label>
+                      Currency
+                      <select
+                        className="setup-input"
+                        value={form.currency}
+                        onChange={(e) => set('currency', e.target.value)}
+                      >
+                        <option value="KES">KES</option>
+                        <option value="USD">USD</option>
+                        <option value="UGX">UGX</option>
+                        <option value="TZS">TZS</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="setup-note">
+                    <MapPin size={17} />
+                    Products and stock will be tied to this branch. These details can be changed later in Settings.
+                  </div>
+                </>
+              )}
+
+              {step === 2 && (
+                <>
+                  <StepHeader
+                    title="Choose how customers pay."
+                    lead="Cash is ready by default. Turn on the methods your counter accepts."
+                  />
+                  <div className="setup-toggle-list">
+                    {PAYMENT_OPTIONS.map(([key, label, icon, hint]) => (
+                      <label
+                        key={key}
+                        className={`${key === 'gatewayCash' ? 'setup-toggle-disabled' : ''} ${form[key] ? 'is-on' : ''}`}
+                      >
+                        <span className="setup-toggle-icon material-symbols-outlined" aria-hidden="true">{icon}</span>
+                        <div className="setup-toggle-copy">
+                          <b>{label}</b>
+                          <small>{hint}</small>
+                        </div>
+                        <span className="setup-switch">
                           <input
                             type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleModule(module.key)}
+                            aria-label={label}
+                            checked={form[key]}
+                            disabled={key === 'gatewayCash'}
+                            onChange={(e) => set(key, e.target.checked)}
                           />
-                          <span>
-                            <span className="setup-module-label">
-                              {module.label}
-                              {recommended && <span className="setup-recommended">Recommended</span>}
-                            </span>
-                            <span className="setup-module-copy">{module.description}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
+                        </span>
+                      </label>
+                    ))}
                   </div>
-                </div>
+                </>
               )}
-            </>
-          )}
 
-          {step === 1 && (
-            <>
-              <StepHeader
-                title="Create your first branch."
-                lead="Stock and sales start with this branch. You can add more branches later."
-              />
-              <div className="setup-form-grid">
-                <label>
-                  Branch name
-                  <input
-                    className="setup-input"
-                    value={form.branch}
-                    onChange={(e) => set('branch', e.target.value)}
-                    placeholder="e.g. Westlands Store"
+              {step === 3 && (
+                <>
+                  <StepHeader
+                    title="Add your team after setup."
+                    lead="Staff accounts and permissions are managed from Settings → Users once your workspace opens. There is nothing to send now."
                   />
-                </label>
-                <label>
-                  Location
-                  <input
-                    className="setup-input"
-                    value={form.branchLocation}
-                    onChange={(e) => set('branchLocation', e.target.value)}
-                    placeholder="e.g. Nairobi, Kenya"
-                  />
-                </label>
-                <label>
-                  Contact phone
-                  <input
-                    className="setup-input"
-                    value={form.phone}
-                    onChange={(e) => set('phone', e.target.value)}
-                    placeholder="+254 7XX XXX XXX"
-                  />
-                </label>
-                <label>
-                  Currency
-                  <select
-                    className="setup-input"
-                    value={form.currency}
-                    onChange={(e) => set('currency', e.target.value)}
-                  >
-                    <option value="KES">KES</option>
-                    <option value="USD">USD</option>
-                    <option value="UGX">UGX</option>
-                    <option value="TZS">TZS</option>
-                  </select>
-                </label>
-              </div>
-              <div className="setup-note">
-                <MapPin size={17} />
-                Products and stock will be tied to this branch. These details can be changed later in Settings.
-              </div>
-            </>
-          )}
+                  <ul className="setup-role-list">
+                    {Object.entries(ROLE_META).map(([key, meta]) => (
+                      <li key={key}>
+                        <span className="setup-role-icon material-symbols-outlined" aria-hidden="true">{meta.icon}</span>
+                        <div className="setup-role-copy">
+                          <strong>{meta.label}</strong>
+                          <span>{meta.desc}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="setup-note">
+                    <Users size={17} />
+                    You can add staff and change what each role can access from Settings → Users and Settings → Roles.
+                  </div>
+                </>
+              )}
 
-          {step === 2 && (
-            <>
-              <StepHeader
-                title="Choose how customers pay."
-                lead="Cash is ready by default. Turn on the methods your counter accepts."
-              />
-              <div className="setup-toggle-list">
-                {PAYMENT_OPTIONS.map(([key, label, icon, hint]) => (
-                  <label key={key} className={key === 'gatewayCash' ? 'setup-toggle-disabled' : ''}>
-                    <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>
-                    <div>
-                      <b>{label}</b>
-                      <small>{hint}</small>
+              {step === 4 && (
+                <>
+                  <StepHeader
+                    title="Make receipts feel like yours."
+                    lead="A few details for the receipts your customers take home."
+                  />
+                  <div className="setup-receipt-layout">
+                    <div className="setup-form-grid">
+                      <label className="setup-wide">
+                        Receipt footer
+                        <textarea
+                          className="setup-input"
+                          rows="3"
+                          value={form.receiptFooter}
+                          onChange={(e) => set('receiptFooter', e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Tax rate (%)
+                        <input
+                          className="setup-input"
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={form.vatRate}
+                          onChange={(e) => set('vatRate', e.target.value)}
+                        />
+                      </label>
+                      <label className="setup-check">
+                        <input
+                          type="checkbox"
+                          checked={form.vatEnabled}
+                          onChange={(e) => set('vatEnabled', e.target.checked)}
+                        />
+                        Apply tax to eligible items
+                      </label>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={form[key]}
-                      disabled={key === 'gatewayCash'}
-                      onChange={(e) => set(key, e.target.checked)}
-                    />
-                  </label>
-                ))}
-              </div>
-            </>
-          )}
+                    <ReceiptPreview form={form} preset={preset} />
+                  </div>
+                </>
+              )}
 
-          {step === 3 && (
-            <>
-              <StepHeader
-                title="Add your team after setup."
-                lead="Staff accounts and permissions are managed from Settings → Users once your workspace opens. There is nothing to send now."
-              />
-              <ul className="setup-role-list">
-                {Object.entries(ROLE_META).map(([key, meta]) => (
-                  <li key={key}>
-                    <strong>{meta.label}</strong>
-                    <span>{meta.desc}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="setup-note">
-                <Users size={17} />
-                You can add staff and change what each role can access from Settings → Users and Settings → Roles.
-              </div>
-            </>
-          )}
-
-          {step === 4 && (
-            <>
-              <StepHeader
-                title="Make receipts feel like yours."
-                lead="A few details for the receipts your customers take home."
-              />
-              <div className="setup-form-grid">
-                <label className="setup-wide">
-                  Receipt footer
-                  <textarea
-                    className="setup-input"
-                    rows="3"
-                    value={form.receiptFooter}
-                    onChange={(e) => set('receiptFooter', e.target.value)}
+              {step === 5 && (
+                <>
+                  <StepHeader
+                    title={`${preset?.label || 'Your workspace'} is ready to open.`}
+                    lead="Your branch, payment preferences and receipt settings are saved. Add products next and make the first sale."
                   />
-                </label>
-                <label>
-                  Tax rate (%)
-                  <input
-                    className="setup-input"
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={form.vatRate}
-                    onChange={(e) => set('vatRate', e.target.value)}
-                  />
-                </label>
-                <label className="setup-check">
-                  <input
-                    type="checkbox"
-                    checked={form.vatEnabled}
-                    onChange={(e) => set('vatEnabled', e.target.checked)}
-                  />
-                  Apply tax to eligible items
-                </label>
-              </div>
-            </>
-          )}
+                  <div className="setup-ready">
+                    <div className="setup-ready-item">
+                      <span className="setup-ready-icon"><Check size={16} /></span>
+                      <div className="setup-ready-copy">
+                        <span className="setup-ready-label">Branch saved</span>
+                        <b>{form.branch}</b>
+                      </div>
+                    </div>
+                    <div className="setup-ready-item">
+                      <span className="setup-ready-icon"><Check size={16} /></span>
+                      <div className="setup-ready-copy">
+                        <span className="setup-ready-label">Payment methods</span>
+                        <b>{paymentLabels.join(', ') || 'Cash'}</b>
+                      </div>
+                    </div>
+                    <div className="setup-ready-item">
+                      <span className="setup-ready-icon"><Check size={16} /></span>
+                      <div className="setup-ready-copy">
+                        <span className="setup-ready-label">Workflow</span>
+                        <b>{preset?.label || 'Custom'} workflow selected</b>
+                      </div>
+                    </div>
+                    <div className="setup-ready-item">
+                      <span className="setup-ready-icon"><Users size={16} /></span>
+                      <div className="setup-ready-copy">
+                        <span className="setup-ready-label">Team</span>
+                        <b>Staff accounts can be added from Settings → Users.</b>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
 
-          {step === 5 && (
-            <>
-              <StepHeader
-                title={`${preset?.label || 'Your workspace'} is ready to open.`}
-                lead="Your branch, payment preferences and receipt settings are saved. Add products next and make the first sale."
-              />
-              <div className="setup-ready">
-                <div><Check size={18} /> Branch saved: <b>{form.branch}</b></div>
-                <div><Check size={18} /> Payment methods: <b>{paymentLabels.join(', ') || 'Cash'}</b></div>
-                <div><Check size={18} /> {preset?.label || 'Custom'} workflow selected</div>
-                <div><Users size={18} /> Staff accounts can be added from Settings → Users.</div>
+              <div className="setup-actions">
+                {step > 0 && (
+                  <button type="button" className="setup-back" onClick={() => setStep((current) => current - 1)}>
+                    <ArrowLeft size={16} /> Back
+                  </button>
+                )}
+                <button type="button" className="setup-primary" onClick={next} disabled={saving} aria-busy={saving}>
+                  {saving ? 'Saving…' : step === 5 ? 'Open my workspace' : 'Continue'}
+                  <ArrowRight size={16} />
+                </button>
               </div>
-            </>
+            </section>
           )}
-
-          <div className="setup-actions">
-            {step > 0 && (
-              <button type="button" className="setup-back" onClick={() => setStep((current) => current - 1)}>
-                <ArrowLeft size={16} /> Back
-              </button>
-            )}
-            <button type="button" className="setup-primary" onClick={next} disabled={saving} aria-busy={saving}>
-              {saving ? 'Saving…' : step === 5 ? 'Open my workspace' : 'Continue'}
-              <ArrowRight size={16} />
-            </button>
-          </div>
-        </section>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

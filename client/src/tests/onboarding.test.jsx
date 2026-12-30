@@ -140,14 +140,17 @@ describe('Onboarding setup flow', () => {
     expect(api.put.mock.calls.length).toBe(putCountBeforeStaff);
 
     await waitForStep('Make receipts feel like yours.');
+    const preview = screen.getByRole('complementary', { name: 'Receipt preview' });
     const receiptFooter = screen.getByLabelText('Receipt footer');
     fireEvent.change(receiptFooter, { target: { value: 'Asante kwa kununua nasi!' } });
+    expect(preview.textContent).toContain('Asante kwa kununua nasi!');
     fireEvent.change(screen.getByLabelText('Tax rate (%)'), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(toast.error).toHaveBeenCalledWith('Enter a tax rate between 0 and 100.');
     expect(api.put.mock.calls.length).toBe(putCountBeforeStaff);
 
     fireEvent.change(screen.getByLabelText('Tax rate (%)'), { target: { value: '16' } });
+    expect(preview.textContent).toContain('Tax (16%)');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     await waitForStep(/Pharmacy is ready to open\./);
