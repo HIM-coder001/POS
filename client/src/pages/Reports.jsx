@@ -263,7 +263,7 @@ export default function Reports() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[12px]">
                   <StatCard label="Total Revenue"   value={fmt(rs.totalRevenue)}   sub={`${rs.txCount||0} transactions`}  icon="payments"       accent={brandColor} loading={isLoading} />
                   <StatCard label="Gross Profit"    value={fmt(grossProfit)}        sub={`${margin}% margin`}              icon="trending_up"    accent="#10b981" loading={isLoading} />
-                  <StatCard label="Total Discounts" value={fmt(rs.totalDiscount)}   sub="given to customers"               icon="price_cut"      accent="#f59e0b" loading={isLoading} />
+                  <StatCard label="Total Discounts" value={fmt(rs.totalDiscount)}   sub="given to customers"               icon="percent"      accent="#f59e0b" loading={isLoading} />
                   <StatCard label="Avg Transaction" value={fmt(rs.avgTransaction)}  sub="per sale"                         icon="shopping_cart"  accent="#8b5cf6" loading={isLoading} />
                 </div>
 

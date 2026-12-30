@@ -82,7 +82,7 @@ export default function MobilePOSScreen({
   }, [lastScanned]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-canvas">
+    <div className="flex w-full min-w-0 flex-1 flex-col min-h-screen bg-canvas">
       <header className="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur border-b border-line">
         <div className="flex items-center justify-between gap-3 px-4 h-14">
           <div className="flex items-center gap-2.5 min-w-0">
