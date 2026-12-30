@@ -20,7 +20,14 @@ export function createOrderId(prefix = 'POS') {
 
 export function fingerprintCart({ items, paymentMethod, customerId, discount, pointsRedeemed, splitPayments, prescription }) {
   return JSON.stringify({
-    items: (items || []).map((i) => [i._id || i.productId, i.quantity]),
+    items: (items || []).map((i) => {
+      const entry = [i._id || i.productId, i.quantity];
+      const serials = Array.isArray(i.serials)
+        ? [...i.serials].map((s) => String(s).trim().toUpperCase()).filter(Boolean).sort()
+        : [];
+      if (serials.length) entry.push(serials);
+      return entry;
+    }),
     paymentMethod,
     customerId: customerId || null,
     discount: Number(discount) || 0,

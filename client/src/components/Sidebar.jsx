@@ -10,10 +10,10 @@ import toast from 'react-hot-toast';
 import {
   Activity, ArrowRight, BarChart3, BookOpen, Boxes, Building2, CalendarDays, ChefHat, ChevronDown, CircleUserRound, ClipboardList, Clock,
   CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, MonitorSmartphone, Package, PanelLeftClose, PanelLeftOpen, Pill,
-  Plus, ReceiptText, Scissors, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
+  Plus, QrCode, ReceiptText, Scissors, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, event: CalendarDays, content_cut: Scissors, schedule: Clock, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, event: CalendarDays, content_cut: Scissors, schedule: Clock, qr_code: QrCode, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -68,6 +68,12 @@ const NAV = [
       { to: '/services/appointments', icon: 'event', label: 'Appointments', permission: 'services_manage', module: 'services' },
       { to: '/services/catalog', icon: 'content_cut', label: 'Services', permission: 'services_manage', module: 'services' },
       { to: '/services/staff', icon: 'schedule', label: 'Staff Schedules', permission: 'services_manage', module: 'services' },
+    ],
+  },
+  {
+    title: 'Serials & Warranty',
+    items: [
+      { to: '/serials', icon: 'qr_code', label: 'Serial Registry', permission: 'serials_manage', module: 'serials' },
     ],
   },
   {

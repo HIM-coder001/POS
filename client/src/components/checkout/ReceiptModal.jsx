@@ -1,4 +1,5 @@
 import { formatDob, formatVerifiedAt } from '../../config/liquor';
+import { formatSerialDate } from '../../config/serials';
 
 const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
 
@@ -12,6 +13,7 @@ export default function ReceiptModal({
   const vatRate = Number(settings?.vatRate ?? completedSaleData.vatRate ?? 0);
   const showLogo = settings?.receiptShowLogo !== false && settings?.logoUrl;
   const businessName = settings?.name || 'Duka POS';
+  const serialItems = (completedSaleData.items || []).filter(item => Array.isArray(item.serials) && item.serials.length > 0);
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-md overflow-y-auto print:p-0">
@@ -111,6 +113,28 @@ export default function ReceiptModal({
               ))}
             </tbody>
           </table>
+
+          {serialItems.length > 0 && (
+            <>
+              <div className="border-t border-dashed border-black/30 my-xs" />
+              <div className="text-[14px] space-y-unit" data-testid="receipt-serials">
+                <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Serial Numbers</p>
+                {serialItems.map(item => item.serials.map(s => (
+                  <div key={`${item._id || item.name}-${s.serial}`} className="flex justify-between gap-2">
+                    <span className="max-w-[150px] truncate">{item.name}:</span>
+                    <span className="text-right">
+                      <span className="font-mono font-bold">{s.serial}</span>
+                      {s.warrantyEnd && (
+                        <span className="block text-[12px] text-gray-600 print:text-black">
+                          Warranty until {formatSerialDate(s.warrantyEnd)}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                )))}
+              </div>
+            </>
+          )}
 
           <div className="border-t border-dashed border-black/30 my-xs" />
 

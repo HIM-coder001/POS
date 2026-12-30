@@ -57,6 +57,7 @@ export default function Products() {
   const canImport = canEdit || permissions.includes('inventory');
   const pharmacyEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'pharmacy');
   const ageVerificationEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'age_verification');
+  const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -80,7 +81,7 @@ export default function Products() {
   const [form, setForm] = useState({
     name: '', sku: '', category: 'Groceries', price: '', costPrice: '',
     stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '',
-    requiresPrescription: false, ageRestricted: false,
+    requiresPrescription: false, ageRestricted: false, trackSerials: false, warrantyMonths: '',
   });
 
   // Categories tab state
@@ -332,7 +333,7 @@ export default function Products() {
   const openAdd = () => {
     setEditProduct(null);
     stagedImageIdsRef.current = [];
-    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
+    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -403,7 +404,7 @@ export default function Products() {
   const openEdit = (p) => {
     setEditProduct(p);
     stagedImageIdsRef.current = [];
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
+    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, trackSerials: p.trackSerials === true, warrantyMonths: p.warrantyMonths ?? '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload' });
     setShowModal(true);
   };
 
@@ -494,6 +495,7 @@ export default function Products() {
         costPrice: Number(form.costPrice),
         stock: Number(form.stock),
         reorderLevel: Number(form.reorderLevel),
+        warrantyMonths: Number(form.warrantyMonths) || 0,
         image: imageUrl,
         imagePublicId,
       };
@@ -1023,6 +1025,38 @@ export default function Products() {
                     <span className="block text-[13px] text-muted">Checkout requires a customer with date of birth and national ID confirming they are at least 18.</span>
                   </span>
                 </label>
+              )}
+              {serialsEnabled && (
+                <>
+                  <label className="flex items-start gap-2.5 rounded-lg border border-line bg-surface-low px-3 py-2.5 cursor-pointer sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={form.trackSerials === true}
+                      onChange={e => setForm(p => ({ ...p, trackSerials: e.target.checked }))}
+                      className="mt-0.5 h-4 w-4 rounded border-outline text-primary"
+                    />
+                    <span>
+                      <span className="block text-[14px] font-semibold text-ink">Track serials / IMEI</span>
+                      <span className="block text-[13px] text-muted">Checkout requires a unique serial number per unit; sold units keep warranty and customer history.</span>
+                    </span>
+                  </label>
+                  {form.trackSerials === true && (
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor="product-warranty-months">Warranty (months)</label>
+                      <input
+                        id="product-warranty-months"
+                        type="number"
+                        min="0"
+                        max="120"
+                        step="1"
+                        value={form.warrantyMonths}
+                        onChange={e => setForm(p => ({ ...p, warrantyMonths: e.target.value }))}
+                        className="input max-w-[200px] font-mono tabular-nums"
+                        placeholder="e.g. 12"
+                      />
+                    </div>
+                  )}
+                </>
               )}
                 </div>
               </section>

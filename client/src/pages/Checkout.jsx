@@ -7,8 +7,9 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
-import { resolveUserPermissions } from '../config/industries';
+import { isModuleEnabled, resolveUserPermissions } from '../config/industries';
 import { MIN_AGE_YEARS, calculateAge, dateOfBirthInput, getAgeVerificationIssue } from '../config/liquor';
+import { normalizeSerial } from '../config/serials';
 import api from '../services/api';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -112,6 +113,8 @@ export default function Checkout() {
     prescriptionNumber: '',
     notes: '',
   });
+  const [serialDrafts, setSerialDrafts] = useState({});
+  const [serialInputs, setSerialInputs] = useState({});
 
   // Synchronous double-submit locks + stable idempotency/attempt refs
   const saleLockRef = useRef(false);
@@ -349,6 +352,37 @@ export default function Checkout() {
     .filter(item => item.ageRestricted === true)
     .map(item => item.name)
     .join(', ');
+  const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
+  const trackedSerialItems = serialsEnabled ? items.filter(item => item.trackSerials === true) : [];
+  const getSerialDrafts = (productId) => serialDrafts[productId] || [];
+  const getSerialIssue = (item) => {
+    if (!serialsEnabled || item.trackSerials !== true) return null;
+    const required = Number(item.quantity) || 0;
+    const drafts = serialDrafts[item._id] || [];
+    if (required <= 0 || drafts.length === required) return null;
+    return `Select ${required} serial number(s) for "${item.name}" (${drafts.length} added).`;
+  };
+  const addSerialDraft = (item) => {
+    const value = normalizeSerial(serialInputs[item._id]);
+    if (!value) return;
+    const existing = serialDrafts[item._id] || [];
+    if (existing.includes(value)) {
+      toast.error(`Serial ${value} is already added for "${item.name}".`);
+      return;
+    }
+    if (existing.length >= item.quantity) {
+      toast.error(`Remove a serial before adding more for "${item.name}" (${item.quantity} needed).`);
+      return;
+    }
+    setSerialDrafts(prev => ({ ...prev, [item._id]: [...existing, value] }));
+    setSerialInputs(prev => ({ ...prev, [item._id]: '' }));
+  };
+  const removeSerialDraft = (productId, serial) => {
+    setSerialDrafts(prev => ({
+      ...prev,
+      [productId]: (prev[productId] || []).filter(s => s !== serial),
+    }));
+  };
   const ageDraftCustomer = selectedCustomer
     ? { ...selectedCustomer, dateOfBirth: ageIdentity.dateOfBirth, nationalId: ageIdentity.nationalId }
     : null;
@@ -426,6 +460,13 @@ export default function Checkout() {
         return null;
       }
     }
+    if (trackedSerialItems.length) {
+      const serialIssue = trackedSerialItems.map(getSerialIssue).find(Boolean);
+      if (serialIssue) {
+        toast.error(serialIssue);
+        return null;
+      }
+    }
     let overrideToken;
     if (discountAmount > 0) {
       if (settings?.allowDiscounts === false) {
@@ -473,6 +514,8 @@ export default function Checkout() {
     setNewCustomerNationalId('');
     setPointsRedemptionApplied(false);
     setPrescription({ patientName: '', prescriberName: '', prescriptionNumber: '', notes: '' });
+    setSerialDrafts({});
+    setSerialInputs({});
     setCompletedSaleData(data);
     fetchProducts();
     fetchCustomers();
@@ -481,9 +524,22 @@ export default function Checkout() {
     }
   };
 
+  const buildSaleItems = () => items.map(i => ({
+    productId: i._id,
+    quantity: i.quantity,
+    ...(serialsEnabled && i.trackSerials === true && (serialDrafts[i._id] || []).length
+      ? { serials: serialDrafts[i._id] }
+      : {}),
+  }));
+
   const getSaleIdempotencyKey = (method, splitPayments, checkoutRequestId, prescriptionData) => {
+    const fingerprintItems = items.map(i => (
+      serialsEnabled && i.trackSerials === true && (serialDrafts[i._id] || []).length
+        ? { ...i, serials: serialDrafts[i._id] }
+        : i
+    ));
     const baseFingerprint = fingerprintCart({
-      items,
+      items: fingerprintItems,
       paymentMethod: method,
       customerId: selectedCustomer?._id,
       discount: discountAmount,
@@ -512,7 +568,7 @@ export default function Checkout() {
       setCompletingLoading(true);
       setSaleError('');
       const payload = {
-        items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
+        items: buildSaleItems(),
         paymentMethod: method,
         discount: discountAmount,
         pointsRedeemed: maxPointsToRedeem,
@@ -571,7 +627,7 @@ export default function Checkout() {
 
       const idempotencyKey = getSaleIdempotencyKey('split', splitPayments, undefined, prep.prescription);
       const { data } = await api.post('/sales', {
-        items: items.map(i => ({ productId: i._id, quantity: i.quantity })),
+        items: buildSaleItems(),
         paymentMethod: 'split',
         discount: discountAmount,
         pointsRedeemed: maxPointsToRedeem,
@@ -1082,7 +1138,12 @@ export default function Checkout() {
                       )}
                     </div>
                     <div className="p-md flex flex-col flex-1">
-                      <p className="text-[15px] text-on-surface-variant uppercase tracking-wider mb-unit">{p.category}</p>
+                      <div className="flex items-center justify-between gap-1 mb-unit">
+                        <p className="text-[15px] text-on-surface-variant uppercase tracking-wider">{p.category}</p>
+                        {serialsEnabled && p.trackSerials === true && (
+                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-primary">SN</span>
+                        )}
+                      </div>
                       <h3 className="text-body-sm font-semibold text-on-surface line-clamp-1 mb-auto">{p.name}</h3>
                       <div className="mt-sm flex items-center justify-between">
                         <p className="font-mono tabular-nums text-primary font-bold">{fmt(p.price)}</p>
@@ -1305,6 +1366,9 @@ export default function Checkout() {
                       )}
                       {item.ageRestricted && (
                         <span className="text-[11px] font-extrabold uppercase tracking-wide text-amber-700 bg-amber-50 px-1.5 py-[1px] rounded-full">18+</span>
+                      )}
+                      {serialsEnabled && item.trackSerials === true && (
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-primary bg-primary/10 px-1.5 py-[1px] rounded-full">SN</span>
                       )}
                       {enforceStock && item.quantity >= item.stock && (
                         <span className="text-[14px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
@@ -1616,6 +1680,82 @@ export default function Checkout() {
                           placeholder="Dosage instructions or pharmacist notes"
                         />
                       </div>
+                    </div>
+                  )}
+                  {trackedSerialItems.length > 0 && (
+                    <div data-testid="serial-capture-card" className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-[15px] font-bold text-ink">Serial / IMEI numbers</h4>
+                          <p className="mt-0.5 text-[13px] text-muted">
+                            Assign one registered in-stock serial to each unit being sold.
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[12px] font-bold text-primary ring-1 ring-inset ring-primary/20">
+                          Serial tracked
+                        </span>
+                      </div>
+                      {trackedSerialItems.map(item => {
+                        const drafts = getSerialDrafts(item._id);
+                        const issue = getSerialIssue(item);
+                        return (
+                          <div key={item._id} data-testid={`serial-item-${item._id}`} className="rounded-lg border border-line bg-surface p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <p className="text-[14px] font-semibold text-ink">{item.name}</p>
+                                <p className="text-[12px] text-muted">Qty {item.quantity} · {drafts.length}/{item.quantity} serial(s) added</p>
+                              </div>
+                              {issue ? (
+                                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">Required</span>
+                              ) : (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">Ready</span>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                id={`serial-input-${item._id}`}
+                                aria-label={`Serial number for ${item.name}`}
+                                value={serialInputs[item._id] || ''}
+                                onChange={e => setSerialInputs(prev => ({ ...prev, [item._id]: e.target.value }))}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    addSerialDraft(item);
+                                  }
+                                }}
+                                placeholder="Scan or type serial / IMEI"
+                                className="input flex-1 font-mono uppercase"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => addSerialDraft(item)}
+                                disabled={drafts.length >= item.quantity}
+                                className="btn-secondary justify-center"
+                              >
+                                Add
+                              </button>
+                            </div>
+                            {drafts.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {drafts.map(serial => (
+                                  <span key={serial} className="inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 font-mono text-[12px] font-semibold text-on-surface">
+                                    {serial}
+                                    <button
+                                      type="button"
+                                      onClick={() => removeSerialDraft(item._id, serial)}
+                                      aria-label={`Remove ${serial}`}
+                                      className="text-outline hover:text-red-600"
+                                    >
+                                      <span className="material-symbols-outlined text-[13px] leading-none">close</span>
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {issue && <p className="text-[12px] font-semibold text-amber-800">{issue}</p>}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                   <PaymentMethodBody
