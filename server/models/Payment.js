@@ -5,7 +5,7 @@ const paymentSchema = new mongoose.Schema({
   branch:     { type: String, default: '' },
   sale:       { type: mongoose.Schema.Types.ObjectId, ref: 'Sale', required: true },
   type:       { type: String, enum: ['sale', 'refund', 'void'], required: true },
-  method:     { type: String, enum: ['cash', 'card', 'mpesa', 'split'], required: true },
+  method:     { type: String, enum: ['cash', 'card', 'mpesa', 'split', 'credit'], required: true },
   amount:     { type: Number, required: true },
   mpesaRef:   { type: String, default: null },
   checkoutRequestId: { type: String, default: null },

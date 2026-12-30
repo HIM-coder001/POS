@@ -14,11 +14,12 @@ const { validateBody, validateParams, validateQuery } = require('../middleware/z
 const { objectId, requiredNumber, optionalNumber, boolish, pageParam, limitParam, cursorParam, searchParam, emptyToUndefined } = require('../validators/common');
 const { cursorCondition, decodeCursor, encodeCursor, escapeRegex } = require('../utils/pagination');
 const { cacheAside, bumpCacheNamespace } = require('../services/cache');
+const { wholesaleTiersInput } = require('../validators/wholesale');
 const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
   'name', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
-  'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'hasVariants', 'reorderLevel',
+  'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'hasVariants', 'wholesaleTiers', 'reorderLevel',
   'supplier', 'barcode', 'sku', 'stock',
 ];
 
@@ -42,6 +43,7 @@ const productFieldsSchema = {
   trackSerials: boolish.optional(),
   warrantyMonths: optionalNumber({ int: true, min: 0, max: 120, message: 'Warranty must be 0-120 months' }),
   hasVariants: boolish.optional(),
+  wholesaleTiers: wholesaleTiersInput.optional(),
   reorderLevel: optionalNumber({ min: 0, message: 'Reorder level must be non-negative' }),
   supplier: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
   barcode: optionalText(100),
@@ -239,6 +241,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
           trackSerials: product.trackSerials === true,
           warrantyMonths: Number(product.warrantyMonths) || 0,
           hasVariants: product.hasVariants === true,
+          wholesaleTiers: product.wholesaleTiers || [],
           stockStatus: product.stockStatus,
           supplier: product.supplier,
           branch: product.branch,
@@ -295,6 +298,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
         trackSerials: parent.trackSerials === true,
         warrantyMonths: Number(parent.warrantyMonths) || 0,
         hasVariants: parent.hasVariants === true,
+        wholesaleTiers: parent.wholesaleTiers || [],
         stockStatus: parent.stockStatus,
         supplier: parent.supplier,
         branch: parent.branch,

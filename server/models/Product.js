@@ -33,6 +33,11 @@ function getCategorySkuPrefix(category) {
   return cleaned.padEnd(3, 'X');
 }
 
+const wholesaleTierSchema = new mongoose.Schema({
+  minQuantity: { type: Number, required: true, min: 2 },
+  price: { type: Number, required: true, min: 0 },
+}, { _id: false });
+
 const productSchema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
 
@@ -58,6 +63,7 @@ const productSchema = new mongoose.Schema({
   trackSerials: { type: Boolean, default: false },
   warrantyMonths: { type: Number, default: 0, min: 0, max: 120 },
   hasVariants: { type: Boolean, default: false },
+  wholesaleTiers: { type: [wholesaleTierSchema], default: [] },
   isActive:      { type: Boolean, default: true },
 
   // ── Stock ─────────────────────────────────────────────────────────────────

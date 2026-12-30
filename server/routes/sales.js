@@ -38,6 +38,7 @@ const { startOfUtcDay } = require('../utils/pharmacy');
 const { MIN_AGE_YEARS, calculateAge } = require('../utils/age');
 const { normalizeSerialList, computeWarrantyEnd } = require('../utils/serials');
 const { buildVariantSnapshot } = require('../utils/variants');
+const { resolveWholesaleTier, creditAvailable } = require('../utils/wholesale');
 const {
   objectId,
   requiredNumber,
@@ -92,7 +93,7 @@ const checkoutSchema = z.object({
     serials: z.array(z.string().trim().min(1).max(120)).max(2000).optional(),
     variantId: optionalObjectId,
   })).min(1, 'Cart must have at least one item'),
-  paymentMethod: z.enum(['cash', 'card', 'mpesa', 'split'], { message: 'Invalid payment method' }),
+  paymentMethod: z.enum(['cash', 'card', 'mpesa', 'split', 'credit'], { message: 'Invalid payment method' }),
   customerId: optionalObjectId,
   discount: optionalNumber({ min: 0, message: 'Discount must be non-negative' }),
   pointsRedeemed: optionalNumber({ min: 0, int: true, message: 'Points must be non-negative integers' }),
@@ -361,8 +362,17 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
     } = req.body;
 
     const gatewayField = GATEWAY_FOR_METHOD[paymentMethod];
-    if (businessSettings && businessSettings[gatewayField] === false) {
+    if (gatewayField && businessSettings && businessSettings[gatewayField] === false) {
       throw routeError(400, `${paymentMethod} payments are disabled in business settings.`);
+    }
+    const wholesaleEnabled = isModuleEnabled(
+      businessSettings?.businessType,
+      businessSettings?.enabledModules,
+      'wholesale'
+    );
+    if (paymentMethod === 'credit') {
+      if (!wholesaleEnabled) throw routeError(403, 'Credit sales require the wholesale module.');
+      if (!customerId) throw routeError(400, 'Select a wholesale customer for a credit sale.');
     }
     if (businessSettings?.requireCustomerOnSale === true && !customerId) {
       throw routeError(400, 'A customer must be selected for every sale.');
@@ -439,7 +449,16 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         if (enforceStock && product.stock < item.quantity) {
           throw routeError(400, `Insufficient stock for "${product.name}". Available: ${product.stock}`);
         }
-        const unitPrice = round2(selectedVariant ? selectedVariant.price : product.price);
+        const baseUnitPrice = round2(selectedVariant ? selectedVariant.price : product.price);
+        let unitPrice = baseUnitPrice;
+        let wholesaleTier = null;
+        if (wholesaleEnabled) {
+          const tierMatch = resolveWholesaleTier(baseUnitPrice, product.wholesaleTiers, item.quantity);
+          if (tierMatch) {
+            unitPrice = tierMatch.price;
+            wholesaleTier = tierMatch.tier;
+          }
+        }
         const unitSku = selectedVariant ? selectedVariant.sku : product.sku;
         if (product.requiresPrescription === true) {
           prescriptionRequiredItems.push(product.name);
@@ -594,6 +613,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           quantity: item.quantity,
           subtotal: fromCents(itemSubtotalCents),
           ...(selectedVariant ? { variant: buildVariantSnapshot(selectedVariant) } : {}),
+          ...(wholesaleTier ? { wholesaleTier } : {}),
           ...(itemSerials.length ? { serials: itemSerials } : {}),
         });
 
@@ -740,6 +760,34 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       const grandTotalCents = Math.max(0, subtotalCents + vatCents - discountCents - appliedPointsCents);
       const grandTotal = fromCents(grandTotalCents);
 
+      let creditSale = null;
+      if (paymentMethod === 'credit') {
+        if (!customer) throw routeError(400, 'Select a wholesale customer for a credit sale.');
+        if (customer.isWholesale !== true) {
+          throw routeError(400, `${customer.name} is not a wholesale credit customer.`);
+        }
+        const creditLimit = round2(Number(customer.creditLimit) || 0);
+        if (creditLimit <= 0) {
+          throw routeError(400, `${customer.name} does not have a credit limit.`);
+        }
+        const balanceBefore = round2(Number(customer.creditBalance) || 0);
+        const available = creditAvailable({ creditLimit, creditBalance: balanceBefore });
+        if (available + 0.005 < grandTotal) {
+          throw routeError(
+            400,
+            `Insufficient credit for ${customer.name}. Available: KES ${Math.max(0, available).toFixed(2)}`
+          );
+        }
+        creditSale = {
+          customer: customer._id,
+          customerName: customer.name,
+          amount: grandTotal,
+          balanceBefore,
+          balanceAfter: round2(balanceBefore + grandTotal),
+          creditLimit,
+        };
+      }
+
       let normalizedSplit = [];
       if (paymentMethod === 'split') {
         if (!Array.isArray(splitPayments) || splitPayments.length === 0) {
@@ -805,6 +853,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         batchUsage,
         ...(prescription ? { prescription } : {}),
         ...(ageVerification ? { ageVerification } : {}),
+        ...(creditSale ? { creditSale } : {}),
         subtotal,
         vatAmount,
         vatRate,
@@ -880,6 +929,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           items: enrichedItems.map((i) => i.name).join(', '),
         });
         customer.lastPurchase = new Date();
+        if (creditSale) customer.creditBalance = creditSale.balanceAfter;
         await customer.save({ session });
       }
 
@@ -1083,6 +1133,12 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
           customer.purchaseHistory = (customer.purchaseHistory || []).filter(
             (entry) => String(entry.saleId) !== String(sale._id)
           );
+          if (sale.paymentMethod === 'credit') {
+            const creditAmount = round2(Number(sale.creditSale?.amount ?? sale.grandTotal) || 0);
+            if (creditAmount > 0) {
+              customer.creditBalance = round2((Number(customer.creditBalance) || 0) - creditAmount);
+            }
+          }
           await customer.save({ session });
         }
       }
@@ -1184,6 +1240,20 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
       });
 
       await restoreVariantUsage({ sale: existing, req, session });
+
+      if (existing.paymentMethod === 'credit' && existing.customer) {
+        const creditAmount = round2(Number(existing.creditSale?.amount ?? existing.grandTotal) || 0);
+        if (creditAmount > 0) {
+          const customer = await Customer.findOne({
+            _id: existing.customer,
+            ...tenantFilter(req.user),
+          }).session(session);
+          if (customer) {
+            customer.creditBalance = round2((Number(customer.creditBalance) || 0) - creditAmount);
+            await customer.save({ session });
+          }
+        }
+      }
 
       const updatedSale = await Sale.findOneAndUpdate(
         { ...filter, status: 'completed' },

@@ -6,13 +6,13 @@ const Customer = require('../models/Customer');
 const { protect } = require('../middleware/auth');
 const { requirePermission, requireModule } = require('../middleware/permissions');
 const { validateBody, validateQuery } = require('../middleware/zodValidate');
-const { emptyToUndefined, optionalNumber, pageParam, limitParam, searchParam, requiredNumber } = require('../validators/common');
+const { emptyToUndefined, optionalNumber, pageParam, limitParam, searchParam, requiredNumber, boolish } = require('../validators/common');
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { round2 } = require('../utils/money');
 const { escapeRegex } = require('../utils/pagination');
 const { parseDateOfBirth, isFutureDateOfBirth } = require('../utils/age');
 
-const BASE_CUSTOMER_FIELDS = ['name', 'phone', 'email', 'notes', 'creditLimit', 'dateOfBirth', 'nationalId'];
+const BASE_CUSTOMER_FIELDS = ['name', 'phone', 'email', 'notes', 'creditLimit', 'dateOfBirth', 'nationalId', 'isWholesale'];
 const ADMIN_CREDIT_FIELDS = ['creditBalance', 'loyaltyPoints'];
 const MANAGER_ROLES = new Set(['admin', 'manager']);
 
@@ -55,6 +55,7 @@ const customerCreateSchema = z.object({
   nationalId: optionalNationalId,
   notes: z.string().trim().max(1000).optional(),
   creditLimit: optionalNumber({ min: 0, max: 1e12 }),
+  isWholesale: boolish.optional(),
   creditBalance: optionalNumber({ max: 1e12 }),
   loyaltyPoints: optionalNumber({ min: 0, max: 1e9 }),
 }).strip();

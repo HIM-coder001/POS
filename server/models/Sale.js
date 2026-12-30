@@ -16,6 +16,21 @@ const saleItemVariantSchema = new mongoose.Schema({
   sku: { type: String, default: '', trim: true },
 }, { _id: false });
 
+const saleItemWholesaleTierSchema = new mongoose.Schema({
+  minQuantity: { type: Number, required: true },
+  price: { type: Number, required: true },
+  basePrice: { type: Number, default: 0 },
+}, { _id: false });
+
+const creditSaleSchema = new mongoose.Schema({
+  customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true },
+  customerName: { type: String, default: '', trim: true },
+  amount: { type: Number, required: true, min: 0 },
+  balanceBefore: { type: Number, default: 0 },
+  balanceAfter: { type: Number, default: 0 },
+  creditLimit: { type: Number, default: 0 },
+}, { _id: false });
+
 const saleItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', default: null },
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
@@ -28,6 +43,7 @@ const saleItemSchema = new mongoose.Schema({
   subtotal: Number,
   serials: { type: [saleItemSerialSchema], default: undefined },
   variant: { type: saleItemVariantSchema, default: undefined },
+  wholesaleTier: { type: saleItemWholesaleTierSchema, default: undefined },
 });
 
 const ingredientUsageSchema = new mongoose.Schema({
@@ -85,7 +101,7 @@ const saleSchema = new mongoose.Schema({
   grandTotal:  { type: Number, required: true },
   paymentMethod: {
     type: String,
-    enum: ['cash', 'card', 'mpesa', 'split'],
+    enum: ['cash', 'card', 'mpesa', 'split', 'credit'],
     required: true,
   },
   mpesaRef: { type: String },
@@ -106,6 +122,7 @@ const saleSchema = new mongoose.Schema({
   batchUsage: { type: [batchUsageSchema], default: [] },
   prescription: { type: prescriptionSchema, default: undefined },
   ageVerification: { type: ageVerificationSchema, default: undefined },
+  creditSale: { type: creditSaleSchema, default: undefined },
   status:  { type: String, enum: ['completed', 'refunded', 'voided'], default: 'completed' },
   refundedAt:   { type: Date },
   refundReason: { type: String },

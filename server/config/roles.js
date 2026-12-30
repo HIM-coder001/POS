@@ -33,6 +33,7 @@ const PERMISSIONS = [
   { key: 'pharmacy_dispense', label: 'Dispense & Prescriptions', group: 'Industry' },
   { key: 'services_manage', label: 'Manage Services & Appointments', group: 'Industry' },
   { key: 'serials_manage', label: 'Manage Device Serials', group: 'Industry' },
+  { key: 'wholesale_manage', label: 'Manage Wholesale Pricing & Credit', group: 'Industry' },
   { key: 'settings', label: 'Access Settings', group: 'System' },
   { key: 'users', label: 'Manage Users', group: 'System' },
   { key: 'branches', label: 'Manage Branches', group: 'System' },

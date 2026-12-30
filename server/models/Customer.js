@@ -26,7 +26,8 @@ const customerSchema = new mongoose.Schema({
   lastPurchase: { type: Date },
   branch: { type: String, default: 'Nairobi Main Branch' },
   notes: { type: String },
-  // Credit / debt balance (positive = credit, negative = owes)
+  isWholesale: { type: Boolean, default: false },
+  // Amount owed on a wholesale credit account (positive = owes, negative = store credit)
   creditBalance: { type: Number, default: 0 },
   creditLimit:   { type: Number, default: 0 },
 }, { timestamps: true });
