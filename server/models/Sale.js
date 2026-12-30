@@ -31,6 +31,13 @@ const creditSaleSchema = new mongoose.Schema({
   creditLimit: { type: Number, default: 0 },
 }, { _id: false });
 
+const saleItemBulkUnitSchema = new mongoose.Schema({
+  name: { type: String, default: '', trim: true },
+  baseUnit: { type: String, default: '', trim: true },
+  factor: { type: Number, default: 1 },
+  baseQuantity: { type: Number, default: 0 },
+}, { _id: false });
+
 const saleItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', default: null },
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
@@ -39,11 +46,12 @@ const saleItemSchema = new mongoose.Schema({
   sku: String,
   price: Number,
   costPrice: Number, // unit cost snapshot at time of sale (for accurate COGS)
-  quantity: { type: Number, required: true, min: 1 },
+  quantity: { type: Number, required: true, min: 0.000001 },
   subtotal: Number,
   serials: { type: [saleItemSerialSchema], default: undefined },
   variant: { type: saleItemVariantSchema, default: undefined },
   wholesaleTier: { type: saleItemWholesaleTierSchema, default: undefined },
+  bulkUnit: { type: saleItemBulkUnitSchema, default: undefined },
 });
 
 const ingredientUsageSchema = new mongoose.Schema({
@@ -59,7 +67,7 @@ const batchUsageSchema = new mongoose.Schema({
   batch: { type: mongoose.Schema.Types.ObjectId, ref: 'PharmacyBatch', required: true },
   batchNumber: { type: String, default: '' },
   expiryDate: { type: Date },
-  quantity: { type: Number, required: true, min: 1 },
+  quantity: { type: Number, required: true, min: 0.000001 },
   costPrice: { type: Number, default: 0 },
 }, { _id: false });
 
@@ -73,7 +81,7 @@ const prescriptionSchema = new mongoose.Schema({
 const ageVerificationItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
   name: { type: String, default: '' },
-  quantity: { type: Number, required: true, min: 1 },
+  quantity: { type: Number, required: true, min: 0.000001 },
 }, { _id: false });
 
 const ageVerificationSchema = new mongoose.Schema({

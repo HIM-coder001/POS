@@ -15,11 +15,12 @@ const { objectId, requiredNumber, optionalNumber, boolish, pageParam, limitParam
 const { cursorCondition, decodeCursor, encodeCursor, escapeRegex } = require('../utils/pagination');
 const { cacheAside, bumpCacheNamespace } = require('../services/cache');
 const { wholesaleTiersInput } = require('../validators/wholesale');
+const { bulkUnitsInput } = require('../validators/bulkUnits');
 const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
   'name', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
-  'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'hasVariants', 'wholesaleTiers', 'reorderLevel',
+  'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'hasVariants', 'wholesaleTiers', 'bulkUnits', 'reorderLevel',
   'supplier', 'barcode', 'sku', 'stock',
 ];
 
@@ -44,6 +45,7 @@ const productFieldsSchema = {
   warrantyMonths: optionalNumber({ int: true, min: 0, max: 120, message: 'Warranty must be 0-120 months' }),
   hasVariants: boolish.optional(),
   wholesaleTiers: wholesaleTiersInput.optional(),
+  bulkUnits: bulkUnitsInput.optional(),
   reorderLevel: optionalNumber({ min: 0, message: 'Reorder level must be non-negative' }),
   supplier: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
   barcode: optionalText(100),
@@ -242,6 +244,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
           warrantyMonths: Number(product.warrantyMonths) || 0,
           hasVariants: product.hasVariants === true,
           wholesaleTiers: product.wholesaleTiers || [],
+          bulkUnits: product.bulkUnits || [],
           stockStatus: product.stockStatus,
           supplier: product.supplier,
           branch: product.branch,
@@ -299,6 +302,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
         warrantyMonths: Number(parent.warrantyMonths) || 0,
         hasVariants: parent.hasVariants === true,
         wholesaleTiers: parent.wholesaleTiers || [],
+        bulkUnits: parent.bulkUnits || [],
         stockStatus: parent.stockStatus,
         supplier: parent.supplier,
         branch: parent.branch,

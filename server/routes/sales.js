@@ -39,6 +39,7 @@ const { MIN_AGE_YEARS, calculateAge } = require('../utils/age');
 const { normalizeSerialList, computeWarrantyEnd } = require('../utils/serials');
 const { buildVariantSnapshot } = require('../utils/variants');
 const { resolveWholesaleTier, creditAvailable } = require('../utils/wholesale');
+const { resolveSellingUnit, toBaseQuantity } = require('../utils/bulkUnits');
 const {
   objectId,
   requiredNumber,
@@ -89,9 +90,10 @@ const optionalPrescription = z.preprocess((value) => {
 const checkoutSchema = z.object({
   items: z.array(z.object({
     productId: objectId,
-    quantity: requiredNumber({ min: 1, int: true, message: 'Quantity must be an integer of at least 1' }),
+    quantity: requiredNumber({ min: 0.000001, message: 'Quantity must be at least 0.000001' }),
     serials: z.array(z.string().trim().min(1).max(120)).max(2000).optional(),
     variantId: optionalObjectId,
+    unitName: z.preprocess(emptyToUndefined, z.string().trim().max(40).optional()),
   })).min(1, 'Cart must have at least one item'),
   paymentMethod: z.enum(['cash', 'card', 'mpesa', 'split', 'credit'], { message: 'Invalid payment method' }),
   customerId: optionalObjectId,
@@ -144,12 +146,14 @@ function checkoutFingerprint(body, user, businessId, idempotencyKey) {
       const { serials } = normalizeSerialList(item.serials);
       const entry = { productId: String(item.productId), quantity: Number(item.quantity) };
       if (item.variantId) entry.variantId = String(item.variantId);
+      if (item.unitName) entry.unitName = String(item.unitName);
       if (serials.length > 0) entry.serials = serials.sort();
       return entry;
     })
     .sort((a, b) => a.productId.localeCompare(b.productId)
       || a.quantity - b.quantity
       || (a.variantId || '').localeCompare(b.variantId || '')
+      || (a.unitName || '').localeCompare(b.unitName || '')
       || (a.serials || []).join(',').localeCompare((b.serials || []).join(',')));
   const payload = {
     businessId: businessId ? String(businessId) : null,
@@ -291,7 +295,7 @@ async function restoreVariantUsage({ sale, req, session }) {
   const items = Array.isArray(sale.items) ? sale.items : [];
   for (const item of items) {
     const variantId = item.variant?.variantId || item.variant;
-    const quantity = Number(item.quantity) || 0;
+    const quantity = roundQuantity(Number(item.bulkUnit?.baseQuantity ?? item.quantity) || 0);
     if (!variantId || !item.product || quantity <= 0) continue;
     // Product aggregate stock is restored by the sale-item loop; variant units return here.
     // eslint-disable-next-line no-await-in-loop
@@ -406,6 +410,11 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         businessSettings?.enabledModules,
         'variants'
       );
+      const bulkUnitsEnabled = isModuleEnabled(
+        businessSettings?.businessType,
+        businessSettings?.enabledModules,
+        'bulk_units'
+      );
       let serialsSold = 0;
 
       const subtotalParts = [];
@@ -420,6 +429,38 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           ...tenantFilter(req.user),
         }).session(session);
         if (!product) throw routeError(404, `Product ${item.productId} not found`);
+
+        const bulkConfigured = bulkUnitsEnabled
+          && Array.isArray(product.bulkUnits)
+          && product.bulkUnits.length > 0;
+        let sellingUnit = null;
+        if (item.unitName) {
+          if (!bulkConfigured) {
+            throw routeError(400, `Product "${product.name}" does not have bulk units.`);
+          }
+          sellingUnit = resolveSellingUnit(product, item.unitName);
+          if (!sellingUnit) {
+            throw routeError(400, `Unknown unit "${item.unitName}" for "${product.name}".`);
+          }
+          if (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
+            throw routeError(
+              400,
+              `Quantity for "${product.name} (${sellingUnit.name})" must be a whole number of at least 1.`
+            );
+          }
+        }
+        if (!bulkConfigured && !Number.isInteger(Number(item.quantity))) {
+          throw routeError(400, 'Quantity must be an integer of at least 1');
+        }
+        const bulkUnitSnapshot = bulkConfigured
+          ? {
+            name: sellingUnit ? sellingUnit.name : (product.unit || 'unit'),
+            baseUnit: product.unit || 'unit',
+            factor: sellingUnit ? sellingUnit.factor : 1,
+            baseQuantity: toBaseQuantity(item.quantity, sellingUnit ? sellingUnit.factor : 1),
+          }
+          : null;
+        const baseQuantity = bulkUnitSnapshot ? bulkUnitSnapshot.baseQuantity : Number(item.quantity);
 
         let selectedVariant = null;
         if (variantsEnabled && product.hasVariants === true) {
@@ -436,7 +477,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           if (!selectedVariant) {
             throw routeError(400, `Variant not found for "${product.name}".`);
           }
-          if (enforceStock && selectedVariant.stock < item.quantity) {
+          if (enforceStock && selectedVariant.stock < baseQuantity) {
             throw routeError(
               400,
               `Insufficient stock for "${product.name} (${selectedVariant.label})". Available: ${selectedVariant.stock}`
@@ -446,10 +487,12 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           throw routeError(400, `Product "${product.name}" does not have variants.`);
         }
 
-        if (enforceStock && product.stock < item.quantity) {
+        if (enforceStock && product.stock < baseQuantity) {
           throw routeError(400, `Insufficient stock for "${product.name}". Available: ${product.stock}`);
         }
-        const baseUnitPrice = round2(selectedVariant ? selectedVariant.price : product.price);
+        const baseUnitPrice = round2(
+          sellingUnit ? sellingUnit.price : (selectedVariant ? selectedVariant.price : product.price)
+        );
         let unitPrice = baseUnitPrice;
         let wholesaleTier = null;
         if (wholesaleEnabled) {
@@ -474,6 +517,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         let itemCostPrice = selectedVariant
           ? round2(Number(selectedVariant.costPrice) || Number(product.costPrice) || 0)
           : round2(Number(product.costPrice) || 0);
+        if (sellingUnit) itemCostPrice = round2(itemCostPrice * sellingUnit.factor);
         if (pharmacyEnabled) {
           // eslint-disable-next-line no-await-in-loop
           const batches = await PharmacyBatch.find({
@@ -600,7 +644,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           }
         }
 
-        const itemSubtotalCents = multiplyCents(toCents(unitPrice), item.quantity);
+        const itemSubtotalCents = Math.round(toCents(unitPrice) * Number(item.quantity));
         subtotalParts.push(itemSubtotalCents);
         if (product.vatApplicable !== false) vatableParts.push(itemSubtotalCents);
 
@@ -614,16 +658,17 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           subtotal: fromCents(itemSubtotalCents),
           ...(selectedVariant ? { variant: buildVariantSnapshot(selectedVariant) } : {}),
           ...(wholesaleTier ? { wholesaleTier } : {}),
+          ...(bulkUnitSnapshot ? { bulkUnit: bulkUnitSnapshot } : {}),
           ...(itemSerials.length ? { serials: itemSerials } : {}),
         });
 
-        const stockBefore = product.stock;
-        const stockFilter = { _id: product._id, ...tenantFilter(req.user), stock: { $gte: item.quantity } };
+        const stockBefore = roundQuantity(product.stock);
+        const stockFilter = { _id: product._id, ...tenantFilter(req.user), stock: { $gte: baseQuantity } };
 
         // eslint-disable-next-line no-await-in-loop
         const stockUpdate = await Product.findOneAndUpdate(
           stockFilter,
-          { $inc: { stock: -item.quantity } },
+          { $inc: { stock: -baseQuantity } },
           { session, new: true }
         );
         if (!stockUpdate) {
@@ -637,9 +682,9 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
               product: product._id,
               ...tenantFilter(req.user),
               isActive: true,
-              stock: { $gte: item.quantity },
+              stock: { $gte: baseQuantity },
             },
-            { $inc: { stock: -item.quantity } },
+            { $inc: { stock: -baseQuantity } },
             { session, new: true }
           );
           if (!variantUpdate) {
@@ -653,9 +698,9 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           product: product._id,
           productName: product.name,
           type: 'sale',
-          quantity: -item.quantity,
+          quantity: -baseQuantity,
           balanceBefore: stockBefore,
-          balanceAfter: stockUpdate.stock,
+          balanceAfter: roundQuantity(stockUpdate.stock),
           performedBy: req.user._id,
           performedByName: req.user.name,
           branch: req.user.branch,
@@ -1075,21 +1120,23 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
 
       for (const item of sale.items || []) {
         if (!item.product) continue;
+        const restoreQuantity = roundQuantity(Number(item.bulkUnit?.baseQuantity ?? item.quantity) || 0);
+        if (restoreQuantity <= 0) continue;
         // eslint-disable-next-line no-await-in-loop
         const stockUpdate = await Product.findOneAndUpdate(
           { _id: item.product, ...tenantFilter(req.user) },
-          { $inc: { stock: item.quantity } },
+          { $inc: { stock: restoreQuantity } },
           { session, new: true }
         );
         if (stockUpdate) {
-          const balanceAfter = stockUpdate.stock;
+          const balanceAfter = roundQuantity(stockUpdate.stock);
           // eslint-disable-next-line no-await-in-loop
           await StockMovement.create([{
             product: item.product,
             productName: item.name,
             type: 'refund',
-            quantity: item.quantity,
-            balanceBefore: balanceAfter - item.quantity,
+            quantity: restoreQuantity,
+            balanceBefore: roundQuantity(balanceAfter - restoreQuantity),
             balanceAfter,
             reference: sale.receiptNumber,
             reason: refundReason || 'Refund',
@@ -1197,21 +1244,23 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
     const updated = await withTransaction(async (session) => {
       for (const item of existing.items || []) {
         if (!item.product) continue;
+        const restoreQuantity = roundQuantity(Number(item.bulkUnit?.baseQuantity ?? item.quantity) || 0);
+        if (restoreQuantity <= 0) continue;
         // eslint-disable-next-line no-await-in-loop
         const stockUpdate = await Product.findOneAndUpdate(
           { _id: item.product, ...tenantFilter(req.user) },
-          { $inc: { stock: item.quantity } },
+          { $inc: { stock: restoreQuantity } },
           { session, new: true }
         );
         if (stockUpdate) {
-          const balanceAfter = stockUpdate.stock;
+          const balanceAfter = roundQuantity(stockUpdate.stock);
           // eslint-disable-next-line no-await-in-loop
           await StockMovement.create([{
             product: item.product,
             productName: item.name,
             type: 'refund',
-            quantity: item.quantity,
-            balanceBefore: balanceAfter - item.quantity,
+            quantity: restoreQuantity,
+            balanceBefore: roundQuantity(balanceAfter - restoreQuantity),
             balanceAfter,
             reference: existing.receiptNumber,
             reason: reason || 'Sale voided',

@@ -38,6 +38,12 @@ const wholesaleTierSchema = new mongoose.Schema({
   price: { type: Number, required: true, min: 0 },
 }, { _id: false });
 
+const bulkUnitSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  factor: { type: Number, required: true, min: 0.000001 },
+  price: { type: Number, required: true, min: 0 },
+}, { _id: false });
+
 const productSchema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
 
@@ -64,6 +70,7 @@ const productSchema = new mongoose.Schema({
   warrantyMonths: { type: Number, default: 0, min: 0, max: 120 },
   hasVariants: { type: Boolean, default: false },
   wholesaleTiers: { type: [wholesaleTierSchema], default: [] },
+  bulkUnits: { type: [bulkUnitSchema], default: [] },
   isActive:      { type: Boolean, default: true },
 
   // ── Stock ─────────────────────────────────────────────────────────────────
