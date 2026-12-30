@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Sidebar from '../components/Sidebar';
 import ReceiptModal from '../components/checkout/ReceiptModal';
 import PaymentMethodBody from '../components/checkout/PaymentMethodBody';
@@ -29,10 +29,9 @@ import { round2, stkAmount } from '../lib/money';
 import { ErrorBanner, Modal } from '../components/ui';
 import { createIdempotencyKey, createOrderId, fingerprintCart } from '../lib/idempotency';
 import { getApiErrorMessage } from '../services/apiError';
+import { getCategoryFilters } from '../config/categories';
 import { cloudinaryCard, cloudinaryThumb } from '../lib/image';
 
-// eslint-disable-next-line react-refresh/only-export-components -- shared with MobilePOSScreen
-export const CATEGORIES = ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'];
 // eslint-disable-next-line react-refresh/only-export-components -- shared with MobilePOSScreen
 export const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
 const FAV_KEY = 'duka_fav_products';
@@ -66,8 +65,13 @@ export default function Checkout() {
   
   const [products, setProducts] = useState([]);
   const [category, setCategory] = useState('All');
-  const [categories, setCategories] = useState(CATEGORIES);
+  const [apiCategories, setApiCategories] = useState([]);
   const [search, setSearch] = useState('');
+  const categoryFilters = useMemo(
+    () => getCategoryFilters(settings?.businessType, apiCategories),
+    [settings?.businessType, apiCategories]
+  );
+  const effectiveCategory = categoryFilters.includes(category) ? category : 'All';
   const [loading, setLoading] = useState(false);
   const [paymentModal, setPaymentModal] = useState(false);
   const [mpesaPhone, setMpesaPhone] = useState('');
@@ -181,7 +185,7 @@ export default function Checkout() {
       setLoading(true);
       const params = { limit: 100 };
       if (search) params.search = search;
-      if (category !== 'All') params.category = category;
+      if (effectiveCategory !== 'All') params.category = effectiveCategory;
       const { data } = await api.get('/products', { params, signal: controller.signal });
       setProducts(data.products);
     } catch (error) {
@@ -192,7 +196,7 @@ export default function Checkout() {
         setLoading(false);
       }
     }
-  }, [search, category]);
+  }, [search, effectiveCategory]);
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -220,7 +224,7 @@ export default function Checkout() {
       .then(({ data }) => {
         if (!active) return;
         const names = Array.isArray(data) ? data.map(c => c.name).filter(Boolean) : [];
-        if (names.length) setCategories(['All', ...names]);
+        setApiCategories(names);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -1106,7 +1110,8 @@ export default function Checkout() {
           search={search}
           setSearch={setSearch}
           searchRef={searchRef}
-          category={category}
+          categories={categoryFilters}
+          category={effectiveCategory}
           setCategory={setCategory}
           handleSearchKeyDown={handleSearchKeyDown}
           executeBarcodeScan={executeBarcodeScan}
@@ -1192,24 +1197,24 @@ export default function Checkout() {
                 Favourites {favIds.length > 0 && `(${favIds.length})`}
               </button>
               <div className="w-px h-5 bg-black/[0.10] flex-shrink-0" />
-              {categories.map(c => (
+              {categoryFilters.map(c => (
                 <button key={c} onClick={() => { setCategory(c); setShowFavsOnly(false); }}
                 className={`px-lg py-sm rounded-full text-body-sm whitespace-nowrap font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  category === c && !showFavsOnly
+                  effectiveCategory === c && !showFavsOnly
                     ? 'bg-primary shadow-md'
                     : 'bg-surface-container-high text-on-surface-variant hover:bg-primary'
                 }`}
-                style={category === c && !showFavsOnly
+                style={effectiveCategory === c && !showFavsOnly
                   ? { backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }
                   : undefined}
                 onMouseEnter={e => {
-                  if (!(category === c && !showFavsOnly)) {
+                  if (!(effectiveCategory === c && !showFavsOnly)) {
                     e.currentTarget.style.backgroundColor = 'var(--color-primary)';
                     e.currentTarget.style.color = 'var(--color-on-primary)';
                   }
                 }}
                 onMouseLeave={e => {
-                  if (!(category === c && !showFavsOnly)) {
+                  if (!(effectiveCategory === c && !showFavsOnly)) {
                     e.currentTarget.style.backgroundColor = '';
                     e.currentTarget.style.color = '';
                   }

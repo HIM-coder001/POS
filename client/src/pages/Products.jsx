@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
@@ -9,6 +9,7 @@ import { cloudinaryThumb, extractCloudinaryPublicId, resizeImageFile } from '../
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { isModuleEnabled, resolveUserPermissions } from '../config/industries';
+import { getCategoryPresets } from '../config/categories';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 15;
@@ -19,7 +20,6 @@ const calcMargin = (sell, buy) => {
   return Math.round(((sell - buy) / buy) * 100);
 };
 
-const DEFAULT_CATEGORIES = ['Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains', 'Snacks', 'Other'];
 const CATEGORY_PREFIX_MAP = {
   beverages: 'BEV',
   bakery: 'BAK',
@@ -62,6 +62,8 @@ export default function Products() {
   const serialsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'serials');
   const variantsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'variants');
   const bulkUnitsEnabled = isModuleEnabled(settings?.businessType, settings?.enabledModules, 'bulk_units');
+  const defaultCategories = useMemo(() => getCategoryPresets(settings?.businessType), [settings?.businessType]);
+  const defaultCategory = defaultCategories[0];
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -83,7 +85,7 @@ export default function Products() {
   const [editProduct, setEditProduct] = useState(null);
   const [selected, setSelected] = useState([]);
   const [form, setForm] = useState({
-    name: '', sku: '', category: 'Groceries', price: '', costPrice: '',
+    name: '', sku: '', category: defaultCategory, price: '', costPrice: '',
     stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '',
     requiresPrescription: false, ageRestricted: false, trackSerials: false, warrantyMonths: '',
     bulkUnits: [],
@@ -198,7 +200,7 @@ export default function Products() {
   // Dynamic category names for dropdowns (fallback to defaults while loading)
   const categoryNames = categories.length
     ? categories.map(c => c.name)
-    : DEFAULT_CATEGORIES;
+    : defaultCategories;
   const previewSku = getPreviewSku(form.category, form.sku);
 
   const openAddCat = () => { setEditCat(null); setCatForm({ name: '', description: '' }); setShowCatModal(true); };
@@ -273,7 +275,7 @@ export default function Products() {
 
   const handleDownloadTemplate = () => {
     const headers = 'Name,SKU,Category,Price,CostPrice,Stock,ReorderLevel,Barcode,Unit';
-    const example = '"Sample Product","","Groceries",100,60,50,10,"","unit"';
+    const example = `"Sample Product","","${defaultCategory}",100,60,50,10,"","unit"`;
     const blob = new Blob([headers + '\n' + example], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -306,7 +308,7 @@ export default function Products() {
             const v = (row[idx] || '').replace(/^["']|["']$/g, '');
             if (h === 'name') p.name = v;
             else if (h === 'sku') p.sku = v.toUpperCase();
-            else if (h === 'category') p.category = v || 'Groceries';
+            else if (h === 'category') p.category = v || defaultCategory;
             else if (h === 'price') p.price = Number(v) || 0;
             else if (h === 'costprice') p.costPrice = Number(v) || 0;
             else if (h === 'stock') p.stock = Number(v) || 0;
@@ -338,7 +340,7 @@ export default function Products() {
   const openAdd = () => {
     setEditProduct(null);
     stagedImageIdsRef.current = [];
-    setForm({ name: '', sku: '', category: 'Groceries', price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload', bulkUnits: [] });
+    setForm({ name: '', sku: '', category: defaultCategory, price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload', bulkUnits: [] });
     setShowModal(true);
   };
 

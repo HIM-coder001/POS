@@ -6,9 +6,9 @@
  *
  * Conventions used (mirroring Sidebar/ProtectedRoute/Checkout property tests):
  * - `vi.mock` for module-level mocks (react-router-dom's useNavigate, and the
- *   `../../pages/Checkout` module that MobilePOSScreen imports `CATEGORIES`
- *   and `fmt` from — mocking it keeps this test isolated from Checkout.jsx's
- *   heavy dependencies like api.js, axios, and context providers).
+ *   `../../pages/Checkout` module that MobilePOSScreen imports `fmt` from —
+ *   mocking it keeps this test isolated from Checkout.jsx's heavy dependencies
+ *   like api.js, axios, and context providers).
  * - `fc.assert(fc.property(...), { numRuns: 100 })` for property tests.
  * - Each `describe` block is annotated with the Property number/title and
  *   each `it` with a `// Feature: mobile-pos-screen, Property N: <Title>` comment.
@@ -17,7 +17,7 @@
  *   given test cares about. Keep using/extending this helper in later tasks
  *   instead of duplicating default props.
  */
-import { describe, it, vi, afterEach, beforeAll } from 'vitest';
+import { describe, it, vi, afterEach, beforeAll, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import * as fc from 'fast-check';
@@ -30,7 +30,6 @@ import { createRef } from 'react';
 // Mock the Checkout page module so importing MobilePOSScreen doesn't pull in
 // api.js / axios / CartContext / AuthContext / SettingsContext transitively.
 vi.mock('../pages/Checkout', () => ({
-  CATEGORIES: ['All', 'Groceries', 'Electronics', 'Dairy', 'Beverages', 'Bakery', 'FMCG', 'Grains'],
   fmt: (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`,
 }));
 
@@ -64,6 +63,7 @@ export function makeDefaultProps() {
     search: '',
     setSearch: vi.fn(),
     searchRef: createRef(),
+    categories: ['All'],
     category: 'All',
     setCategory: vi.fn(),
     handleSearchKeyDown: vi.fn(),
@@ -1054,5 +1054,33 @@ describe('Property 3: Add-to-Cart Round Trip', () => {
       ),
       { numRuns: 100 }
     );
+  });
+});
+
+describe('Category filter bar uses business-type categories', () => {
+  it('renders only the categories supplied by the active business type', () => {
+    const categories = ['All', 'Cement & Concrete', 'Plumbing', 'Electrical'];
+    const { container, unmount } = renderMobilePOSScreen({ categories });
+    const bar = container.querySelector('[aria-label="Category filter"]');
+    const labels = Array.from(bar.querySelectorAll('button')).map((b) => b.textContent);
+
+    expect(labels).toEqual(categories);
+    expect(labels).not.toContain('Groceries');
+    expect(labels).not.toContain('Dairy');
+    unmount();
+  });
+
+  it('calls setCategory when a different category is tapped', () => {
+    const setCategory = vi.fn();
+    const { container, unmount } = renderMobilePOSScreen({
+      categories: ['All', 'Plumbing', 'Electrical'],
+      setCategory,
+    });
+    const bar = container.querySelector('[aria-label="Category filter"]');
+    const plumbing = Array.from(bar.querySelectorAll('button')).find((b) => b.textContent === 'Plumbing');
+    plumbing.click();
+
+    expect(setCategory).toHaveBeenCalledWith('Plumbing');
+    unmount();
   });
 });

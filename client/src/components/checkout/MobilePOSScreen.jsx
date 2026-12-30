@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CATEGORIES, fmt } from '../../pages/Checkout';
+import { fmt } from '../../pages/Checkout';
 import { cloudinaryCard } from '../../lib/image';
 import { isModuleEnabled } from '../../config/industries';
 import { formatBulkQuantity } from '../../config/bulkUnits';
@@ -27,6 +27,7 @@ export default function MobilePOSScreen({
   search,
   setSearch,
   searchRef,
+  categories = ['All'],
   category,
   setCategory,
   handleSearchKeyDown,
@@ -175,7 +176,7 @@ export default function MobilePOSScreen({
         aria-label="Category filter"
         className="overflow-x-auto no-scrollbar flex gap-2 px-4 py-2"
       >
-        {CATEGORIES.map((c) => {
+        {categories.map((c) => {
           const isActive = category === c;
           return (
             <button
