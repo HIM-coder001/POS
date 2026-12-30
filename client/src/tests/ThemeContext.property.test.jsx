@@ -5,10 +5,17 @@
  * Property 11: Color name resolves to "Custom" for any non-preset hex
  * Validates: Requirements 5.5, 5.7
  */
-import { describe, it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { expect } from 'vitest';
 import * as fc from 'fast-check';
-import { resolveColorName, COLOR_PRESETS } from '../context/ThemeContext';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import {
+  resolveColorName,
+  COLOR_PRESETS,
+  ThemeProvider,
+  useTheme,
+} from '../context/ThemeContext';
 
 // ---------------------------------------------------------------------------
 // Property 10: Case-insensitive preset matching
@@ -94,5 +101,43 @@ describe('Property 11: Color name resolves to "Custom" for any non-preset hex', 
         }
       )
     );
+  });
+});
+
+function ThemeProbe() {
+  const { setThemeColor } = useTheme();
+  return <button onClick={() => setThemeColor('#0F172A', 'Navy Blue')}>Apply navy</button>;
+}
+
+describe('ThemeProvider root tokens', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    document.documentElement.style.cssText = '';
+  });
+
+  it('writes brand tokens to the document root and updates derived tokens', () => {
+    localStorage.clear();
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const rootStyle = document.documentElement.style;
+    expect(rootStyle.getPropertyValue('--color-primary')).toBe('#087F5B');
+    expect(rootStyle.getPropertyValue('--color-tint')).toBe('#D1FAE5');
+    expect(rootStyle.getPropertyValue('--color-soft-emerald')).toBe('#ECFDF5');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply navy' }));
+
+    expect(rootStyle.getPropertyValue('--color-primary')).toBe('#0F172A');
+    expect(rootStyle.getPropertyValue('--color-tint')).not.toBe('#D1FAE5');
+    expect(rootStyle.getPropertyValue('--color-tint')).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(rootStyle.getPropertyValue('--color-soft-emerald')).not.toBe('#ECFDF5');
+    expect(rootStyle.getPropertyValue('--color-on-primary')).toBe('#ffffff');
   });
 });

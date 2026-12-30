@@ -35,11 +35,18 @@ vi.mock('../context/AuthContext', () => ({
 vi.mock('../context/SettingsContext', () => ({
   useSettings: () => ({ refreshSettings: mockRefreshSettings }),
 }));
-vi.mock('../context/ThemeContext', () => ({
-  useTheme: () => ({ setThemeColor: mockSetThemeColor }),
-  COLOR_PRESETS: [{ name: 'Duka Emerald', hex: '#087F5B' }],
-  resolveColorName: () => 'Duka Emerald',
-}));
+vi.mock('../context/ThemeContext', () => {
+  const presets = [
+    { name: 'Duka Emerald', hex: '#087F5B' },
+    { name: 'Navy Blue', hex: '#0F172A' },
+  ];
+  return {
+    useTheme: () => ({ setThemeColor: mockSetThemeColor }),
+    COLOR_PRESETS: presets,
+    resolveColorName: (hex) =>
+      presets.find((preset) => preset.hex.toLowerCase() === String(hex).toLowerCase())?.name || 'Custom',
+  };
+});
 
 const SETTINGS = {
   _id: 'settings-1',
@@ -163,5 +170,53 @@ describe('Settings page', () => {
 
     expect(screen.getByRole('heading', { name: 'Business Type & Modules' })).toBeTruthy();
     expect(screen.getByText(/Switching business type resets the active module list/i)).toBeTruthy();
+  });
+
+  it('applies preset and custom brand colours live and saves them', async () => {
+    renderSettings();
+    await screen.findByLabelText('VAT Rate (%)');
+    await waitFor(() => expect(mockSetThemeColor).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: /Branding/i }));
+
+    const hexInput = screen.getByLabelText('Brand colour hex code');
+    fireEvent.click(screen.getByRole('button', { name: 'Navy Blue' }));
+
+    expect(mockSetThemeColor).toHaveBeenLastCalledWith('#0F172A', 'Navy Blue');
+    expect(hexInput.value).toBe('0F172A');
+
+    fireEvent.change(hexInput, { target: { value: 'ff0000' } });
+
+    expect(mockSetThemeColor).toHaveBeenLastCalledWith('#ff0000', 'Custom');
+    expect(hexInput.value).toBe('ff0000');
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(api.put).toHaveBeenCalledWith(
+        '/settings',
+        expect.objectContaining({ brandColor: '#ff0000', brandColorName: 'Custom' })
+      );
+    });
+  });
+
+  it('keeps incomplete hex drafts from corrupting the active brand colour', async () => {
+    renderSettings();
+    await screen.findByLabelText('VAT Rate (%)');
+    await waitFor(() => expect(mockSetThemeColor).toHaveBeenCalled());
+    mockSetThemeColor.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: /Branding/i }));
+    const hexInput = screen.getByLabelText('Brand colour hex code');
+
+    fireEvent.change(hexInput, { target: { value: '12' } });
+
+    expect(hexInput.value).toBe('12');
+    expect(mockSetThemeColor).not.toHaveBeenCalled();
+
+    fireEvent.blur(hexInput);
+
+    expect(hexInput.value).toBe('087F5B');
+    expect(mockSetThemeColor).not.toHaveBeenCalled();
   });
 });

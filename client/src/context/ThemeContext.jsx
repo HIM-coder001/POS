@@ -127,6 +127,12 @@ export function getBrandThemeStyle(brandColor, mode = 'light') {
   const onPrimaryContainer = isDark
     ? (isDefaultBrand ? '#A7F3D0' : adjustLightness(primary, 0.65))
     : adjustLightness(brandColor, 0.65);
+  const tint = isDefaultBrand
+    ? (isDark ? '#0E3A2B' : DUKA_PALETTE.tint)
+    : (isDark ? adjustLightness(primary, -0.72) : adjustLightness(brandColor, 0.86));
+  const softEmerald = isDefaultBrand
+    ? (isDark ? '#0A2A20' : DUKA_PALETTE.softEmerald)
+    : (isDark ? adjustLightness(primary, -0.86) : adjustLightness(brandColor, 0.94));
 
   const vars = {
     '--color-primary': primary,
@@ -139,6 +145,10 @@ export function getBrandThemeStyle(brandColor, mode = 'light') {
   vars['--color-primary-dark-rgb'] = toRgbTriplet(primaryDark);
   vars['--color-on-primary-container'] = onPrimaryContainer;
   vars['--color-on-primary-container-rgb'] = toRgbTriplet(onPrimaryContainer);
+  vars['--color-tint'] = tint;
+  vars['--color-tint-rgb'] = toRgbTriplet(tint);
+  vars['--color-soft-emerald'] = softEmerald;
+  vars['--color-soft-emerald-rgb'] = toRgbTriplet(softEmerald);
   vars['--color-primary-fixed'] = adjustLightness(primary, 0.80);
   vars['--color-primary-fixed-dim'] = adjustLightness(primary, 0.55);
   vars['--color-inverse-primary'] = adjustLightness(primary, 0.55);
@@ -206,7 +216,10 @@ export const ThemeProvider = ({ children }) => {
   // component receives the branding color selected in Settings. Public marketing
   // / auth / setup screens always use the light tokens for reliable contrast.
   useEffect(() => {
-    Object.assign(document.documentElement.style, getBrandThemeStyle(brandColor, resolvedMode));
+    const rootStyle = document.documentElement.style;
+    for (const [property, value] of Object.entries(getBrandThemeStyle(brandColor, resolvedMode))) {
+      rootStyle.setProperty(property, value);
+    }
   }, [brandColor, resolvedMode]);
 
   useEffect(() => {

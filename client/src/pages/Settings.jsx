@@ -144,28 +144,28 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
           const isLast = idx === Object.keys(ROLE_META).length - 1;
           return (
             <div key={roleKey}
-              className={`flex items-center gap-[14px] px-[20px] py-[16px] hover:bg-[#fafbff] transition-colors ${!isLast ? 'border-b border-black/[0.05]' : ''}`}>
+              className={`flex flex-wrap items-center gap-x-[14px] gap-y-[10px] px-[16px] py-[14px] hover:bg-[#fafbff] transition-colors sm:flex-nowrap sm:px-[20px] sm:py-[16px] ${!isLast ? 'border-b border-black/[0.05]' : ''}`}>
               {/* Icon */}
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${meta.iconBg}`}>
                 <span className={`material-symbols-outlined icon-fill ${meta.iconColor}`} style={{fontSize:'20px'}}>{meta.icon}</span>
               </div>
               {/* Name + desc */}
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-bold text-on-surface">{meta.label}</p>
-                <p className="text-[13.5px] text-on-surface-variant/55 mt-[1px]">{meta.desc}</p>
+                <p className="text-[13px] text-on-surface-variant/55 mt-[1px] sm:text-[13.5px]">{meta.desc}</p>
               </div>
               {/* Stats */}
-              <div className="flex items-center gap-[16px] flex-shrink-0">
-                <span className="text-[13.5px] text-on-surface-variant/60">
+              <div className="flex w-full items-center justify-between gap-[10px] pl-[54px] sm:w-auto sm:flex-shrink-0 sm:justify-start sm:gap-[16px] sm:pl-0">
+                <span className="text-[12.5px] text-on-surface-variant/60 sm:text-[13.5px]">
                   <span className="font-bold text-on-surface">{count}</span> user{count !== 1 ? 's' : ''}
                 </span>
-                <span className="text-[13.5px] text-on-surface-variant/60">
+                <span className="text-[12.5px] text-on-surface-variant/60 sm:text-[13.5px]">
                   <span className="font-bold text-on-surface">{permCount}</span> perm{permCount !== 1 ? 's' : ''}
                 </span>
                 {roleKey !== 'admin' && (
                   <button
                     onClick={() => setEditingRole(editingRole === roleKey ? null : roleKey)}
-                    className={`flex items-center gap-[5px] text-[13.5px] font-semibold px-[12px] py-[6px] rounded-lg border transition-all
+                    className={`flex items-center gap-[5px] text-[13px] font-semibold px-[10px] py-[6px] rounded-lg border transition-all sm:text-[13.5px] sm:px-[12px]
                       ${editingRole === roleKey ? 'bg-primary text-on-primary border-primary' : 'border-black/[0.10] text-on-surface hover:bg-surface-container-low'}`}>
                     <span className="material-symbols-outlined" style={{fontSize: '16px'}}>
                       {editingRole === roleKey ? 'expand_less' : 'edit'}
@@ -248,6 +248,7 @@ export default function Settings() {
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingRoles, setSavingRoles] = useState(false);
+  const [hexInput, setHexInput] = useState('087F5B');
   const { setThemeColor } = useTheme();
   const { refreshSettings } = useSettings();
   const { user } = useAuth();
@@ -278,6 +279,13 @@ export default function Settings() {
     return { ...prev, paymentAccounts: typeof updater === 'function' ? updater(current) : updater };
   });
   const sb = (k, v) => setBiz(p => ({ ...p, [k]: v }));
+  const applyBrandColor = (hex, name = '') => {
+    const colorName = name || resolveColorName(hex, COLOR_PRESETS);
+    sb('brandColor', hex);
+    sb('brandColorName', colorName);
+    setHexInput(hex.replace('#', ''));
+    setThemeColor(hex, colorName);
+  };
   const persistBiz = async (nextBiz) => {
     setSaving(true);
     try {
@@ -325,7 +333,12 @@ export default function Settings() {
             rolePermissions: data.rolePermissions || {},
             paymentAccounts: Array.isArray(data.paymentAccounts) ? data.paymentAccounts : [],
           }));
-          if (data.brandColor) setThemeColor(data.brandColor, data.brandColorName || '');
+          if (data.brandColor) {
+            setThemeColor(data.brandColor, data.brandColorName || '');
+            if (/^#[0-9a-fA-F]{6}$/.test(data.brandColor)) {
+              setHexInput(data.brandColor.slice(1));
+            }
+          }
           // Load gateway toggles from DB
           setGatewayEnabled({
             mpesa: data.gatewayMpesa !== false,
@@ -378,6 +391,9 @@ export default function Settings() {
     const rate = Number(biz.vatRate);
     if (biz.vatEnabled && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
       return toast.error('VAT rate must be between 0 and 100');
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(biz.brandColor)) {
+      return toast.error('Brand colour must be a 6-digit hex code');
     }
     await persistBiz({ ...biz, vatRate: Number.isFinite(rate) ? rate : 0 });
   };
@@ -661,7 +677,7 @@ export default function Settings() {
                   <div className="max-w-2xl">
                     <RuleRow icon="block" label="Prevent Overselling" description="Block sales and adjustments that would push stock below zero." checked={biz.preventOverselling} onChange={v => sb('preventOverselling', v)} />
                     <RuleRow icon="manage_accounts" label="Require Manager Approval to Remove a Scanned Item" description="Cashiers must enter manager credentials before removing an item already added to the cart." checked={biz.requireManagerApprovalRemove} onChange={v => sb('requireManagerApprovalRemove', v)} />
-                    <RuleRow icon="discount" label="Allow Discounts" description="Permit cashiers and managers to apply discounts at checkout." checked={biz.allowDiscounts} onChange={v => sb('allowDiscounts', v)} />
+                    <RuleRow icon="percent" label="Allow Discounts" description="Permit cashiers and managers to apply discounts at checkout." checked={biz.allowDiscounts} onChange={v => sb('allowDiscounts', v)} />
                     <RuleRow icon="person_search" label="Require Customer on Every Sale" description="A customer must be selected or created before completing a sale." checked={biz.requireCustomerOnSale} onChange={v => sb('requireCustomerOnSale', v)} />
                     <RuleRow icon="undo" label="Allow Refunds" description="Allow completed sales to be refunded by authorised users." checked={biz.allowRefunds} onChange={v => sb('allowRefunds', v)} />
                   </div>
@@ -814,15 +830,15 @@ export default function Settings() {
 
                       {/* Live preview strip */}
                       <div className="rounded-xl overflow-hidden border border-black/[0.06] mb-[16px]">
-                        <div className="h-[48px] flex items-center justify-between px-[16px]"
+                        <div className="h-[48px] flex items-center justify-between gap-[8px] px-[16px]"
                           style={{ background: biz.brandColor }}>
-                          <div className="flex items-center gap-[8px]">
-                            <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
+                          <div className="flex min-w-0 items-center gap-[8px]">
+                            <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center flex-shrink-0">
                               <span className="material-symbols-outlined text-on-primary icon-fill" style={{fontSize: '16px'}}>storefront</span>
                             </div>
-                            <span className="text-on-primary font-bold text-[14px]">{biz.name || 'Your Business'}</span>
+                            <span className="truncate text-on-primary font-bold text-[14px]">{biz.name || 'Your Business'}</span>
                           </div>
-                          <div className="flex items-center gap-[6px]">
+                          <div className="flex flex-shrink-0 items-center gap-[6px]">
                             <div className="h-[28px] px-[10px] rounded-lg bg-white/20 flex items-center">
                               <span className="text-on-primary text-[13px] font-semibold">Button</span>
                             </div>
@@ -844,13 +860,9 @@ export default function Settings() {
                           {COLOR_PRESETS.map(preset => {
                             const isActive = biz.brandColor.toLowerCase() === preset.hex.toLowerCase();
                             return (
-                              <button key={preset.hex} title={preset.name}
-                                onClick={() => {
-                                  sb('brandColor', preset.hex);
-                                  sb('brandColorName', preset.name);
-                                  setThemeColor(preset.hex, preset.name);
-                                }}
-                                className="flex flex-col items-center gap-[5px] group focus:outline-none">
+                              <button key={preset.hex} type="button" title={preset.name}
+                                onClick={() => applyBrandColor(preset.hex, preset.name)}
+                                className="flex flex-col items-center gap-[5px] group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 rounded-xl">
                                 <div
                                   className={`w-9 h-9 rounded-xl transition-all duration-150 flex-shrink-0 relative
                                     ${isActive ? 'scale-[1.12]' : 'hover:scale-[1.08] hover:shadow-md'}`}
@@ -875,30 +887,30 @@ export default function Settings() {
                       {/* Custom colour input */}
                       <div>
                         <p className="text-[13px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Custom Colour</p>
-                        <div className="flex items-center gap-[10px]">
+                        <div className="flex flex-wrap items-center gap-[10px]">
                           {/* Native colour picker */}
-                          <label className="relative cursor-pointer">
+                          <label className="relative cursor-pointer flex-shrink-0">
                             <div className="w-10 h-10 rounded-xl border-2 border-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-                              style={{ background: biz.brandColor }}>
-                              <input type="color" value={biz.brandColor}
-                                onChange={e => {
-                                  sb('brandColor', e.target.value);
-                                  sb('brandColorName', resolveColorName(e.target.value, COLOR_PRESETS));
-                                  setThemeColor(e.target.value, resolveColorName(e.target.value, COLOR_PRESETS));
-                                }}
+                              style={{ background: /^#[0-9a-fA-F]{6}$/.test(biz.brandColor) ? biz.brandColor : '#087F5B' }}>
+                              <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(biz.brandColor) ? biz.brandColor : '#087F5B'}
+                                aria-label="Pick brand colour"
+                                onChange={e => applyBrandColor(e.target.value)}
                                 className="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
                             </div>
                           </label>
                           {/* Hex text input */}
-                          <div className="relative flex-1 max-w-[160px]">
+                          <div className="relative min-w-0 flex-1 basis-[132px] max-w-[160px]">
                             <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13.5px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
                             <input
-                              value={biz.brandColor.replace('#', '')}
+                              value={hexInput}
+                              aria-label="Brand colour hex code"
                               onChange={e => {
-                                const val = '#' + e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
-                                sb('brandColor', val);
-                                sb('brandColorName', resolveColorName(val, COLOR_PRESETS));
-                                if (val.length === 7) setThemeColor(val, resolveColorName(val, COLOR_PRESETS));
+                                const raw = e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
+                                setHexInput(raw);
+                                if (raw.length === 6) applyBrandColor(`#${raw}`);
+                              }}
+                              onBlur={() => {
+                                if (hexInput.length !== 6) setHexInput(biz.brandColor.replace('#', ''));
                               }}
                               className="input pl-[28px] font-mono tabular-nums text-[14px] uppercase"
                               placeholder="087F5B"
@@ -906,12 +918,9 @@ export default function Settings() {
                             />
                           </div>
                           <button
-                            onClick={() => {
-                              sb('brandColor', '#087F5B');
-                              sb('brandColorName', 'Duka Emerald');
-                              setThemeColor('#087F5B', 'Duka Emerald');
-                            }}
-                            className="btn-secondary text-[13.5px] py-[7px] px-[12px]">
+                            type="button"
+                            onClick={() => applyBrandColor('#087F5B', 'Duka Emerald')}
+                            className="btn-secondary flex-shrink-0 text-[13.5px] py-[7px] px-[12px]">
                             Reset
                           </button>
                         </div>
