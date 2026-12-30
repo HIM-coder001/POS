@@ -17,6 +17,7 @@ const logger = require('../utils/logger');
 const { isProduction } = require('../config/runtime');
 const { ROLE_KEYS, resolvePermissions } = require('../config/roles');
 const { businessFilter, businessIdOf } = require('../utils/tenant');
+const { ensureBranchRecord } = require('../utils/branches');
 
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -712,10 +713,24 @@ router.put(
       if (req.body.password) user.password = req.body.password;
       if (req.body.password) user.trustedDevices = [];
       // Only admins may move themselves to a different branch (used during onboarding)
+      const branchChanged = Boolean(req.body.branch && req.user.role === 'admin' && req.body.branch !== req.user.branch);
       if (req.body.branch && req.user.role === 'admin') user.branch = req.body.branch;
       if (req.body.setupComplete !== undefined) user.setupComplete = Boolean(req.body.setupComplete);
 
       const updatedUser = await user.save();
+      if (branchChanged) {
+        try {
+          await ensureBranchRecord({
+            businessId: updatedUser.businessId,
+            name: updatedUser.branch,
+            isMain: true,
+            createdBy: updatedUser._id,
+            createdByName: updatedUser.name,
+          });
+        } catch (err) {
+          logger.warn('Branch registry sync skipped', { error: err.message });
+        }
+      }
       res.json({
         _id: updatedUser._id, name: updatedUser.name, email: updatedUser.email,
         role: updatedUser.role, branch: updatedUser.branch, avatar: updatedUser.avatar,

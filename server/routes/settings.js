@@ -228,20 +228,22 @@ router.post('/subscription/activate', protect, requirePermission('settings'), as
         : now;
     const periodMs = (billingCycle === 'yearly' ? 365 : 30) * 24 * 60 * 60 * 1000;
 
+    const subscriptionFields = {
+      subscriptionPlan: plan,
+      subscriptionBillingCycle: billingCycle,
+      subscriptionStatus: 'active',
+      subscriptionPaymentStatus: 'paid',
+      subscriptionPaymentRef: payment.mpesaRef,
+      subscriptionPaymentPhone: payment.phone,
+      subscriptionPaymentAmount: payment.amount,
+      subscriptionPaidAt: now,
+      subscriptionExpiresAt: new Date(baseDate.getTime() + periodMs),
+    };
+
     const settings = await BusinessSetting.findOneAndUpdate(
       tenantFilter(req.user),
       {
-        $set: {
-          subscriptionPlan: plan,
-          subscriptionBillingCycle: billingCycle,
-          subscriptionStatus: 'active',
-          subscriptionPaymentStatus: 'paid',
-          subscriptionPaymentRef: payment.mpesaRef,
-          subscriptionPaymentPhone: payment.phone,
-          subscriptionPaymentAmount: payment.amount,
-          subscriptionPaidAt: now,
-          subscriptionExpiresAt: new Date(baseDate.getTime() + periodMs),
-        },
+        $set: subscriptionFields,
         $setOnInsert: {
           businessId: businessIdOf(req.user),
           branch: req.user.branch || DEFAULT_BRANCH,
@@ -249,6 +251,14 @@ router.post('/subscription/activate', protect, requirePermission('settings'), as
       },
       { new: true, runValidators: true, upsert: true, setDefaultsOnInsert: true },
     );
+
+    // Keep sibling branches on the same paid plan so they stay unlocked.
+    if (businessIdOf(req.user)) {
+      await BusinessSetting.updateMany(
+        { businessId: businessIdOf(req.user), _id: { $ne: settings?._id } },
+        { $set: subscriptionFields }
+      );
+    }
 
     await bumpCacheNamespace('settings', settingsCacheScope(req.user));
     res.json(settings);
