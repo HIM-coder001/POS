@@ -1,9 +1,11 @@
 ﻿import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BarChart3, Check, ChevronDown, CreditCard,
-  Menu, Package, ScanLine, ShieldCheck, ShoppingBag, Store, Users, X,
+  ArrowRight, BarChart3, Building2, Check, ChevronDown, CreditCard,
+  Hammer, LayoutDashboard, Menu, Package, Pill, ScanLine, Scissors,
+  Shirt, ShoppingBag, Store, Truck, Tv, Users, UtensilsCrossed, Wine, X,
 } from 'lucide-react';
+import { INDUSTRIES, MODULES } from '../config/industries';
 
 const NAV_LINKS = [
   { label: 'Platform', href: '#platform' },
@@ -12,68 +14,201 @@ const NAV_LINKS = [
   { label: 'FAQ', href: '#faq' },
 ];
 
+const MODULE_LABELS = Object.fromEntries(MODULES.map((module) => [module.key, module.label]));
+
+const INDUSTRY_ICONS = {
+  store: Store,
+  utensils: UtensilsCrossed,
+  pill: Pill,
+  shirt: Shirt,
+  tv: Tv,
+  hammer: Hammer,
+  shoppingBag: ShoppingBag,
+  truck: Truck,
+  scissors: Scissors,
+  wine: Wine,
+};
+
 const FEATURES = [
-  { icon: ScanLine, number: '01', title: 'Checkout that keeps moving', text: 'Find an item by name or barcode, build the basket, and record payment in a simple counter flow.' },
-  { icon: Package, number: '02', title: 'Stock you can keep an eye on', text: 'Keep product details and stock levels together, and spot items that need a restock.' },
-  { icon: BarChart3, number: '03', title: 'A clearer view of the day', text: 'Review sales, transactions, and business activity from one place.' },
+  {
+    icon: ScanLine,
+    title: 'Checkout that fits your products',
+    text: 'Find items by barcode, name or SKU. Sell weighted and fractional quantities, variants, packs, serial-tracked devices, prescription items and age-restricted products when your industry needs them.',
+  },
+  {
+    icon: CreditCard,
+    title: 'Payments at the counter',
+    text: 'Record cash, card, split payments and M-Pesa STK push. Wholesale accounts can be given credit limits and tracked balances when the wholesale module is enabled.',
+  },
+  {
+    icon: Package,
+    title: 'Stock and purchasing',
+    text: 'Stock updates on every sale, refund, void and adjustment. Receive purchases, keep supplier records, track pharmacy batches with expiry dates, and follow serial numbers and warranties.',
+  },
+  {
+    icon: LayoutDashboard,
+    title: 'Industry workflows',
+    text: 'Restaurant tables, orders and kitchen display; pharmacy dispensing with FEFO batches; salon services, staff schedules and appointments; bulk units for hardware; and more.',
+  },
+  {
+    icon: Building2,
+    title: 'Branches, devices and team',
+    text: 'Run multiple branches with separate stock and staff. Register POS terminals, tablets and printers, and assign roles so each person only sees the tools and permissions they need.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Reports and finance',
+    text: 'Review daily sales, payment breakdowns, best sellers, low stock, expenses, purchases and finance from one dashboard, with CSV export where you need to work further in a spreadsheet.',
+  },
 ];
 
-const BUSINESS_TYPES = [
-  { icon: ShoppingBag, title: 'Retail shops', text: 'Keep products, sales, and stock organized as your store grows.' },
-  { icon: Store, title: 'Supermarkets', text: 'Move through busy checkouts with quick product lookup and scanning.' },
-  { icon: CreditCard, title: 'Restaurants', text: 'Bring orders, payments, and daily sales into one workflow.' },
-  { icon: Package, title: 'Pharmacies', text: 'Make product and inventory activity easier to follow.' },
+const WORKFLOW_STEPS = [
+  {
+    title: 'Create your workspace',
+    text: 'Sign up with your business name and email. A short setup flow covers your business type, first branch, payment methods and receipt details. Everything can be changed later in Settings.',
+  },
+  {
+    title: 'Add products and staff',
+    text: 'Add products manually or import them, set prices and stock, and enable the industry modules you use. Add staff from Settings → Users and choose a role for each person.',
+  },
+  {
+    title: 'Sell and review',
+    text: 'Use checkout on desktop, tablet or phone, take payments, print receipts, and review sales, stock and finance from the dashboard.',
+  },
 ];
 
 const FAQ_ITEMS = [
-  { question: 'What is Duka POS?', answer: 'Duka brings checkout, inventory, payments, and sales tracking into one point-of-sale system.' },
-  { question: 'Which businesses can use it?', answer: 'It is designed for retailers, supermarkets, restaurants, pharmacies, and other growing businesses.' },
-  { question: 'Can I scan product barcodes?', answer: 'Yes. You can use a barcode scanner to find products during checkout and product setup.' },
-  { question: 'Which payment methods are supported?', answer: 'Duka supports cash, M-Pesa, card, and split payment workflows, depending on your setup.' },
-  { question: 'How do I get started?', answer: 'Choose Get started to create your workspace, or sign in if your business already has an account.' },
+  {
+    question: 'What is Duka POS?',
+    answer: 'Duka is a point-of-sale and business management system. It brings checkout, products and stock, purchases and suppliers, customers, payments, expenses, reports, branches, devices and staff permissions into one workspace.',
+  },
+  {
+    question: 'Which businesses can use Duka?',
+    answer: 'Duka is set up for supermarkets and general retail, restaurants and cafés, pharmacies, fashion and electronics shops, hardware stores, wholesalers, salons, and liquor outlets. Your business type turns on the modules it needs, and extra modules can be enabled in Settings.',
+  },
+  {
+    question: 'Can I scan barcodes and take M-Pesa?',
+    answer: 'Yes. Checkout accepts barcode scanner input as well as name or SKU search. Payment methods include cash, card, split payments and M-Pesa STK push, and you choose which ones your counter accepts during setup.',
+  },
+  {
+    question: 'Does it support multiple branches and tills?',
+    answer: 'Yes. Branches keep their own stock and can be assigned staff and registered devices such as POS terminals, tablets and printers. Admins can switch branches, and each role can be limited to the permissions it needs.',
+  },
+  {
+    question: 'How do I get started?',
+    answer: 'Choose Create your workspace to register your business and complete the guided setup. If your business already has an account, sign in and continue from where you left off.',
+  },
 ];
 
 function BrandMark({ inverse = false }) {
   return (
-    <Link to="/" className={`inline-flex items-center gap-3 font-extrabold tracking-tight ${inverse ? 'text-white' : 'text-slate-950'}`}>
-      <img src="/logo-mark.svg" alt="" className="h-10 w-10" />
-      <span>Duka<span className={`ml-1 font-semibold ${inverse ? 'text-white/60' : 'text-slate-400'}`}>POS</span></span>
+    <Link to="/" className={`inline-flex items-center gap-2.5 font-extrabold tracking-tight ${inverse ? 'text-white' : 'text-ink'}`}>
+      <img src="/logo-mark.svg" alt="" className="h-9 w-9" />
+      <span>Duka<span className={`ml-1 font-semibold ${inverse ? 'text-white/65' : 'text-muted'}`}>POS</span></span>
     </Link>
   );
 }
 
-function ProductPreview() {
+function SectionHeading({ title, text, light = false }) {
   return (
-    <div className="relative mx-auto w-full max-w-[620px] animate-fade-in lg:ml-auto">
-      <div className="absolute -inset-5 rounded-[2.5rem] bg-emerald-200/40 blur-3xl" />
-      <div className="relative overflow-hidden rounded-2xl border border-white bg-white shadow-[0_35px_90px_rgba(17,56,37,.19)] sm:rounded-[1.7rem]">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Store className="h-4 w-4" /></div><div><p className="text-[13px] font-bold text-slate-900 sm:text-[15px]">Checkout</p><p className="mt-0.5 text-[12px] text-slate-400 sm:text-[13px]">New sale</p></div></div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[12px] font-bold text-emerald-700 sm:text-[13px]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Ready</span>
-        </div>
-        <div className="grid lg:grid-cols-[1fr_205px]">
-          <div className="min-w-0 p-4 sm:p-6">
-            <div className="flex items-center justify-between"><div><p className="text-[12px] font-semibold uppercase tracking-[.14em] text-slate-400">Sale in progress</p><p className="mt-1 text-[15px] font-extrabold text-slate-900">Add items to basket</p></div><span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[12px] font-bold text-slate-500">Sale #1042</span></div>
-            <div className="mt-5 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/40 px-3.5 py-3"><ScanLine className="h-4 w-4 shrink-0 text-emerald-700" /><span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-500">Scan barcode or search products</span><span className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-bold text-slate-400 sm:inline">F2</span></div>
-            <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-1 text-[11px] font-extrabold uppercase tracking-[.12em] text-slate-400"><span>Product</span><span>Quantity Â· Price</span></div>
-            <div className="mt-2 divide-y divide-slate-100 border-y border-slate-100">{[['Rice Â· 5 kg', '1 Ã— KES 1,250', 'R'], ['Milk Â· 500 ml', '2 Ã— KES 225', 'M'], ['Bread Â· White', '1 Ã— KES 180', 'B']].map(([name, price, initial]) => <div key={name} className="flex items-center justify-between gap-3 py-3"><div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f1f6f2] text-[13px] font-extrabold text-emerald-800">{initial}</span><span className="truncate text-[13px] font-bold text-slate-800">{name}</span></div><span className="shrink-0 text-[12px] font-semibold text-slate-500">{price}</span></div>)}</div>
-            <div className="mt-4 flex items-center gap-2 text-[12px] font-semibold text-slate-500"><Users className="h-3.5 w-3.5" /> Walk-in customer</div>
-          </div>
-          <aside className="flex flex-col border-t border-slate-100 bg-[#fbfcfb] p-4 sm:p-6 lg:border-l lg:border-t-0"><p className="text-[12px] font-extrabold uppercase tracking-[.12em] text-slate-400">Order summary</p><div className="mt-5 flex items-baseline justify-between"><span className="text-[13px] font-semibold text-slate-500">Subtotal</span><span className="text-[13px] font-bold text-slate-800">KES 1,880</span></div><div className="mt-3 flex items-baseline justify-between"><span className="text-[13px] font-semibold text-slate-500">Tax</span><span className="text-[13px] font-bold text-slate-800">KES 0</span></div><div className="my-4 border-t border-dashed border-slate-200" /><div className="flex flex-col gap-1"><span className="text-[12px] font-bold text-slate-500">Total due</span><span className="text-2xl font-extrabold tracking-tight text-slate-950">KES 1,880</span></div><p className="mt-5 text-[11px] font-extrabold uppercase tracking-[.12em] text-slate-400">Payment method</p><div className="mt-2 grid grid-cols-3 gap-1.5"><span className="rounded-lg border border-emerald-300 bg-emerald-50 py-2 text-center text-[11px] font-extrabold text-emerald-800">M-Pesa</span><span className="rounded-lg border border-slate-200 bg-white py-2 text-center text-[11px] font-bold text-slate-500">Cash</span><span className="rounded-lg border border-slate-200 bg-white py-2 text-center text-[11px] font-bold text-slate-500">Card</span></div><button type="button" className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-[13px] font-extrabold text-white shadow-sm">Record payment <ArrowRight className="h-3.5 w-3.5" /></button><p className="mt-3 text-center text-[11px] text-slate-400">Illustrative checkout preview</p></aside>
-        </div>
-      </div>
-      <div className="absolute -bottom-5 -left-3 hidden items-center gap-3 rounded-2xl border border-white bg-white p-3.5 shadow-[0_18px_40px_rgba(17,56,37,.15)] sm:flex lg:-left-12"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><ScanLine className="h-5 w-5" /></span><div><p className="text-[13px] font-bold text-slate-900">Scan or search</p><p className="mt-0.5 text-[12px] text-slate-500">Your choice at the counter</p></div></div>
+    <div className="max-w-2xl">
+      <h2 className={`text-2xl font-bold leading-tight tracking-tight sm:text-[32px] ${light ? 'text-white' : 'text-ink'}`}>{title}</h2>
+      {text && <p className={`mt-3 text-[15px] leading-7 sm:text-base ${light ? 'text-white/75' : 'text-muted'}`}>{text}</p>}
     </div>
   );
 }
 
-function SectionHeading({ eyebrow, title, text, align = 'left', light = false }) {
+function ProductPreview() {
+  const items = [
+    { name: 'Rice · 5 kg', detail: '1 × KES 1,250', initial: 'R' },
+    { name: 'Milk · 500 ml', detail: '2 × KES 225', initial: 'M' },
+    { name: 'Bread · White', detail: '1 × KES 180', initial: 'B' },
+  ];
+
   return (
-    <div className={`${align === 'center' ? 'mx-auto text-center' : ''} max-w-2xl`}>
-      <p className={`text-[13px] font-extrabold uppercase tracking-[.16em] ${light ? 'text-emerald-300' : 'text-emerald-700'}`}>{eyebrow}</p>
-      <h2 className={`mt-3 text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.7rem] ${light ? 'text-white' : 'text-slate-950'}`}>{title}</h2>
-      {text && <p className={`mt-4 max-w-xl text-base leading-7 sm:text-lg ${align === 'center' ? 'mx-auto' : ''} ${light ? 'text-white/65' : 'text-slate-600'}`}>{text}</p>}
-    </div>
+    <figure className="w-full rounded-xl border border-line bg-surface shadow-card">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-tint text-primary">
+            <Store className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-[15px] font-bold text-ink">Checkout</p>
+            <p className="text-[13px] text-muted">New sale</p>
+          </div>
+        </div>
+        <span className="text-[13px] font-medium text-muted">Preview</span>
+      </div>
+
+      <div className="grid sm:grid-cols-[minmax(0,1fr)_200px]">
+        <div className="min-w-0 p-4 sm:p-5">
+          <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+            <ScanLine className="h-4 w-4 shrink-0 text-muted" />
+            <span className="min-w-0 flex-1 truncate text-[14px] text-muted">Scan barcode or search products</span>
+            <span className="hidden rounded border border-line px-1.5 py-0.5 font-mono text-[12px] text-muted sm:inline">F2</span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-line pb-2 text-[13px] font-semibold text-muted">
+            <span>Product</span>
+            <span>Quantity · Price</span>
+          </div>
+
+          <div className="divide-y divide-line">
+            {items.map((item) => (
+              <div key={item.name} className="flex items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-low text-[13px] font-bold text-ink">
+                    {item.initial}
+                  </span>
+                  <span className="truncate text-[14px] font-semibold text-ink">{item.name}</span>
+                </div>
+                <span className="shrink-0 font-mono text-[13px] text-muted">{item.detail}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 flex items-center gap-2 text-[13px] text-muted">
+            <Users className="h-3.5 w-3.5" />
+            Walk-in customer
+          </div>
+        </div>
+
+        <div className="flex flex-col border-t border-line bg-surface-low p-4 sm:border-l sm:border-t-0 sm:p-5">
+          <p className="text-[14px] font-bold text-ink">Order summary</p>
+
+          <div className="mt-4 flex items-baseline justify-between text-[14px]">
+            <span className="text-muted">Subtotal</span>
+            <span className="font-mono font-semibold text-ink">KES 1,880</span>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between text-[14px]">
+            <span className="text-muted">Tax</span>
+            <span className="font-mono font-semibold text-ink">KES 0</span>
+          </div>
+
+          <div className="my-4 border-t border-line" />
+
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[13px] text-muted">Total due</span>
+            <span className="font-mono text-[22px] font-bold text-ink">KES 1,880</span>
+          </div>
+
+          <p className="mt-4 text-[13px] font-semibold text-muted">Payment method</p>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[13px] font-semibold">
+            <span className="rounded-md border border-primary bg-tint py-1.5 text-primary">M-Pesa</span>
+            <span className="rounded-md border border-line bg-surface py-1.5 text-muted">Cash</span>
+            <span className="rounded-md border border-line bg-surface py-1.5 text-muted">Card</span>
+          </div>
+
+          <div className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-[14px] font-semibold text-on-primary">
+            Record payment <ArrowRight className="h-3.5 w-3.5" />
+          </div>
+        </div>
+      </div>
+
+      <figcaption className="border-t border-line px-4 py-2.5 text-[13px] text-muted sm:px-5">
+        Illustrative checkout screen
+      </figcaption>
+    </figure>
   );
 }
 
@@ -82,61 +217,313 @@ export default function LandingExperience() {
   const [openFaq, setOpenFaq] = useState(0);
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#f7faf7] font-sans text-slate-900" style={{
-      '--color-primary': '#16804b', '--color-primary-rgb': '22 128 75',
-      '--color-primary-container': '#11683d', '--color-primary-container-rgb': '17 104 61',
-      '--color-on-primary': '#ffffff', '--color-canvas': '#f7faf7', '--color-canvas-rgb': '247 250 247',
-      '--color-surface': '#ffffff', '--color-surface-rgb': '255 255 255', '--color-surface-low': '#f1f6f2',
-      '--color-surface-low-rgb': '241 246 242', '--color-surface-container': '#eaf2ec', '--color-surface-container-rgb': '234 242 236',
-      '--color-surface-high': '#e2ece5', '--color-surface-high-rgb': '226 236 229', '--color-surface-highest': '#d8e5dc',
-      '--color-surface-highest-rgb': '216 229 220', '--color-ink': '#14231a', '--color-ink-rgb': '20 35 26',
-      '--color-muted': '#64736a', '--color-muted-rgb': '100 115 106', '--color-line': '#e1e9e3',
-      '--color-line-rgb': '225 233 227', '--color-outline': '#cbd8ce', '--color-outline-rgb': '203 216 206',
-    }}>
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
-        <div className="section-shell flex h-[72px] items-center justify-between gap-6">
+    <div className="min-h-screen bg-canvas font-sans text-ink">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="section-shell flex h-16 items-center justify-between gap-6">
           <BrandMark />
-          <nav className="hidden items-center gap-8 md:flex">{NAV_LINKS.map(({ label, href }) => <a key={href} href={href} className="text-[15px] font-semibold text-slate-600 transition hover:text-emerald-700">{label}</a>)}</nav>
-          <div className="hidden items-center gap-5 md:flex">
-            <Link to="/login" className="text-[15px] font-bold text-slate-700 transition hover:text-emerald-700">Sign in</Link>
-            <Link to="/register" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-5 text-[15px] font-bold text-white shadow-sm transition hover:bg-emerald-800 hover:shadow-md">Get started <ArrowRight className="h-4 w-4" /></Link>
+
+          <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
+            {NAV_LINKS.map(({ label, href }) => (
+              <a key={href} href={href} className="text-[15px] font-medium text-muted transition-colors hover:text-ink">
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="hidden items-center gap-4 md:flex">
+            <Link to="/login" className="text-[15px] font-semibold text-ink transition-colors hover:text-primary">
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark"
+            >
+              Get started <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
-          <button type="button" onClick={() => setMenuOpen(value => !value)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 md:hidden" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>{menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((value) => !value)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line text-ink md:hidden"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
-        {menuOpen && <nav className="border-t border-slate-100 bg-white px-4 py-3 shadow-lg md:hidden"><div className="section-shell grid gap-1">{NAV_LINKS.map(({ label, href }) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-lg px-3 py-3 text-[15px] font-semibold text-slate-700 hover:bg-emerald-50">{label}</a>)}<div className="mt-2 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3"><Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-xl border border-slate-200 py-3 text-center text-[15px] font-bold text-slate-700">Sign in</Link><Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-xl bg-emerald-700 py-3 text-center text-[15px] font-bold text-white">Get started</Link></div></div></nav>}
+
+        {menuOpen && (
+          <nav id="mobile-navigation" aria-label="Mobile navigation" className="border-t border-line bg-surface px-4 py-3 md:hidden">
+            <div className="section-shell grid gap-1">
+              {NAV_LINKS.map(({ label, href }) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-surface-low"
+                >
+                  {label}
+                </a>
+              ))}
+              <div className="mt-2 grid grid-cols-2 gap-3 border-t border-line pt-3">
+                <Link
+                  to="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg border border-line py-2.5 text-center text-[15px] font-semibold text-ink"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg bg-primary py-2.5 text-center text-[15px] font-semibold text-on-primary"
+                >
+                  Get started
+                </Link>
+              </div>
+            </div>
+          </nav>
+        )}
       </header>
 
       <main>
-        <section id="platform" className="relative isolate bg-white">
-          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_5%_5%,rgba(209,240,219,.55),transparent_42%),linear-gradient(180deg,#fff_0%,#f8fbf8_100%)]" />
-          <div className="section-shell grid items-center gap-12 py-14 sm:py-20 lg:min-h-[660px] lg:grid-cols-[.92fr_1.08fr] lg:gap-12 lg:py-24">
-            <div className="animate-slide-up">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50/80 px-3.5 py-2 text-[13px] font-bold text-emerald-800"><span className="h-2 w-2 rounded-full bg-emerald-500" /> A clearer way to run your counter</div>
-              <h1 className="max-w-2xl text-[2.65rem] font-extrabold leading-[1.06] tracking-[-.055em] text-slate-950 sm:text-6xl lg:text-[4.15rem]">A faster counter.<br />A <span className="text-emerald-700">clearer business.</span></h1>
-              <p className="mt-6 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">Ring up sales, track the stock behind them, and see how your business is doingâ€”all in one point-of-sale system.</p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link to="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 text-[15px] font-bold text-white shadow-[0_10px_20px_rgba(22,128,75,.18)] transition hover:-translate-y-0.5 hover:bg-emerald-800">Create your workspace <ArrowRight className="h-4 w-4" /></Link><a href="#platform-details" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 text-[15px] font-bold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50">Explore the platform</a></div>
-              <div className="mt-8 flex flex-wrap gap-x-5 gap-y-3 text-[13px] font-semibold text-slate-600 sm:text-[15px]">{['Barcode checkout', 'M-Pesa payments', 'Stock visibility'].map(label => <span key={label} className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-emerald-700" />{label}</span>)}</div>
-              <div className="mt-10 flex items-center gap-4 border-t border-slate-200 pt-6"><div className="flex -space-x-2"><span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-emerald-100 text-emerald-800"><Store className="h-4 w-4" /></span><span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-amber-100 text-amber-700"><ShoppingBag className="h-4 w-4" /></span><span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-sky-100 text-sky-700"><Users className="h-4 w-4" /></span></div><p className="text-[13px] leading-5 text-slate-500 sm:text-[15px]"><span className="font-bold text-slate-800">Built for daily operations</span><br className="sm:hidden" /> from the counter to the back office</p></div>
+        <section id="platform" className="border-b border-line bg-surface">
+          <div className="section-shell grid items-start gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:py-20">
+            <div>
+              <p className="text-[15px] font-semibold text-primary">Point of sale for Kenyan businesses</p>
+              <h1 className="mt-3 max-w-xl text-[34px] font-extrabold leading-[1.1] tracking-tight text-ink sm:text-[42px] lg:text-[46px]">
+                A faster counter. A <span className="text-primary">clearer business.</span>
+              </h1>
+              <p className="mt-5 max-w-xl text-[16px] leading-7 text-muted">
+                Duka is a point-of-sale and business management system for shops, supermarkets,
+                restaurants, pharmacies, salons and wholesalers. Ring up sales, track stock,
+                accept M-Pesa, and manage staff and branches from one place.
+              </p>
+
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                <Link
+                  to="/register"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark"
+                >
+                  Create your workspace <ArrowRight className="h-4 w-4" />
+                </Link>
+                <a
+                  href="#platform-details"
+                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-surface-low"
+                >
+                  Explore the platform
+                </a>
+              </div>
+
+              <p className="mt-4 text-[14px] text-muted">
+                Already have a workspace?{' '}
+                <Link to="/login" className="font-semibold text-primary hover:underline">Sign in</Link>
+              </p>
+
+              <dl className="mt-8 grid gap-5 border-t border-line pt-6 sm:grid-cols-3">
+                <div>
+                  <dt className="text-[14px] font-bold text-ink">Checkout</dt>
+                  <dd className="mt-1 text-[14px] leading-6 text-muted">Barcode scan, variants, bulk units, serials and prescriptions.</dd>
+                </div>
+                <div>
+                  <dt className="text-[14px] font-bold text-ink">Payments</dt>
+                  <dd className="mt-1 text-[14px] leading-6 text-muted">Cash, M-Pesa STK push, card and split payments.</dd>
+                </div>
+                <div>
+                  <dt className="text-[14px] font-bold text-ink">Operations</dt>
+                  <dd className="mt-1 text-[14px] leading-6 text-muted">Stock, purchases, branches, devices, staff permissions and reports.</dd>
+                </div>
+              </dl>
             </div>
+
             <ProductPreview />
           </div>
         </section>
 
-        <section className="border-y border-slate-200/80 bg-[#f3f8f4] py-5"><div className="section-shell flex flex-wrap items-center justify-center gap-x-8 gap-y-3 sm:justify-between"><p className="w-full text-center text-[12px] font-extrabold uppercase tracking-[.16em] text-slate-400 sm:w-auto sm:text-left">One connected workflow</p>{[['Checkout', ScanLine], ['Inventory', Package], ['Payments', CreditCard], ['Reports', BarChart3]].map(([label, Icon]) => <span key={label} className="inline-flex items-center gap-2 text-[13px] font-bold text-slate-600 sm:text-[15px]"><Icon className="h-4 w-4 text-emerald-700" />{label}</span>)}</div></section>
+        <section aria-label="Included workflow" className="border-b border-line bg-surface-low">
+          <div className="section-shell flex flex-wrap items-center gap-x-7 gap-y-3 py-4">
+            <p className="text-[14px] font-semibold text-ink">Included in every workspace</p>
+            {[
+              ['Checkout', ScanLine],
+              ['Inventory', Package],
+              ['Payments', CreditCard],
+              ['Reports', BarChart3],
+              ['Customers', Users],
+              ['Branches', Building2],
+            ].map(([label, Icon]) => (
+              <span key={label} className="inline-flex items-center gap-2 text-[14px] text-muted">
+                <Icon className="h-4 w-4 text-primary" />
+                {label}
+              </span>
+            ))}
+          </div>
+        </section>
 
-        <section id="platform-details" className="bg-[#f7faf7] py-20 sm:py-28"><div className="section-shell"><div className="flex flex-col justify-between gap-6 md:flex-row md:items-end"><SectionHeading eyebrow="The essentials, together" title="A smoother day starts with a simpler system." text="The tools your team uses most, arranged around the way a business actually runs." /><Link to="/register" className="group inline-flex w-fit items-center gap-2 text-[15px] font-bold text-emerald-800">See how it works <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link></div><div className="mt-12 grid gap-5 md:grid-cols-3">{FEATURES.map(({ icon: Icon, number, title, text }) => <article key={number} className="group rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_8px_rgba(21,43,29,.03)] transition duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_18px_40px_rgba(21,43,29,.08)] sm:p-7"><div className="flex items-center justify-between"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 transition group-hover:bg-emerald-700 group-hover:text-white"><Icon className="h-5 w-5" /></span><span className="text-[13px] font-extrabold tracking-widest text-slate-300">{number}</span></div><h3 className="mt-7 text-lg font-extrabold tracking-tight text-slate-900">{title}</h3><p className="mt-3 text-[15px] leading-6 text-slate-600">{text}</p></article>)}</div></div></section>
+        <section id="platform-details" className="bg-canvas py-16 sm:py-20">
+          <div className="section-shell">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <SectionHeading
+                title="Everything the counter and back office need."
+                text="The tools your team uses most, connected to the same products, stock and sales records."
+              />
+              <Link to="/register" className="inline-flex w-fit items-center gap-2 text-[15px] font-semibold text-primary hover:underline">
+                Create your workspace <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
 
-        <section id="businesses" className="relative overflow-hidden bg-[#102d20] py-20 text-white sm:py-28"><div className="absolute -right-40 -top-48 h-[500px] w-[500px] rounded-full bg-emerald-500/10 blur-3xl" /><div className="section-shell relative"><SectionHeading eyebrow="For the way you work" title="Made for busy businesses." text="Clear daily workflows for the teams serving customers, tracking stock, and taking payments." light /><div className="mt-12 grid overflow-hidden rounded-2xl border border-white/10 bg-white/[.04] sm:grid-cols-2 lg:grid-cols-4">{BUSINESS_TYPES.map(({ icon: Icon, title, text }, index) => <article key={title} className={`p-6 sm:p-7 ${index < 3 ? 'lg:border-r' : ''} border-white/10 ${index < 2 ? 'border-b sm:border-b-0' : ''} ${index === 0 || index === 2 ? 'sm:border-r' : ''} ${index < 2 ? 'sm:border-b-0' : ''} ${index < 3 ? 'lg:border-b-0' : ''}`}><Icon className="h-5 w-5 text-emerald-300" /><h3 className="mt-5 text-base font-extrabold">{title}</h3><p className="mt-2 text-[15px] leading-6 text-white/60">{text}</p></article>)}</div></div></section>
+            <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map(({ icon: Icon, title, text }) => (
+                <article key={title} className="rounded-xl border border-line bg-surface p-5">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-tint text-primary">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <h3 className="mt-4 text-[17px] font-bold text-ink">{title}</h3>
+                  <p className="mt-2 text-[15px] leading-6 text-muted">{text}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
-        <section id="workflow" className="bg-white py-20 sm:py-28"><div className="section-shell grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-20"><div><SectionHeading eyebrow="Up and running" title="From setup to your next sale." text="Start with the products you sell, then let Duka keep the everyday details connected." /><div className="mt-8 inline-flex items-center gap-2 text-[15px] font-semibold text-slate-500"><ShieldCheck className="h-5 w-5 text-emerald-700" /> Role-appropriate access for your team</div></div><ol className="relative border-l border-emerald-100 pl-7 sm:pl-10">{[['01', 'Set up your catalog', 'Add products, prices, and the stock details your team needs.'], ['02', 'Serve customers', 'Search or scan products, build the sale, and record payment.'], ['03', 'Review and plan', 'Check sales activity and inventory from your business dashboard.']].map(([number, title, text], index) => <li key={number} className={`relative pb-9 ${index === 2 ? 'pb-0' : ''}`}><span className="absolute -left-[2.15rem] top-0 flex h-8 w-8 items-center justify-center rounded-full border-4 border-white bg-emerald-100 text-[12px] font-extrabold text-emerald-800 sm:-left-[2.65rem]">{number}</span><h3 className="text-base font-extrabold text-slate-900 sm:text-lg">{title}</h3><p className="mt-2 max-w-lg text-[15px] leading-6 text-slate-600">{text}</p></li>)}</ol></div></section>
+        <section id="businesses" className="border-y border-line bg-surface py-16 sm:py-20">
+          <div className="section-shell">
+            <SectionHeading
+              title="Built for the way your business sells."
+              text="Choose your business type during setup. Duka enables the core point of sale plus the workflow that fits your trade, and you can switch extra modules on or off in Settings."
+            />
 
-        <section id="faq" className="bg-[#f7faf7] py-20 sm:py-28"><div className="section-shell grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-20"><SectionHeading eyebrow="Good to know" title="Questions, answered." text="A few quick answers to help you decide if Duka fits your business." /><div className="divide-y divide-slate-200 border-y border-slate-200">{FAQ_ITEMS.map((item, index) => <div key={item.question}><button type="button" aria-expanded={openFaq === index} className="flex w-full items-center justify-between gap-5 py-5 text-left text-[15px] font-bold text-slate-900 sm:text-base" onClick={() => setOpenFaq(openFaq === index ? -1 : index)}>{item.question}<ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${openFaq === index ? 'rotate-180 text-emerald-700' : ''}`} /></button>{openFaq === index && <p className="max-w-2xl pb-5 text-[15px] leading-6 text-slate-600">{item.answer}</p>}</div>)}</div></div></section>
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {INDUSTRIES.map((profile) => {
+                const Icon = INDUSTRY_ICONS[profile.icon] || ShoppingBag;
+                const moduleLabel = profile.industryModules
+                  .map((key) => MODULE_LABELS[key])
+                  .filter(Boolean)
+                  .join(' · ');
 
-        <section className="px-4 py-12 sm:px-6 sm:py-16"><div className="section-shell overflow-hidden rounded-3xl bg-emerald-800 px-6 py-10 text-white shadow-[0_24px_60px_rgba(13,77,44,.2)] sm:px-10 sm:py-12 lg:px-14"><div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between"><div className="max-w-2xl"><p className="text-[13px] font-extrabold uppercase tracking-[.16em] text-emerald-200">Ready when you are</p><h2 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Bring your counter and back office together.</h2><p className="mt-3 max-w-xl text-[15px] leading-6 text-white/70 sm:text-base">Set up your workspace and make everyday operations easier to follow.</p></div><div className="flex flex-col gap-3 sm:flex-row"><Link to="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-[15px] font-extrabold text-emerald-900 transition hover:bg-emerald-50">Get started <ArrowRight className="h-4 w-4" /></Link><Link to="/login" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/30 px-6 text-[15px] font-bold text-white transition hover:bg-white/10">Sign in</Link></div></div></div></section>
+                return (
+                  <article key={profile.key} className="rounded-xl border border-line bg-surface p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint text-primary">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-[16px] font-bold text-ink">{profile.label}</h3>
+                        <p className="mt-1 text-[14px] leading-6 text-muted">{profile.description}</p>
+                        <p className="mt-2 text-[13px] font-medium text-primary">
+                          {moduleLabel || 'Core point of sale'}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section id="workflow" className="bg-canvas py-16 sm:py-20">
+          <div className="section-shell grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+            <div>
+              <SectionHeading
+                title="From setup to your next sale."
+                text="Start with the products you sell, then let Duka keep the everyday details connected."
+              />
+              <div className="mt-6 inline-flex items-center gap-2 text-[14px] text-muted">
+                <Check className="h-4 w-4 text-primary" />
+                Role-based access for every staff account
+              </div>
+            </div>
+
+            <ol className="grid gap-4">
+              {WORKFLOW_STEPS.map((step, index) => (
+                <li key={step.title} className="flex gap-4 rounded-xl border border-line bg-surface p-5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tint text-[13px] font-bold text-primary">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-ink">{step.title}</h3>
+                    <p className="mt-1 text-[15px] leading-6 text-muted">{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section id="faq" className="border-t border-line bg-surface py-16 sm:py-20">
+          <div className="section-shell grid gap-10 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-16">
+            <SectionHeading
+              title="Questions, answered."
+              text="A few quick answers to help you decide if Duka fits your business."
+            />
+
+            <div className="divide-y divide-line border-y border-line">
+              {FAQ_ITEMS.map((item, index) => {
+                const open = openFaq === index;
+                const panelId = `faq-panel-${index}`;
+                return (
+                  <div key={item.question}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={panelId}
+                      className="flex w-full items-center justify-between gap-5 py-4 text-left text-[15px] font-semibold text-ink sm:text-base"
+                      onClick={() => setOpenFaq(open ? -1 : index)}
+                    >
+                      {item.question}
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180 text-primary' : ''}`} />
+                    </button>
+                    {open && (
+                      <p id={panelId} className="max-w-2xl pb-4 text-[15px] leading-6 text-muted">
+                        {item.answer}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-line bg-canvas px-4 py-12 sm:px-6 sm:py-16">
+          <div className="section-shell">
+            <div className="flex flex-col gap-6 rounded-xl bg-primary-dark px-6 py-8 text-white sm:px-10 sm:py-10 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-2xl">
+                <h2 className="text-2xl font-bold leading-tight tracking-tight sm:text-[30px]">
+                  Bring your counter and back office together.
+                </h2>
+                <p className="mt-2 max-w-xl text-[15px] leading-6 text-white/75">
+                  Create a workspace for your business, or sign in if you already have one.
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link
+                  to="/register"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-tint"
+                >
+                  Get started <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/30 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/10"
+                >
+                  Sign in
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-7"><div className="section-shell flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"><BrandMark /><p className="text-[13px] text-slate-500 sm:text-[15px]">Point of sale for growing businesses.</p><p className="text-[13px] text-slate-400">Â© 2026 Duka</p></div></footer>
+      <footer className="border-t border-line bg-surface py-6">
+        <div className="section-shell flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <BrandMark />
+          <p className="text-[14px] text-muted">Point of sale for growing businesses.</p>
+          <p className="text-[14px] text-muted">© 2026 Duka</p>
+        </div>
+      </footer>
     </div>
   );
 }
-
