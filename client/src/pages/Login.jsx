@@ -24,77 +24,93 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react';
+import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
+const ROLE_CONTENT = [
+  {
+    id: 'admin',
+    label: 'Admin',
+    sub: 'Manager Portal',
+    desc: 'Dashboard, reports, inventory, settings and team management.',
+    icon: ShieldCheck,
+    perms: ['Full Dashboard', 'Reports', 'Settings', 'User Management'],
+  },
+  {
+    id: 'cashier',
+    label: 'Staff',
+    sub: 'Cashier Portal',
+    desc: 'POS checkout, M-Pesa payments, customers and transactions.',
+    icon: ShoppingCart,
+    perms: ['POS Checkout', 'M-Pesa Payments', 'Customers', 'Transactions'],
+  },
+];
+
 // ── Step 1: Role selection ────────────────────────────────────────────────────
 function RoleScreen({ onSelect }) {
-  const roles = [
-    {
-      id: 'admin',
-      label: 'Admin',
-      sub: 'Manager Portal',
-      desc: 'Dashboard, reports, inventory, settings and team management.',
-      icon: ShieldCheck,
-      perms: ['Full Dashboard', 'Reports', 'Settings', 'User Management'],
-    },
-    {
-      id: 'cashier',
-      label: 'Staff',
-      sub: 'Cashier Portal',
-      desc: 'POS checkout, M-Pesa payments, customers and transactions.',
-      icon: ShoppingCart,
-      perms: ['POS Checkout', 'M-Pesa Payments', 'Customers', 'Transactions'],
-    },
-  ];
-
   return (
-    <main className="min-h-screen bg-canvas px-4 py-10 sm:px-6">
-      <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[760px] flex-col justify-center">
-        <header className="mb-8 flex flex-col items-center text-center">
-          <Link to="/" className="mb-4 inline-flex items-center gap-2.5">
-            <img src="/logo-mark.svg" alt="" className="h-11 w-11" />
-            <span className="text-lg font-bold text-ink">Duka POS</span>
-          </Link>
-          <h1 className="text-[24px] font-bold text-ink">Sign in to your workspace</h1>
-          <p className="mt-1.5 text-[15px] text-muted">Choose how you use Duka to continue.</p>
-        </header>
+    <AuthLayout
+      label="Workspace access"
+      title="Pick the portal that matches your work."
+      description="Admin and manager accounts run the back office. Staff accounts sell at the counter. You can switch roles from the sign-in screen at any time."
+      items={[
+        {
+          icon: ShieldCheck,
+          title: 'Admin / Manager',
+          text: 'Dashboard, reports, inventory, settings and team management.',
+        },
+        {
+          icon: ShoppingCart,
+          title: 'Staff / Cashier',
+          text: 'POS checkout, M-Pesa payments, customers and transactions.',
+        },
+      ]}
+      cardClassName="max-w-[780px]"
+    >
+      <header className="mb-7">
+        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
+          Sign in to your workspace
+        </h1>
+        <p className="mt-1.5 text-[15px] text-muted">Choose how you use Duka to continue.</p>
+      </header>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          {roles.map((role) => (
-            <button
-              key={role.id}
-              type="button"
-              onClick={() => onSelect(role.id)}
-              className="flex flex-col items-start rounded-xl border border-line bg-surface p-6 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-            >
-              <div className="flex w-full items-center justify-between gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-tint text-primary">
-                  <role.icon className="h-5 w-5" />
-                </span>
-                <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">{role.sub}</span>
-              </div>
-              <h2 className="mt-4 text-xl font-bold text-ink">{role.label}</h2>
-              <p className="mt-1.5 text-[15px] leading-6 text-muted">{role.desc}</p>
-              <ul className="mt-3 space-y-1 text-[14px] text-muted">
-                {role.perms.map((permission) => (
-                  <li key={permission}>{permission}</li>
-                ))}
-              </ul>
-              <span className="mt-6 inline-flex items-center gap-2 text-[15px] font-semibold text-primary">
-                Continue as {role.label} <ArrowRight className="h-4 w-4" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {ROLE_CONTENT.map((role) => (
+          <button
+            key={role.id}
+            type="button"
+            onClick={() => onSelect(role.id)}
+            className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 text-left transition-colors hover:border-primary hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:p-6"
+          >
+            <div className="flex w-full items-center justify-between gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-tint text-primary">
+                <role.icon className="h-5 w-5" />
               </span>
-            </button>
-          ))}
-        </div>
-
-        <p className="mt-6 text-center text-[15px] text-muted">
-          New to Duka?{' '}
-          <Link to="/register" className="font-semibold text-primary hover:underline">Create a workspace</Link>
-        </p>
-        <p className="mt-6 text-center text-[14px] text-muted">© 2026 Duka</p>
+              <span className="text-[12px] font-semibold uppercase tracking-[0.09em] text-muted">{role.sub}</span>
+            </div>
+            <h2 className="mt-4 text-[22px] font-bold tracking-[-0.02em] text-ink">{role.label}</h2>
+            <p className="mt-1.5 text-[14.5px] leading-6 text-muted">{role.desc}</p>
+            <ul className="mt-4 grid gap-1.5 border-t border-line pt-4 text-[13.5px] text-muted sm:grid-cols-2">
+              {role.perms.map((permission) => (
+                <li key={permission}>{permission}</li>
+              ))}
+            </ul>
+            <span className="mt-5 inline-flex items-center gap-2 text-[15px] font-semibold text-primary">
+              Continue as {role.label}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </button>
+        ))}
       </div>
-    </main>
+
+      <p className="mt-6 text-center text-[14.5px] text-muted">
+        New to Duka?{' '}
+        <Link to="/register" className="font-semibold text-primary hover:underline">
+          Create a workspace
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }
 
@@ -104,101 +120,58 @@ function LoginShell({ children, step, role }) {
   const progressStep = step === 'otp' ? 2 : 1;
   const showProgress = step === 'credentials' || step === 'otp';
 
+  const items = isAdmin
+    ? [
+        { icon: LayoutDashboard, title: 'Sales dashboard and reports' },
+        { icon: Package, title: 'Inventory, purchases and suppliers' },
+        { icon: UsersRound, title: 'Team, roles and permissions' },
+        { icon: Settings, title: 'Business, branch and device settings' },
+      ]
+    : [
+        { icon: ShoppingCart, title: 'POS checkout and receipts' },
+        { icon: Smartphone, title: 'M-Pesa STK push payments' },
+        { icon: ReceiptText, title: 'Transaction history and refunds' },
+        { icon: UserRound, title: 'Customer lookup and records' },
+      ];
+
   return (
-    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-      {/* Left role summary panel */}
-      <aside className="hidden flex-col justify-between bg-primary-dark p-8 text-white lg:flex xl:p-10">
-        <Link to="/" className="inline-flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white p-1.5">
-            <img src="/logo-mark.svg" alt="" className="h-full w-full" />
-          </span>
-          <span className="text-[17px] font-bold">Duka POS</span>
-        </Link>
-
-        <div className="max-w-[320px]">
-          <p className="text-[14px] font-semibold text-white/70">
-            {isAdmin ? 'Admin / Manager Portal' : 'Cashier / Staff Portal'}
-          </p>
-          <h1 className="mt-2 text-[28px] font-bold leading-tight">
-            {isAdmin ? 'Admin / Manager sign in' : 'Staff sign in'}
-          </h1>
-          <p className="mt-3 text-[15px] leading-6 text-white/75">
-            {isAdmin
-              ? 'Manage your team, track inventory and monitor sales across your branches.'
-              : 'Process sales, accept M-Pesa and card payments, and serve customers at the counter.'}
-          </p>
-
-          <ul className="mt-7 space-y-3 text-[14px] text-white/85">
-            {(isAdmin
-              ? [
-                  { icon: LayoutDashboard, text: 'Sales dashboard and reports' },
-                  { icon: Package, text: 'Inventory, purchases and suppliers' },
-                  { icon: UsersRound, text: 'Team, roles and permissions' },
-                  { icon: Settings, text: 'Business, branch and device settings' },
-                ]
-              : [
-                  { icon: ShoppingCart, text: 'POS checkout and receipts' },
-                  { icon: Smartphone, text: 'M-Pesa STK push payments' },
-                  { icon: ReceiptText, text: 'Transaction history and refunds' },
-                  { icon: UserRound, text: 'Customer lookup and records' },
-                ]
-            ).map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/10">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span>{text}</span>
-              </li>
+    <AuthLayout
+      label={isAdmin ? 'Admin / Manager Portal' : 'Cashier / Staff Portal'}
+      title={isAdmin ? 'Admin / Manager sign in' : 'Staff sign in'}
+      description={
+        isAdmin
+          ? 'Manage your team, track inventory and monitor sales across your branches.'
+          : 'Process sales, accept M-Pesa and card payments, and serve customers at the counter.'
+      }
+      items={items}
+    >
+      {showProgress && (
+        <div className="mb-6">
+          <div
+            className="flex items-center gap-2"
+            aria-label={progressStep === 1 ? 'Step 1 of 2' : 'Step 2 of 2'}
+          >
+            {[0, 1].map((index) => (
+              <div
+                key={index}
+                className={`h-1 rounded-full transition-all duration-300 ${
+                  index === progressStep - 1
+                    ? 'w-10 bg-primary'
+                    : index < progressStep - 1
+                      ? 'w-5 bg-primary/40'
+                      : 'w-5 bg-line'
+                }`}
+              />
             ))}
-          </ul>
-        </div>
-
-        <p className="text-[14px] text-white/65">© 2026 Duka</p>
-      </aside>
-
-      {/* Form panel */}
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-8 lg:px-12">
-        <div className="w-full max-w-[440px]">
-          <div className="rounded-xl border border-line bg-surface p-6 shadow-card sm:p-8">
-            <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-              <Link to="/" className="inline-flex items-center gap-2.5">
-                <img src="/logo-mark.svg" alt="" className="h-9 w-9" />
-                <span className="text-base font-bold text-ink">Duka POS</span>
-              </Link>
-            </div>
-
-            {showProgress && (
-              <div className="mb-6">
-                <div
-                  className="flex items-center gap-2"
-                  aria-label={progressStep === 1 ? 'Step 1 of 2' : 'Step 2 of 2'}
-                >
-                  {[0, 1].map((index) => (
-                    <div
-                      key={index}
-                      className={`h-1 rounded-full transition-all duration-300 ${
-                        index === progressStep - 1
-                          ? 'w-10 bg-primary'
-                          : index < progressStep - 1
-                            ? 'w-5 bg-primary/40'
-                            : 'w-5 bg-line'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <p className="mt-2 text-[13px] font-medium text-muted">
-                  Step {progressStep} of 2 · {progressStep === 1 ? 'Account details' : 'Verification'}
-                </p>
-              </div>
-            )}
-
-            {children}
           </div>
-
-          <p className="mt-5 text-center text-[14px] text-muted lg:hidden">© 2026 Duka</p>
+          <p className="mt-2 text-[13px] font-medium text-muted">
+            Step {progressStep} of 2 · {progressStep === 1 ? 'Account details' : 'Verification'}
+          </p>
         </div>
-      </div>
-    </div>
+      )}
+
+      {children}
+    </AuthLayout>
   );
 }
 
@@ -241,24 +214,26 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
       <button
         type="button"
         onClick={onBack}
-        className="mb-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted transition-colors hover:text-ink"
+        className="mb-5 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-muted transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Change role
       </button>
 
       <div className="mb-6">
-        <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-primary">
+        <p className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-primary">
           {isAdmin ? <ShieldCheck className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
           {isAdmin ? 'Admin / Manager access' : 'Staff access'}
         </p>
-        <h2 className="mt-1 text-[24px] font-bold text-ink">{isAdmin ? 'Admin sign in' : 'Staff sign in'}</h2>
-        <p className="mt-1 text-[15px] text-muted">Use your Duka account to continue.</p>
+        <h2 className="mt-1.5 text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
+          {isAdmin ? 'Admin sign in' : 'Staff sign in'}
+        </h2>
+        <p className="mt-1.5 text-[15px] text-muted">Use your Duka account to continue.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="login-email" className="mb-1.5 block text-[15px] font-semibold text-ink">
+          <label htmlFor="login-email" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
             Email address
           </label>
           <div className="relative w-full">
@@ -279,13 +254,13 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
 
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-3">
-            <label htmlFor="login-password" className="block text-[15px] font-semibold text-ink">
+            <label htmlFor="login-password" className="block text-[14.5px] font-semibold text-ink">
               Password
             </label>
             <button
               type="button"
               onClick={onForgotPassword}
-              className="text-[15px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="text-[14px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               Forgot password?
             </button>
@@ -314,7 +289,7 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
         </div>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-[15px] text-red-700 animate-scale-in">
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[14.5px] text-red-700 animate-scale-in">
             <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-600" />
             {error}
           </div>
@@ -324,7 +299,7 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
           type="submit"
           disabled={loading}
           aria-busy={loading}
-          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
         >
           {loading ? (
             <>
@@ -340,7 +315,7 @@ function CredentialsStep({ role, onBack, onSuccess, onForgotPassword }) {
       </form>
 
       {import.meta.env.DEV && (
-        <div className="mt-5 rounded-lg border border-line bg-surface-low p-3.5">
+        <div className="mt-5 rounded-xl border border-line bg-surface-low p-3.5">
           <div className="flex items-start gap-2">
             <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
             <div className="text-[14px]">
@@ -448,17 +423,17 @@ function OtpStep({ otpData, onBack, onVerified }) {
       <button
         type="button"
         onClick={onBack}
-        className="mb-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted transition-colors hover:text-ink"
+        className="mb-5 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-muted transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back
       </button>
 
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-xl bg-tint text-primary">
+        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-tint text-primary">
           <MailCheck className="h-6 w-6" />
         </div>
-        <h2 className="text-[22px] font-bold text-ink">Check your email</h2>
+        <h2 className="text-[24px] font-bold tracking-[-0.02em] text-ink">Check your email</h2>
         <p className="mt-1 text-[15px] text-muted">
           Code sent to <span className="font-semibold text-ink">{otpData?.email}</span>
         </p>
@@ -469,7 +444,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
         )}
       </div>
 
-      <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface px-3.5 py-3 text-left">
+      <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-low px-3.5 py-3 text-left">
         <input
           type="checkbox"
           checked={rememberDevice}
@@ -477,8 +452,8 @@ function OtpStep({ otpData, onBack, onVerified }) {
           className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
         />
         <span>
-          <span className="block text-[15px] font-semibold text-ink">Remember this device for 30 days</span>
-          <span className="mt-1 block text-[14px] leading-5 text-muted">
+          <span className="block text-[14.5px] font-semibold text-ink">Remember this device for 30 days</span>
+          <span className="mt-1 block text-[13.5px] leading-5 text-muted">
             Only choose this on your personal device, never a shared checkout terminal.
           </span>
         </span>
@@ -497,7 +472,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
             aria-label={`Digit ${index + 1}`}
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
-            className={`h-14 w-11 rounded-lg border-2 text-center font-mono text-[22px] font-bold text-ink outline-none transition-colors focus:border-primary sm:h-[58px] sm:w-[50px] ${
+            className={`h-14 w-11 rounded-xl border-2 text-center font-mono text-[22px] font-bold text-ink outline-none transition-colors focus:border-primary sm:h-[58px] sm:w-[50px] ${
               error ? 'border-error bg-surface' : digit ? 'border-primary bg-tint' : 'border-line bg-surface'
             }`}
           />
@@ -505,7 +480,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
       </div>
 
       {error && (
-        <div role="alert" className="mb-3.5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[15px] text-red-700 animate-scale-in">
+        <div role="alert" className="mb-3.5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[14.5px] text-red-700 animate-scale-in">
           <CircleAlert className="h-4 w-4 flex-shrink-0 text-red-600" />
           {error}
         </div>
@@ -516,7 +491,7 @@ function OtpStep({ otpData, onBack, onVerified }) {
         onClick={() => handleVerify()}
         disabled={loading || otp.join('').length < 6}
         aria-busy={loading}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading ? (
           <>
@@ -531,12 +506,12 @@ function OtpStep({ otpData, onBack, onVerified }) {
       </button>
 
       <div className="mt-3.5 flex items-center justify-between gap-3">
-        <p className="text-[14px] text-muted">{canResend ? '' : `Expires in ${countdown}s`}</p>
+        <p className="text-[13.5px] text-muted">{canResend ? '' : `Expires in ${countdown}s`}</p>
         <button
           type="button"
           onClick={canResend ? handleResend : undefined}
           disabled={!canResend}
-          className={`inline-flex items-center gap-1 text-[15px] font-semibold ${
+          className={`inline-flex items-center gap-1 text-[14.5px] font-semibold ${
             canResend ? 'text-primary hover:underline' : 'cursor-not-allowed text-muted/60'
           }`}
         >
@@ -575,19 +550,19 @@ function ForgotPasswordStep({ onBack }) {
       <button
         type="button"
         onClick={onBack}
-        className="mb-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted transition-colors hover:text-ink"
+        className="mb-5 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-muted transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to login
       </button>
 
-      <h2 className="text-[24px] font-bold text-ink">Reset password</h2>
-      <p className="mb-6 mt-1 text-[15px] leading-6 text-muted">
+      <h2 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">Reset password</h2>
+      <p className="mb-6 mt-1.5 text-[15px] leading-6 text-muted">
         Enter your email address and we will send you a link to reset your password.
       </p>
 
       {success ? (
-        <div className="animate-scale-in space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-[15px] text-emerald-800">
+        <div className="animate-scale-in space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[14.5px] text-emerald-800">
           <div className="flex items-center gap-2">
             <CircleCheck className="h-[18px] w-[18px] text-emerald-600" />
             <span className="font-bold">Email sent</span>
@@ -597,7 +572,7 @@ function ForgotPasswordStep({ onBack }) {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label htmlFor="recovery-email" className="mb-1.5 block text-[15px] font-semibold text-ink">
+            <label htmlFor="recovery-email" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
               Email address
             </label>
             <div className="relative">
@@ -617,7 +592,7 @@ function ForgotPasswordStep({ onBack }) {
           </div>
 
           {error && (
-            <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-[15px] text-red-700 animate-scale-in">
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[14.5px] text-red-700 animate-scale-in">
               <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-600" />
               {error}
             </div>
@@ -627,7 +602,7 @@ function ForgotPasswordStep({ onBack }) {
             type="submit"
             disabled={loading}
             aria-busy={loading}
-            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
           >
             {loading ? 'Sending...' : 'Send reset link'}
           </button>
