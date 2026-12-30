@@ -7,6 +7,7 @@ const Purchase = require('../models/Purchase');
 const Supplier = require('../models/Supplier');
 const Product = require('../models/Product');
 const PharmacyBatch = require('../models/PharmacyBatch');
+const SerialUnit = require('../models/SerialUnit');
 const StockMovement = require('../models/StockMovement');
 const { protect } = require('../middleware/auth');
 const { requirePermission, requireModule } = require('../middleware/permissions');
@@ -15,6 +16,7 @@ const { emptyToUndefined, objectId, requiredNumber, optionalNumber } = require('
 const { tenantFilter, businessIdOf } = require('../utils/tenant');
 const { round2, toCents, fromCents, sumCents } = require('../utils/money');
 const { parseUtcDateOnly } = require('../utils/pharmacy');
+const { normalizeSerialList } = require('../utils/serials');
 
 const PURCHASE_STATUSES = ['draft', 'sent', 'partial', 'received', 'cancelled'];
 const PAYMENT_METHODS = ['cash', 'bank', 'mobile_money', 'card', 'credit', 'mixed'];
@@ -41,6 +43,7 @@ const purchaseItemSchema = z.object({
   quantityReceived: optionalNumber({ min: 0, max: 1e12 }),
   batchNumber: z.string().max(100).optional(),
   expiryDate: optionalDateString,
+  serials: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
 }).strip();
 
 const purchaseCreateSchema = z.object({
@@ -210,6 +213,14 @@ router.post(
           quantityReceived = clamp(Number(item.quantityReceived) || 0, 0, quantity);
         }
 
+        const { serials: itemSerials, duplicates: duplicateSerials } = normalizeSerialList(item.serials);
+        if (duplicateSerials.length > 0) {
+          throw Object.assign(
+            new Error(`Duplicate serial numbers: ${duplicateSerials.join(', ')}`),
+            { statusCode: 400 }
+          );
+        }
+
         normalizedItems.push({
           product: item.productId || item.product || undefined,
           productName: String(item.productName || '').trim(),
@@ -218,6 +229,7 @@ router.post(
           quantityReceived,
           batchNumber: String(item.batchNumber || '').trim(),
           expiryDate: item.expiryDate || undefined,
+          serials: itemSerials.length > 0 ? itemSerials : undefined,
           _receivesStock: statusReceivesStock && quantityReceived > 0,
         });
       }
@@ -235,6 +247,8 @@ router.post(
 
       const businessId = businessIdOf(req.user);
       const poReference = `PO-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const finalReference = referenceNumber || poReference;
+      const registeredSerials = [];
       const stockItems = normalizedItems.filter((item) => item.product && item._receivesStock);
 
       // Only open a transaction when stock actually needs to move.
@@ -249,6 +263,60 @@ router.post(
         const product = await Product.findOne({ _id: normalized.product, ...tenantFilter(req.user) }).session(session);
         if (!product) {
           const err = new Error(`Product not found for item ${normalized.productName}`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const itemSerials = normalized.serials || [];
+        if (product.trackSerials === true) {
+          if (itemSerials.length !== normalized.quantityReceived) {
+            const err = new Error(
+              `Enter ${normalized.quantityReceived} serial number(s) for "${product.name}" (${itemSerials.length} provided).`
+            );
+            err.statusCode = 400;
+            throw err;
+          }
+          // eslint-disable-next-line no-await-in-loop
+          const existingSerials = await SerialUnit.find({
+            ...tenantFilter(req.user),
+            serial: { $in: itemSerials },
+          }).session(session);
+          if (existingSerials.length > 0) {
+            const err = new Error(
+              `Serial number(s) already registered: ${existingSerials.map((u) => u.serial).join(', ')}`
+            );
+            err.statusCode = 409;
+            throw err;
+          }
+          const now = new Date();
+          const docs = itemSerials.map((serial) => ({
+            businessId,
+            branch: req.user.branch,
+            product: product._id,
+            productName: product.name,
+            sku: product.sku || '',
+            serial,
+            status: 'in_stock',
+            costPrice: normalized.unitCost,
+            warrantyMonths: Number(product.warrantyMonths) || 0,
+            receivedAt: now,
+            receivedBy: req.user._id,
+            receivedByName: req.user.name || '',
+            purchaseReference: finalReference,
+            history: [{
+              status: 'in_stock',
+              at: now,
+              reference: finalReference,
+              note: 'Purchase received',
+              by: req.user._id,
+              byName: req.user.name || '',
+            }],
+          }));
+          // eslint-disable-next-line no-await-in-loop
+          await SerialUnit.insertMany(docs, { ...(sessionOpts || {}), ordered: true });
+          registeredSerials.push(...itemSerials);
+        } else if (itemSerials.length > 0) {
+          const err = new Error(`Product "${product.name}" is not serial-tracked.`);
           err.statusCode = 400;
           throw err;
         }
@@ -365,6 +433,14 @@ router.post(
 
       await purchase.save(sessionOpts);
 
+      if (registeredSerials.length > 0) {
+        await SerialUnit.updateMany(
+          { ...tenantFilter(req.user), serial: { $in: registeredSerials } },
+          { $set: { purchase: purchase._id } },
+          sessionOpts
+        );
+      }
+
       if (session) {
         await session.commitTransaction();
         session.endSession();
@@ -473,6 +549,34 @@ router.put('/:id/cancel', protect, requirePermission('purchases'), requireModule
           branch: req.user.branch,
           businessId,
         }], { session });
+
+        const itemSerials = Array.isArray(item.serials) ? item.serials : [];
+        if (itemSerials.length > 0) {
+          const now = new Date();
+          // eslint-disable-next-line no-await-in-loop
+          await SerialUnit.updateMany(
+            {
+              ...tenantFilter(req.user),
+              product: item.product,
+              serial: { $in: itemSerials },
+              status: 'in_stock',
+            },
+            {
+              $set: { status: 'written_off', lastAdjustedAt: now, lastAdjustReason: 'Purchase cancelled' },
+              $push: {
+                history: {
+                  status: 'written_off',
+                  at: now,
+                  reference: purchase.referenceNumber || '',
+                  note: 'Purchase cancelled',
+                  by: req.user._id,
+                  byName: req.user.name || '',
+                },
+              },
+            },
+            { session }
+          );
+        }
 
         const batchNumber = String(item.batchNumber || '').trim();
         const expiryDate = parseUtcDateOnly(item.expiryDate);

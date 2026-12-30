@@ -7,6 +7,7 @@ const { z } = require('zod');
 const Sale = require('../models/Sale');
 const Product = require('../models/Product');
 const PharmacyBatch = require('../models/PharmacyBatch');
+const SerialUnit = require('../models/SerialUnit');
 const Customer = require('../models/Customer');
 const BusinessSetting = require('../models/BusinessSetting');
 const StockMovement = require('../models/StockMovement');
@@ -34,6 +35,7 @@ const { encodeCursor, decodeCursor, cursorCondition, escapeRegex } = require('..
 const { dayBoundsEAT } = require('../utils/dates');
 const { startOfUtcDay } = require('../utils/pharmacy');
 const { MIN_AGE_YEARS, calculateAge } = require('../utils/age');
+const { normalizeSerialList, computeWarrantyEnd } = require('../utils/serials');
 const {
   objectId,
   requiredNumber,
@@ -85,6 +87,7 @@ const checkoutSchema = z.object({
   items: z.array(z.object({
     productId: objectId,
     quantity: requiredNumber({ min: 1, int: true, message: 'Quantity must be an integer of at least 1' }),
+    serials: z.array(z.string().trim().min(1).max(120)).max(2000).optional(),
   })).min(1, 'Cart must have at least one item'),
   paymentMethod: z.enum(['cash', 'card', 'mpesa', 'split'], { message: 'Invalid payment method' }),
   customerId: optionalObjectId,
@@ -133,8 +136,15 @@ function stableStringify(value) {
 
 function checkoutFingerprint(body, user, businessId, idempotencyKey) {
   const normalizedItems = body.items
-    .map((item) => ({ productId: String(item.productId), quantity: Number(item.quantity) }))
-    .sort((a, b) => a.productId.localeCompare(b.productId) || a.quantity - b.quantity);
+    .map((item) => {
+      const { serials } = normalizeSerialList(item.serials);
+      const entry = { productId: String(item.productId), quantity: Number(item.quantity) };
+      if (serials.length > 0) entry.serials = serials.sort();
+      return entry;
+    })
+    .sort((a, b) => a.productId.localeCompare(b.productId)
+      || a.quantity - b.quantity
+      || (a.serials || []).join(',').localeCompare((b.serials || []).join(',')));
   const payload = {
     businessId: businessId ? String(businessId) : null,
     branch: user.branch || null,
@@ -229,6 +239,46 @@ async function restoreBatchUsage({ sale, req, session }) {
   }
 }
 
+async function restoreSerialUsage({ sale, req, session, reason }) {
+  const items = Array.isArray(sale.items) ? sale.items : [];
+  for (const item of items) {
+    if (!Array.isArray(item.serials)) continue;
+    for (const entry of item.serials) {
+      const serialUnitId = entry.serialUnit?._id || entry.serialUnit;
+      if (!serialUnitId) continue;
+      const now = new Date();
+      // eslint-disable-next-line no-await-in-loop
+      await SerialUnit.findOneAndUpdate(
+        { _id: serialUnitId, ...tenantFilter(req.user), status: 'sold', sale: sale._id },
+        {
+          $set: { status: 'in_stock', lastAdjustedAt: now, lastAdjustReason: reason },
+          $unset: {
+            sale: '',
+            soldAt: '',
+            receiptNumber: '',
+            customer: '',
+            customerName: '',
+            soldByName: '',
+            warrantyStart: '',
+            warrantyEnd: '',
+          },
+          $push: {
+            history: {
+              status: 'in_stock',
+              at: now,
+              reference: sale.receiptNumber || '',
+              note: reason,
+              by: req.user._id,
+              byName: req.user.name || '',
+            },
+          },
+        },
+        { session }
+      );
+    }
+  }
+}
+
 const isDuplicateKey = (err) => err && (err.code === 11000 || err.code === 11001);
 
 // Validates a short-lived manager override token issued by POST /api/auth/verify-manager.
@@ -313,6 +363,14 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
       const prescriptionRequiredItems = [];
       const ageRestrictedItems = [];
       const batchUsage = [];
+      const saleId = new mongoose.Types.ObjectId();
+      const soldAt = new Date();
+      const serialsEnabled = isModuleEnabled(
+        businessSettings?.businessType,
+        businessSettings?.enabledModules,
+        'serials'
+      );
+      let serialsSold = 0;
 
       const subtotalParts = [];
       const vatableParts = [];
@@ -399,6 +457,74 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           }
         }
 
+        const itemSerials = [];
+        if (serialsEnabled) {
+          const provided = Array.isArray(item.serials) ? item.serials : [];
+          if (product.trackSerials !== true) {
+            if (provided.length > 0) {
+              throw routeError(400, `Product "${product.name}" is not serial-tracked.`);
+            }
+          } else {
+            const { serials: uniqueSerials, duplicates } = normalizeSerialList(provided);
+            if (duplicates.length > 0) {
+              throw routeError(400, `Duplicate serial numbers entered for "${product.name}".`);
+            }
+            if (uniqueSerials.length !== item.quantity) {
+              throw routeError(
+                400,
+                `Select ${item.quantity} serial number(s) for "${product.name}" (${uniqueSerials.length} provided).`
+              );
+            }
+            // eslint-disable-next-line no-await-in-loop
+            const units = await SerialUnit.find({
+              ...tenantFilter(req.user),
+              product: product._id,
+              serial: { $in: uniqueSerials },
+              status: 'in_stock',
+            }).session(session);
+            const unitsBySerial = new Map((units || []).map((unit) => [unit.serial, unit]));
+            const missingSerial = uniqueSerials.find((serial) => !unitsBySerial.has(serial));
+            if (missingSerial) {
+              throw routeError(
+                400,
+                `Serial number "${missingSerial}" is not available for "${product.name}".`
+              );
+            }
+            const warrantyMonths = Number(product.warrantyMonths) || 0;
+            const warrantyEnd = computeWarrantyEnd(soldAt, warrantyMonths);
+            let serialCostCents = 0;
+            for (const serial of uniqueSerials) {
+              const unit = unitsBySerial.get(serial);
+              // eslint-disable-next-line no-await-in-loop
+              const claimed = await SerialUnit.findOneAndUpdate(
+                { _id: unit._id, ...tenantFilter(req.user), status: 'in_stock' },
+                {
+                  $set: {
+                    status: 'sold',
+                    sale: saleId,
+                    soldAt,
+                    warrantyMonths,
+                    warrantyStart: warrantyMonths > 0 ? soldAt : null,
+                    warrantyEnd,
+                  },
+                },
+                { session, new: true }
+              );
+              if (!claimed) {
+                throw routeError(409, `Serial number "${serial}" is no longer available. Please rescan.`);
+              }
+              serialCostCents += toCents(Number(unit.costPrice) || 0);
+              itemSerials.push({
+                serialUnit: unit._id,
+                serial: unit.serial || serial,
+                warrantyEnd,
+              });
+              serialsSold += 1;
+            }
+            itemCostPrice = round2(fromCents(Math.round(serialCostCents / item.quantity)));
+          }
+        }
+
         const itemSubtotalCents = multiplyCents(toCents(product.price), item.quantity);
         subtotalParts.push(itemSubtotalCents);
         if (product.vatApplicable !== false) vatableParts.push(itemSubtotalCents);
@@ -411,6 +537,7 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
           costPrice: itemCostPrice,
           quantity: item.quantity,
           subtotal: fromCents(itemSubtotalCents),
+          ...(itemSerials.length ? { serials: itemSerials } : {}),
         });
 
         const stockBefore = product.stock;
@@ -558,7 +685,6 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         }
       }
 
-      const saleId = new mongoose.Types.ObjectId();
       let saleMpesaRef;
       let mpesaChargedAmount = null;
       let roundingAdjustment = 0;
@@ -625,6 +751,31 @@ router.post('/', protect, requirePermission('pos'), requireModule('pos'), valida
         stockMovementDrafts.map((d) => ({ ...d, reference: createdSale.receiptNumber })),
         { session }
       );
+
+      if (serialsSold > 0) {
+        await SerialUnit.updateMany(
+          { sale: saleId, ...tenantFilter(req.user) },
+          {
+            $set: {
+              receiptNumber: createdSale.receiptNumber,
+              customer: customer ? customer._id : null,
+              customerName: customer ? customer.name : 'Walk-in',
+              soldByName: req.user.name || '',
+            },
+            $push: {
+              history: {
+                status: 'sold',
+                at: soldAt,
+                reference: createdSale.receiptNumber,
+                note: 'Sold',
+                by: req.user._id,
+                byName: req.user.name || '',
+              },
+            },
+          },
+          { session }
+        );
+      }
 
       await Payment.create([{
         businessId,
@@ -832,6 +983,13 @@ router.post('/:id/refund', protect, requirePermission('sales_refund'), requireMo
 
       await restoreBatchUsage({ sale, req, session });
 
+      await restoreSerialUsage({
+        sale,
+        req,
+        session,
+        reason: refundReason || 'Refund',
+      });
+
       if (sale.customer) {
         const customer = await Customer.findOne({
           _id: sale.customer,
@@ -938,6 +1096,13 @@ router.post('/:id/void', protect, requirePermission('sales_refund'), requireModu
       });
 
       await restoreBatchUsage({ sale: existing, req, session });
+
+      await restoreSerialUsage({
+        sale: existing,
+        req,
+        session,
+        reason: reason || 'Sale voided',
+      });
 
       const updatedSale = await Sale.findOneAndUpdate(
         { ...filter, status: 'completed' },

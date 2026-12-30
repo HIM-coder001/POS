@@ -8,6 +8,7 @@ const purchaseItemSchema = new mongoose.Schema({
   quantityReceived: { type: Number, default: 0, min: 0 },
   batchNumber: { type: String, default: '', trim: true },
   expiryDate:   { type: Date },
+  serials:      { type: [String], default: undefined },
   subtotal:    { type: Number }, // computed pre-save: quantity * unitCost
 });
 

@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 const { nextVal } = require('./AtomicCounter');
 
+const saleItemSerialSchema = new mongoose.Schema({
+  serialUnit: { type: mongoose.Schema.Types.ObjectId, ref: 'SerialUnit', required: true },
+  serial: { type: String, required: true, trim: true },
+  warrantyEnd: { type: Date, default: null },
+}, { _id: false });
+
 const saleItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', default: null },
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
@@ -11,6 +17,7 @@ const saleItemSchema = new mongoose.Schema({
   costPrice: Number, // unit cost snapshot at time of sale (for accurate COGS)
   quantity: { type: Number, required: true, min: 1 },
   subtotal: Number,
+  serials: { type: [saleItemSerialSchema], default: undefined },
 });
 
 const ingredientUsageSchema = new mongoose.Schema({

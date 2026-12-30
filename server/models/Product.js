@@ -55,6 +55,8 @@ const productSchema = new mongoose.Schema({
   vatApplicable: { type: Boolean, default: true },
   requiresPrescription: { type: Boolean, default: false },
   ageRestricted: { type: Boolean, default: false },
+  trackSerials: { type: Boolean, default: false },
+  warrantyMonths: { type: Number, default: 0, min: 0, max: 120 },
   isActive:      { type: Boolean, default: true },
 
   // ── Stock ─────────────────────────────────────────────────────────────────
