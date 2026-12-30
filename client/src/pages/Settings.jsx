@@ -7,6 +7,7 @@ import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useTheme, COLOR_PRESETS, resolveColorName } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
+import { useAuth } from '../context/AuthContext';
 import {
   INDUSTRIES as INDUSTRY_PROFILES,
   MODULES,
@@ -23,7 +24,6 @@ import {
 const INDUSTRIES = ['Clothing & Apparel','Grocery & Supermarket','Electronics','Pharmacy & Health','Restaurant & Food','Beauty & Cosmetics','Hardware & Construction','Bookshop & Stationery','Other'];
 const CURRENCIES = [{code:'KES',label:'KES — Kenyan Shilling'},{code:'USD',label:'USD — US Dollar'},{code:'EUR',label:'EUR — Euro'},{code:'GBP',label:'GBP — British Pound'},{code:'UGX',label:'UGX — Ugandan Shilling'},{code:'TZS',label:'TZS — Tanzanian Shilling'}];
 const TIMEZONES  = ['Africa/Nairobi','Africa/Kampala','Africa/Dar_es_Salaam','Africa/Lagos','Africa/Johannesburg','Europe/London','UTC'];
-const BRANCHES   = ['Nairobi Main Branch','Westlands Branch','CBD Branch','Mombasa Branch'];
 const PAYMENT_GATEWAYS = [
   { key:'mpesa',  label:'M-Pesa (Safaricom)',   icon:'phone_android',  color:'text-emerald-600', bg:'bg-emerald-50' },
   { key:'card',   label:'Card (Visa/Mastercard)',icon:'credit_card',    color:'text-blue-600',    bg:'bg-blue-50'   },
@@ -249,6 +249,8 @@ export default function Settings() {
   const [savingRoles, setSavingRoles] = useState(false);
   const { setThemeColor } = useTheme();
   const { refreshSettings } = useSettings();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   // Business settings form
   const [biz, setBiz] = useState({
@@ -286,14 +288,11 @@ export default function Settings() {
   const [usersLoading, setUsersLoading] = useState(false);
   const [showUserModal, setShowUserModal] = useState(false);
   const [editUser, setEditUser] = useState(null);
-  const [userForm, setUserForm] = useState({ name:'', email:'', password:'', role:'cashier', branch:'Nairobi Main Branch' });
+  const [userForm, setUserForm] = useState({ name:'', email:'', password:'', role:'cashier', branch: user?.branch || 'Main Branch' });
   const su = (k, v) => setUserForm(p => ({ ...p, [k]: v }));
 
-  // Locations state
-  const [locations, setLocations] = useState([
-    { id:1, name:'Nairobi Main Branch', address:'Tom Mboya St, Nairobi', phone:'+254 700 000 001', isMain:true },
-    { id:2, name:'Westlands Branch',    address:'Westlands, Nairobi',    phone:'+254 700 000 002', isMain:false },
-  ]);
+  // Locations / branches state (backed by /api/branches)
+  const [locations, setLocations] = useState([]);
   const [showLocModal, setShowLocModal] = useState(false);
   const [editLoc, setEditLoc] = useState(null);
   const [locForm, setLocForm] = useState({ name:'', address:'', phone:'' });
@@ -343,6 +342,24 @@ export default function Settings() {
     }
   }, []);
 
+  const fetchLocations = useCallback(async () => {
+    try {
+      const { data } = await api.get('/branches');
+      const list = Array.isArray(data?.branches) ? data.branches : [];
+      setLocations(list.map(branch => ({
+        _id: branch._id,
+        name: branch.name,
+        address: branch.location || '',
+        phone: branch.phone || '',
+        isMain: Boolean(branch.isMain),
+        isActive: branch.isActive !== false,
+        isCurrent: Boolean(branch.isCurrent),
+      })));
+    } catch {
+      toast.error('Failed to load branches');
+    }
+  }, []);
+
   const fetchUsers = useCallback(async () => {
     setUsersLoading(true);
     try { const { data } = await api.get('/users'); setUsers(data); }
@@ -350,6 +367,7 @@ export default function Settings() {
     finally { setUsersLoading(false); }
   }, []);
 
+  useEffect(() => { fetchLocations(); }, [fetchLocations]);
   useEffect(() => { if (active === 'users') fetchUsers(); }, [active]);
 
   const saveBiz = async () => {
@@ -414,19 +432,61 @@ export default function Settings() {
     catch { toast.error('Failed'); }
   };
 
-  const openAddUser = () => { setEditUser(null); setUserForm({ name:'', email:'', password:'', role:'cashier', branch:'Nairobi Main Branch' }); setShowUserModal(true); };
+  const openAddUser = () => {
+    setEditUser(null);
+    setUserForm({
+      name: '',
+      email: '',
+      password: '',
+      role: 'cashier',
+      branch: user?.branch || locations[0]?.name || 'Main Branch',
+    });
+    setShowUserModal(true);
+  };
   const openEditUser = (u) => { setEditUser(u); setUserForm({ name:u.name, email:u.email, password:'', role:u.role, branch:u.branch }); setShowUserModal(true); };
 
-  const saveLoc = () => {
-    if (!locForm.name) return toast.error('Branch name required');
-    if (editLoc) {
-      setLocations(ls => ls.map(l => l.id === editLoc.id ? { ...l, ...locForm } : l));
-      toast.success('Location updated');
-    } else {
-      setLocations(ls => [...ls, { id: Date.now(), ...locForm, isMain: false }]);
-      toast.success('Location added');
+  const branchOptions = (() => {
+    const names = locations.filter((loc) => loc.isActive !== false).map((loc) => loc.name);
+    if (userForm.branch && !names.includes(userForm.branch)) names.unshift(userForm.branch);
+    if (!names.length) names.push(user?.branch || 'Main Branch');
+    return names;
+  })();
+
+  const saveLoc = async () => {
+    if (!locForm.name.trim()) return toast.error('Branch name required');
+    try {
+      if (editLoc) {
+        await api.put(`/branches/${editLoc._id}`, {
+          location: locForm.address.trim(),
+          phone: locForm.phone.trim(),
+        });
+        toast.success('Location updated');
+      } else {
+        if (!isAdmin) return toast.error('Only admins can add branches');
+        await api.post('/branches', {
+          name: locForm.name.trim(),
+          location: locForm.address.trim(),
+          phone: locForm.phone.trim(),
+        });
+        toast.success('Location added');
+      }
+      setShowLocModal(false);
+      await fetchLocations();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save branch');
     }
-    setShowLocModal(false);
+  };
+
+  const toggleLoc = async (loc) => {
+    const nextActive = loc.isActive === false;
+    if (!nextActive && !confirm(`Disable ${loc.name}? Devices on this branch will be signed out.`)) return;
+    try {
+      await api.put(`/branches/${loc._id}`, { isActive: nextActive });
+      toast.success(nextActive ? `${loc.name} enabled` : `${loc.name} disabled`);
+      await fetchLocations();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update branch');
+    }
   };
 
   const saveAccount = () => {
@@ -818,28 +878,41 @@ export default function Settings() {
                 <SectionCard icon="location_on" title="Locations / Branches" subtitle="Manage your business branches and outlets.">
                   <div className="space-y-[10px]">
                     {locations.map(loc => (
-                      <div key={loc.id} className="flex items-center gap-[14px] p-[14px] rounded-xl border border-black/[0.06] hover:bg-black/[0.02] group">
+                      <div key={loc._id} className={`flex items-center gap-[14px] p-[14px] rounded-xl border border-black/[0.06] hover:bg-black/[0.02] group ${loc.isActive === false ? 'opacity-70' : ''}`}>
                         <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
                           <span className="material-symbols-outlined icon-fill text-primary" style={{fontSize:'18px'}}>storefront</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-[8px]">
+                          <div className="flex items-center gap-[8px] flex-wrap">
                             <p className="text-[14.5px] font-semibold text-on-surface">{loc.name}</p>
                             {loc.isMain && <span className="badge badge-blue">Main</span>}
+                            {loc.isCurrent && <span className="badge badge-green">Current</span>}
+                            {loc.isActive === false && <span className="badge badge-gray">Disabled</span>}
                           </div>
-                          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{loc.address}</p>
-                          <p className="text-[15px] text-on-surface-variant/50">{loc.phone}</p>
+                          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{loc.address || 'No location recorded'}</p>
+                          {loc.phone && <p className="text-[15px] text-on-surface-variant/50">{loc.phone}</p>}
                         </div>
                         <div className="flex gap-[6px] ">
                           <button onClick={() => { setEditLoc(loc); setLocForm({name:loc.name,address:loc.address,phone:loc.phone}); setShowLocModal(true); }}
-                            className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
-                          {!loc.isMain && <button onClick={() => setLocations(ls => ls.filter(l => l.id !== loc.id))}
-                            className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>delete</span></button>}
+                            aria-label={`Edit ${loc.name}`} className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
+                          {isAdmin && !loc.isMain && (loc.isActive === false ? (
+                            <button onClick={() => toggleLoc(loc)} aria-label={`Enable ${loc.name}`}
+                              className="btn-icon text-emerald-700 hover:bg-emerald-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>check_circle</span></button>
+                          ) : (
+                            <button onClick={() => toggleLoc(loc)} aria-label={`Disable ${loc.name}`}
+                              className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>block</span></button>
+                          ))}
                         </div>
                       </div>
                     ))}
-                    <button onClick={() => { setEditLoc(null); setLocForm({name:'',address:'',phone:''}); setShowLocModal(true); }}
-                      className="btn-secondary w-full justify-center py-[10px] border-dashed">
+                    {!locations.length && (
+                      <p className="text-center text-[15px] text-on-surface-variant/60 py-[16px]">No branches yet.</p>
+                    )}
+                    <button
+                      onClick={() => { setEditLoc(null); setLocForm({name:'',address:'',phone:''}); setShowLocModal(true); }}
+                      disabled={!isAdmin}
+                      title={!isAdmin ? 'Only admins can add branches' : undefined}
+                      className="btn-secondary w-full justify-center py-[10px] border-dashed disabled:opacity-50">
                       <span className="material-symbols-outlined" style={{fontSize:'16px'}}>add</span>Add Branch
                     </button>
                   </div>
@@ -1157,7 +1230,7 @@ export default function Settings() {
                     {ROLES.map(r => <option key={r} value={r}>{ROLE_META[r]?.label || r}</option>)}</select></div>
                 <div><label className="label">Branch</label>
                   <select value={userForm.branch} onChange={e => su('branch',e.target.value)} className="input">
-                    {BRANCHES.map(b => <option key={b}>{b}</option>)}</select></div>
+                    {branchOptions.map(b => <option key={b} value={b}>{b}</option>)}</select></div>
               </div>
               <div className="flex gap-[10px] pt-[6px]">
                 <button type="button" onClick={() => setShowUserModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
@@ -1177,7 +1250,10 @@ export default function Settings() {
               <button onClick={() => setShowLocModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
             </div>
             <div className="space-y-[14px]">
-              <div><label className="label">Branch Name</label><input required value={locForm.name} onChange={e => setLocForm(p=>({...p,name:e.target.value}))} className="input" /></div>
+              <div><label className="label">Branch Name</label>
+                <input required value={locForm.name} disabled={Boolean(editLoc)} onChange={e => setLocForm(p=>({...p,name:e.target.value}))} className="input disabled:opacity-60" />
+                {editLoc && <p className="text-[13px] text-muted mt-1">Branch names cannot be changed after creation.</p>}
+              </div>
               <div><label className="label">Address</label><input value={locForm.address} onChange={e => setLocForm(p=>({...p,address:e.target.value}))} className="input" /></div>
               <div><label className="label">Phone</label><input value={locForm.phone} onChange={e => setLocForm(p=>({...p,phone:e.target.value}))} className="input" /></div>
               <div className="flex gap-[10px] pt-[6px]">

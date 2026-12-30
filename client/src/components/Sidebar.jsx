@@ -1,16 +1,19 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import { useDevice } from '../context/DeviceContext';
 import { normalizeEnabledModules, resolveUserPermissions } from '../config/industries';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
+import { getApiErrorMessage } from '../services/apiError';
+import toast from 'react-hot-toast';
 import {
-  Activity, ArrowRight, BarChart3, BookOpen, Boxes, ChefHat, ChevronDown, CircleUserRound, ClipboardList,
-  CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, Pill,
+  Activity, ArrowRight, BarChart3, BookOpen, Boxes, Building2, ChefHat, ChevronDown, CircleUserRound, ClipboardList,
+  CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, MonitorSmartphone, Package, PanelLeftClose, PanelLeftOpen, Pill,
   Plus, ReceiptText, Settings, ShoppingBag, ShoppingCart, Store, Table2, Truck, Users, Wallet, Wine, X,
 } from 'lucide-react';
 
-const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, logout: LogOut, expand_more: ChevronDown, close: X };
+const ICONS = { dashboard: LayoutDashboard, point_of_sale: ShoppingBag, receipt_long: ReceiptText, inventory_2: Boxes, warehouse: Package, group: Users, shopping_cart: ShoppingCart, local_shipping: Truck, analytics: BarChart3, account_balance: Landmark, payments: CreditCard, money_off: Wallet, account_circle: CircleUserRound, workspace_premium: Crown, settings: Settings, grid_view: Grid2X2, storefront: Store, branches: Building2, devices: MonitorSmartphone, restaurant_menu: BookOpen, table_restaurant: Table2, restaurant_orders: ClipboardList, chef_hat: ChefHat, medication: Pill, wine: Wine, logout: LogOut, expand_more: ChevronDown, close: X };
 function NavIcon({ name, ...props }) { const Icon = ICONS[name] || Activity; return <Icon aria-hidden="true" {...props} />; }
 
 function SidebarTooltip({ label, visible }) {
@@ -92,6 +95,8 @@ const NAV = [
     title: 'Manage',
     items: [
       { to: '/profile',  icon: 'account_circle',    label: 'Profile' },
+      { to: '/branches', icon: 'branches',          label: 'Branches', permission: 'branches' },
+      { to: '/devices',  icon: 'devices',           label: 'Devices',  permission: 'devices' },
       { to: '/plans',    icon: 'workspace_premium', label: 'Plans',    permission: 'plans' },
       { to: '/settings', icon: 'settings',          label: 'Settings', permission: 'settings' },
     ],
@@ -156,12 +161,15 @@ const ICON_TILE_ACTIVE_STYLE = {
 
 // ─────────────────────────────────────────────────────────────────────────────
 export default function Sidebar() {
-  const { user, logout } = useAuth();
-  const { settings }     = useSettings();
+  const { user, logout, updateUser } = useAuth();
+  const { settings, refreshSettings } = useSettings();
+  const { pairedDevice, isPairedOnline, heartbeatError } = useDevice();
   const navigate         = useNavigate();
   const location         = useLocation();
 
   const [bizName,       setBizName]       = useState('Duka POS');
+  const [branches,      setBranches]      = useState([]);
+  const [switchingBranch, setSwitchingBranch] = useState(false);
   const [purchasesOpen, setPurchasesOpen] = useState(() =>
     location.pathname === '/purchases' || location.pathname === '/suppliers'
   );
@@ -184,6 +192,35 @@ export default function Sidebar() {
       .then(({ data }) => setBizName(data?.name || settings?.name || 'Duka POS'))
       .catch(() => {});
   }, [user, settings?.name]);
+
+  const canSwitchBranch = user?.role === 'admin' && resolveUserPermissions(user, settings).includes('branches');
+
+  useEffect(() => {
+    if (!user || !canSwitchBranch) return undefined;
+    let active = true;
+    api.get('/branches')
+      .then(({ data }) => {
+        if (active) setBranches(Array.isArray(data?.branches) ? data.branches : []);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user, canSwitchBranch]);
+
+  const handleSwitchBranch = async (branchId) => {
+    if (!branchId || switchingBranch) return;
+    setSwitchingBranch(true);
+    try {
+      const { data } = await api.post(`/branches/${branchId}/switch`);
+      updateUser({ branch: data.branch, permissions: data.permissions });
+      await refreshSettings();
+      toast.success(`Switched to ${data.branch}`);
+      navigate('/dashboard');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to switch branch'));
+    } finally {
+      setSwitchingBranch(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -231,6 +268,12 @@ export default function Sidebar() {
   const bottomTabs = baseTabs.filter((tab) => tab.to === '__more__' || canSeeItem(tab));
   const initial    = user?.name?.[0]?.toUpperCase() || 'U';
   const branchName = user?.branch || 'Main Branch';
+  const activeBranchOptions = branches.filter((branch) => branch.isActive !== false);
+  const selectedBranchId = (
+    activeBranchOptions.find((branch) => branch.name === branchName)
+    || activeBranchOptions.find((branch) => branch.isCurrent)
+    || activeBranchOptions[0]
+  )?._id || '';
   const canSeeSettings = permissions.includes('settings');
   const canUsePos = canSeeItem({ permission: 'pos', module: 'pos' });
   const clockLabel = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -327,7 +370,22 @@ export default function Sidebar() {
               <p className="truncate text-[18px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
               <div className="mt-1 flex items-center gap-1.5">
                 <span className="h-2 w-2 flex-shrink-0 rounded-full bg-primary" />
-                <p className="truncate text-[13px] font-semibold text-muted">{branchName}</p>
+                {canSwitchBranch && activeBranchOptions.length > 1 ? (
+                  <select
+                    aria-label="Switch branch"
+                    value={selectedBranchId}
+                    disabled={switchingBranch}
+                    onChange={(e) => handleSwitchBranch(e.target.value)}
+                    className="min-w-0 max-w-[150px] truncate rounded-md border border-line bg-surface px-1 py-0.5 text-[12.5px] font-semibold text-muted focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    title="Switch active branch"
+                  >
+                    {activeBranchOptions.map((branch) => (
+                      <option key={branch._id} value={branch._id}>{branch.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="truncate text-[13px] font-semibold text-muted">{branchName}</p>
+                )}
               </div>
             </div>
             <button
@@ -493,7 +551,16 @@ export default function Sidebar() {
               </span>
               <span className="font-mono text-[13.5px] font-semibold text-muted tabular-nums">{clockLabel}</span>
             </div>
-            <p className="mt-1.5 truncate text-[12.5px] font-medium text-muted">{branchName} · Ready to serve</p>
+            <p className="mt-1.5 truncate text-[12.5px] font-medium text-muted">
+              {pairedDevice
+                ? `${pairedDevice.name} · ${pairedDevice.code}`
+                : `${branchName} · Ready to serve`}
+            </p>
+            {pairedDevice && (
+              <p className="mt-0.5 truncate text-[12px] font-medium text-muted">
+                {heartbeatError || (isPairedOnline ? 'Device heartbeat online' : 'Device heartbeat offline')}
+              </p>
+            )}
           </div>
         )}
 

@@ -101,6 +101,8 @@ export const PERMISSIONS = [
   { key: 'services_manage', label: 'Manage Services & Appointments', group: 'Industry' },
   { key: 'settings', label: 'Access Settings', group: 'System' },
   { key: 'users', label: 'Manage Users', group: 'System' },
+  { key: 'branches', label: 'Manage Branches', group: 'System' },
+  { key: 'devices', label: 'Manage Devices', group: 'System' },
   { key: 'plans', label: 'Manage Subscription Plans', group: 'System' },
 ];
 

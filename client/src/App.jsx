@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { SettingsProvider } from './context/SettingsContext';
+import { DeviceProvider } from './context/DeviceContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 const Login = lazy(() => import('./pages/Login'));
@@ -33,6 +34,8 @@ const RestaurantOrders = lazy(() => import('./pages/RestaurantOrders'));
 const KitchenDisplay = lazy(() => import('./pages/KitchenDisplay'));
 const Pharmacy = lazy(() => import('./pages/Pharmacy'));
 const Liquor = lazy(() => import('./pages/Liquor'));
+const Branches = lazy(() => import('./pages/Branches'));
+const Devices = lazy(() => import('./pages/Devices'));
 
 function AppFallback() {
   return (
@@ -51,6 +54,7 @@ export default function App() {
       <BrowserRouter>
       <ThemeProvider>
       <SettingsProvider>
+      <DeviceProvider>
       <CartProvider>
           <Toaster
             position="top-right"
@@ -90,6 +94,8 @@ export default function App() {
               <Route path="/finance" element={<ProtectedRoute permission="finance" module="finance"><Finance /></ProtectedRoute>} />
               <Route path="/purchases" element={<ProtectedRoute permission="purchases" module="purchases"><Purchases /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute permission="settings"><Settings /></ProtectedRoute>} />
+              <Route path="/branches" element={<ProtectedRoute permission="branches"><Branches /></ProtectedRoute>} />
+              <Route path="/devices" element={<ProtectedRoute permission="devices"><Devices /></ProtectedRoute>} />
               <Route path="/suppliers" element={<ProtectedRoute permission="suppliers" module="suppliers"><Suppliers /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/expenses" element={<ProtectedRoute permission="expenses" module="expenses"><Expenses /></ProtectedRoute>} />
@@ -100,6 +106,7 @@ export default function App() {
             </Routes>
           </Suspense>
       </CartProvider>
+      </DeviceProvider>
       </SettingsProvider>
       </ThemeProvider>
       </BrowserRouter>

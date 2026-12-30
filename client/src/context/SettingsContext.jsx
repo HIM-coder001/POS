@@ -55,9 +55,9 @@ export const SettingsProvider = ({ children }) => {
     const user = safeReadJson('duka_user');
     if (!user?.token) {
       setLoaded(true);
-      return;
+      return Promise.resolve();
     }
-    api.get('/settings')
+    return api.get('/settings')
       .then(({ data }) => {
         setSettings(prev => ({ ...prev, ...data }));
         setLoaded(true);
