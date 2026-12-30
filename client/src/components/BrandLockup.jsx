@@ -10,7 +10,7 @@ export default function BrandLockup({ inverse = false, className = '', to = '/' 
       >
         <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
       </span>
-      <span className={`text-[17px] font-bold tracking-[-0.02em] ${inverse ? 'text-white' : 'text-ink'}`}>
+      <span className={`text-[15px] font-bold tracking-[-0.02em] ${inverse ? 'text-white' : 'text-ink'}`}>
         Duka <span className={`font-semibold ${inverse ? 'text-white/60' : 'text-muted'}`}>POS</span>
       </span>
     </Link>

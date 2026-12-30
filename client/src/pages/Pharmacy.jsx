@@ -37,7 +37,7 @@ function SectionCard({ title, hint, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-        <h2 className="text-[16px] font-bold text-ink">{title}</h2>
+        <h2 className="text-[14px] font-bold text-ink">{title}</h2>
         {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
       </div>
       {children}
@@ -244,8 +244,8 @@ export default function Pharmacy() {
     <PageLayout title="Pharmacy" subtitle="Batches, expiry tracking, alerts and prescription medicines">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Pharmacy &amp; Dispensing</h1>
-          <p className="mt-1 text-[14px] text-muted">Track medicine batches, expiry risk and prescription-only products.</p>
+          <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Pharmacy &amp; Dispensing</h1>
+          <p className="mt-1 text-[13px] text-muted">Track medicine batches, expiry risk and prescription-only products.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={loadPharmacy} className="btn-secondary" disabled={loading}>
@@ -310,7 +310,7 @@ export default function Pharmacy() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[14px] font-bold transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-bold transition-colors ${
                 active
                   ? 'bg-primary text-on-primary shadow-sm'
                   : 'text-muted hover:bg-surface-container hover:text-ink'
@@ -328,7 +328,7 @@ export default function Pharmacy() {
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-line bg-surface p-8 text-center text-[14px] text-muted">
+        <div className="rounded-2xl border border-line bg-surface p-8 text-center text-[13px] text-muted">
           Loading pharmacy data…
         </div>
       ) : activeTab === 'alerts' ? (
@@ -338,7 +338,7 @@ export default function Pharmacy() {
               <EmptyState icon="check_circle" title="No expired batches" message="All recorded batches are still within their expiry window." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[14px]">
+                <table className="w-full min-w-[640px] text-left text-[13px]">
                   <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                     <tr>
                       <th className="px-5 py-2.5 font-bold">Medicine</th>
@@ -374,7 +374,7 @@ export default function Pharmacy() {
               <EmptyState icon="event_available" title="No batches expiring soon" message="No active batches expire in the alert window." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[14px]">
+                <table className="w-full min-w-[640px] text-left text-[13px]">
                   <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                     <tr>
                       <th className="px-5 py-2.5 font-bold">Medicine</th>
@@ -411,7 +411,7 @@ export default function Pharmacy() {
                 <EmptyState icon="inventory_2" title="Stock levels healthy" message="No medicines are at or below their reorder level." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[360px] text-left text-[14px]">
+                  <table className="w-full min-w-[360px] text-left text-[13px]">
                     <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                       <tr>
                         <th className="px-5 py-2.5 font-bold">Medicine</th>
@@ -438,7 +438,7 @@ export default function Pharmacy() {
                 <EmptyState icon="check_circle" title="Nothing out of stock" message="All active medicines currently have stock available." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[320px] text-left text-[14px]">
+                  <table className="w-full min-w-[320px] text-left text-[13px]">
                     <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                       <tr>
                         <th className="px-5 py-2.5 font-bold">Medicine</th>
@@ -488,7 +488,7 @@ export default function Pharmacy() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-[14px]">
+              <table className="w-full min-w-[760px] text-left text-[13px]">
                 <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                   <tr>
                     <th className="px-5 py-2.5 font-bold">Medicine</th>
@@ -566,7 +566,7 @@ export default function Pharmacy() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-[14px]">
+              <table className="w-full min-w-[760px] text-left text-[13px]">
                 <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                   <tr>
                     <th className="px-5 py-2.5 font-bold">Medicine</th>
@@ -735,7 +735,7 @@ export default function Pharmacy() {
       <Modal open={Boolean(adjustTarget)} onClose={() => setAdjustTarget(null)} title="Adjust batch stock">
         {adjustTarget && (
           <form onSubmit={handleAdjustBatch} className="space-y-4">
-            <div className="rounded-xl border border-line bg-surface-low px-4 py-3 text-[14px]">
+            <div className="rounded-xl border border-line bg-surface-low px-4 py-3 text-[13px]">
               <p className="font-bold text-ink">{adjustTarget.productName || 'Medicine'}</p>
               <p className="mt-0.5 text-muted">
                 Batch {adjustTarget.batchNumber} · current quantity {adjustTarget.quantity} · expires {formatPharmacyDate(adjustTarget.expiryDate)}

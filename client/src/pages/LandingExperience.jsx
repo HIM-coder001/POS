@@ -110,8 +110,8 @@ const FAQ_ITEMS = [
 function SectionHeading({ title, text }) {
   return (
     <div className="max-w-2xl">
-      <h2 className="text-[28px] font-bold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[36px]">{title}</h2>
-      {text && <p className="mt-3.5 max-w-xl text-[15.5px] leading-7 text-muted">{text}</p>}
+      <h2 className="text-[25px] font-bold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[32px]">{title}</h2>
+      {text && <p className="mt-3.5 max-w-xl text-[14px] leading-7 text-muted">{text}</p>}
     </div>
   );
 }
@@ -131,7 +131,7 @@ function ProductPreview() {
             <Store className="h-4 w-4" />
           </span>
           <div>
-            <p className="text-[15px] font-bold leading-5 text-ink">Checkout</p>
+            <p className="text-[13.5px] font-bold leading-5 text-ink">Checkout</p>
             <p className="text-[12.5px] text-muted">New sale · Till 01</p>
           </div>
         </div>
@@ -142,7 +142,7 @@ function ProductPreview() {
         <div className="min-w-0 p-4 sm:p-5">
           <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-low px-3.5 py-2.5">
             <ScanLine className="h-4 w-4 shrink-0 text-muted" />
-            <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted">Scan barcode or search products</span>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted">Scan barcode or search products</span>
             <span className="hidden rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11.5px] text-muted sm:inline">F2</span>
           </div>
 
@@ -158,7 +158,7 @@ function ProductPreview() {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-[12.5px] font-bold text-ink">
                     {item.initial}
                   </span>
-                  <span className="truncate text-[14px] font-semibold text-ink">{item.name}</span>
+                  <span className="truncate text-[13px] font-semibold text-ink">{item.name}</span>
                 </div>
                 <span className="shrink-0 font-mono text-[12.5px] text-muted">{item.detail}</span>
               </div>
@@ -172,9 +172,9 @@ function ProductPreview() {
         </div>
 
         <div className="flex flex-col border-t border-line bg-surface-low p-4 sm:border-l sm:border-t-0 sm:p-5">
-          <p className="text-[14px] font-bold text-ink">Order summary</p>
+          <p className="text-[13px] font-bold text-ink">Order summary</p>
 
-          <div className="mt-4 space-y-2 text-[13.5px]">
+          <div className="mt-4 space-y-2 text-[12.5px]">
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-muted">Subtotal</span>
               <span className="font-mono font-semibold text-ink">KES 1,880</span>
@@ -189,7 +189,7 @@ function ProductPreview() {
 
           <div className="flex flex-col gap-0.5">
             <span className="text-[12.5px] text-muted">Total due</span>
-            <span className="font-mono text-[24px] font-bold tracking-[-0.02em] text-ink">KES 1,880</span>
+            <span className="font-mono text-[21px] font-bold tracking-[-0.02em] text-ink">KES 1,880</span>
           </div>
 
           <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">Payment method</p>
@@ -199,7 +199,7 @@ function ProductPreview() {
             <span className="rounded-lg border border-line bg-surface py-1.5 text-muted">Card</span>
           </div>
 
-          <div className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-[13.5px] font-semibold text-on-primary">
+          <div className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-[12.5px] font-semibold text-on-primary">
             Record payment <ArrowRight className="h-3.5 w-3.5" />
           </div>
         </div>
@@ -220,7 +220,7 @@ export default function LandingExperience() {
     <div className="min-h-screen bg-canvas font-sans text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-[14px] focus:font-semibold focus:text-on-primary"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-on-primary"
       >
         Skip to content
       </a>
@@ -234,7 +234,7 @@ export default function LandingExperience() {
               <a
                 key={href}
                 href={href}
-                className="text-[14.5px] font-medium text-muted transition-colors hover:text-ink focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="text-[13px] font-medium text-muted transition-colors hover:text-ink focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {label}
               </a>
@@ -244,13 +244,13 @@ export default function LandingExperience() {
           <div className="hidden items-center gap-3 md:flex">
             <Link
               to="/login"
-              className="rounded-lg px-2 py-1.5 text-[14.5px] font-semibold text-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="rounded-lg px-2 py-1.5 text-[13px] font-semibold text-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               Sign in
             </Link>
             <Link
               to="/register"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-[14px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-[13px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               Get started <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -276,7 +276,7 @@ export default function LandingExperience() {
                   key={href}
                   href={href}
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-lg px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-surface-low"
+                  className="rounded-lg px-3 py-2.5 text-[13.5px] font-medium text-ink hover:bg-surface-low"
                 >
                   {label}
                 </a>
@@ -285,14 +285,14 @@ export default function LandingExperience() {
                 <Link
                   to="/login"
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-xl border border-line py-2.5 text-center text-[14.5px] font-semibold text-ink"
+                  className="rounded-xl border border-line py-2.5 text-center text-[13px] font-semibold text-ink"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-xl bg-primary py-2.5 text-center text-[14.5px] font-semibold text-on-primary"
+                  className="rounded-xl bg-primary py-2.5 text-center text-[13px] font-semibold text-on-primary"
                 >
                   Get started
                 </Link>
@@ -309,10 +309,10 @@ export default function LandingExperience() {
               <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-primary">
                 Point of sale for Kenyan businesses
               </p>
-              <h1 className="mt-4 max-w-[560px] text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[52px] lg:text-[58px]">
+              <h1 className="mt-4 max-w-[560px] text-[36px] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[46px] lg:text-[50px]">
                 A faster counter. A <span className="text-primary">clearer business.</span>
               </h1>
-              <p className="mt-6 max-w-[540px] text-[16.5px] leading-8 text-muted">
+              <p className="mt-6 max-w-[540px] text-[15px] leading-8 text-muted">
                 Duka is a point-of-sale and business management system for shops, supermarkets,
                 restaurants, pharmacies, salons and wholesalers. Ring up sales, track stock,
                 accept M-Pesa, and manage staff and branches from one place.
@@ -321,19 +321,19 @@ export default function LandingExperience() {
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Link
                   to="/register"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[13.5px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
                   Create your workspace <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
                   href="#platform-details"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-surface px-5 text-[13.5px] font-semibold text-ink transition-colors hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   Explore the platform
                 </a>
               </div>
 
-              <p className="mt-5 text-[14px] text-muted">
+              <p className="mt-5 text-[13px] text-muted">
                 Already have a workspace?{' '}
                 <Link to="/login" className="font-semibold text-primary underline-offset-2 hover:underline">
                   Sign in
@@ -343,15 +343,15 @@ export default function LandingExperience() {
               <dl className="mt-10 grid gap-6 border-t border-line pt-7 sm:grid-cols-3">
                 <div>
                   <dt className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">Checkout</dt>
-                  <dd className="mt-2 text-[14px] leading-6 text-ink">Barcode scan, variants, bulk units, serials and prescriptions.</dd>
+                  <dd className="mt-2 text-[13px] leading-6 text-ink">Barcode scan, variants, bulk units, serials and prescriptions.</dd>
                 </div>
                 <div>
                   <dt className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">Payments</dt>
-                  <dd className="mt-2 text-[14px] leading-6 text-ink">Cash, M-Pesa STK push, card and split payments.</dd>
+                  <dd className="mt-2 text-[13px] leading-6 text-ink">Cash, M-Pesa STK push, card and split payments.</dd>
                 </div>
                 <div>
                   <dt className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">Operations</dt>
-                  <dd className="mt-2 text-[14px] leading-6 text-ink">Stock, purchases, branches, devices, staff permissions and reports.</dd>
+                  <dd className="mt-2 text-[13px] leading-6 text-ink">Stock, purchases, branches, devices, staff permissions and reports.</dd>
                 </div>
               </dl>
             </div>
@@ -372,7 +372,7 @@ export default function LandingExperience() {
                 ['Customers', Users],
                 ['Branches', Building2],
               ].map(([label, Icon]) => (
-                <span key={label} className="inline-flex items-center gap-2 text-[13.5px] text-muted">
+                <span key={label} className="inline-flex items-center gap-2 text-[12.5px] text-muted">
                   <Icon className="h-4 w-4 text-primary" />
                   {label}
                 </span>
@@ -390,7 +390,7 @@ export default function LandingExperience() {
               />
               <Link
                 to="/register"
-                className="inline-flex w-fit items-center gap-2 text-[14.5px] font-semibold text-primary underline-offset-4 hover:underline"
+                className="inline-flex w-fit items-center gap-2 text-[13px] font-semibold text-primary underline-offset-4 hover:underline"
               >
                 Create your workspace <ArrowRight className="h-4 w-4" />
               </Link>
@@ -405,8 +405,8 @@ export default function LandingExperience() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-tint text-primary">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="mt-5 text-[17px] font-bold tracking-[-0.015em] text-ink">{title}</h3>
-                  <p className="mt-2.5 text-[14.5px] leading-7 text-muted">{text}</p>
+                  <h3 className="mt-5 text-[15px] font-bold tracking-[-0.015em] text-ink">{title}</h3>
+                  <p className="mt-2.5 text-[13px] leading-7 text-muted">{text}</p>
                 </article>
               ))}
             </div>
@@ -420,7 +420,7 @@ export default function LandingExperience() {
                 title="Built for the way your business sells."
                 text="Choose your business type during setup. Duka enables the core point of sale plus the workflow that fits your trade."
               />
-              <p className="max-w-xs text-[14px] leading-6 text-muted">
+              <p className="max-w-xs text-[13px] leading-6 text-muted">
                 Extra modules can be switched on or off later from Settings.
               </p>
             </div>
@@ -441,7 +441,7 @@ export default function LandingExperience() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-tint text-primary">
                       <Icon className="h-4 w-4" />
                     </span>
-                    <h3 className="mt-3.5 text-[15px] font-bold tracking-[-0.01em] text-ink">{profile.label}</h3>
+                    <h3 className="mt-3.5 text-[13.5px] font-bold tracking-[-0.01em] text-ink">{profile.label}</h3>
                     <p className="mt-1.5 flex-1 text-[13px] leading-5 text-muted">{profile.description}</p>
                     <p className="mt-3.5 border-t border-line pt-2.5 text-[12.5px] font-semibold leading-5 text-primary">
                       {moduleLabel || 'Core point of sale'}
@@ -465,8 +465,8 @@ export default function LandingExperience() {
                   <ShieldCheck className="h-[18px] w-[18px]" />
                 </span>
                 <div>
-                  <p className="text-[14px] font-semibold text-ink">Built for teams</p>
-                  <p className="mt-1 text-[13.5px] leading-6 text-muted">
+                  <p className="text-[13px] font-semibold text-ink">Built for teams</p>
+                  <p className="mt-1 text-[12.5px] leading-6 text-muted">
                     Every staff account gets its own role and permissions, so people only see the tools they need.
                   </p>
                 </div>
@@ -481,8 +481,8 @@ export default function LandingExperience() {
                   </span>
                   <div>
                     <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary">{label}</p>
-                    <h3 className="mt-1 text-[17px] font-bold tracking-[-0.015em] text-ink">{title}</h3>
-                    <p className="mt-1.5 text-[14.5px] leading-7 text-muted">{text}</p>
+                    <h3 className="mt-1 text-[15px] font-bold tracking-[-0.015em] text-ink">{title}</h3>
+                    <p className="mt-1.5 text-[13px] leading-7 text-muted">{text}</p>
                   </div>
                 </li>
               ))}
@@ -507,7 +507,7 @@ export default function LandingExperience() {
                       type="button"
                       aria-expanded={open}
                       aria-controls={panelId}
-                      className="flex w-full items-center justify-between gap-5 py-5 text-left text-[15.5px] font-semibold text-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:text-[16.5px]"
+                      className="flex w-full items-center justify-between gap-5 py-5 text-left text-[14px] font-semibold text-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:text-[15px]"
                       onClick={() => setOpenFaq(open ? -1 : index)}
                     >
                       {item.question}
@@ -518,7 +518,7 @@ export default function LandingExperience() {
                       />
                     </button>
                     {open && (
-                      <p id={panelId} className="max-w-2xl pb-5 pr-8 text-[14.5px] leading-7 text-muted">
+                      <p id={panelId} className="max-w-2xl pb-5 pr-8 text-[13px] leading-7 text-muted">
                         {item.answer}
                       </p>
                     )}
@@ -532,23 +532,23 @@ export default function LandingExperience() {
         <section className="bg-primary-dark">
           <div className="section-shell flex flex-col gap-8 py-16 sm:py-20 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
-              <h2 className="text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-white sm:text-[36px]">
+              <h2 className="text-[25px] font-bold leading-[1.15] tracking-[-0.025em] text-white sm:text-[32px]">
                 Bring your counter and back office together.
               </h2>
-              <p className="mt-3.5 max-w-xl text-[15.5px] leading-7 text-white/70">
+              <p className="mt-3.5 max-w-xl text-[14px] leading-7 text-white/70">
                 Create a workspace for your business, or sign in if you already have one.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
               <Link
                 to="/register"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-[15px] font-bold text-primary-dark transition-colors hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-[13.5px] font-bold text-primary-dark transition-colors hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
               >
                 Get started <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/30 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/30 px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 Sign in
               </Link>
@@ -561,16 +561,16 @@ export default function LandingExperience() {
         <div className="section-shell flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
             <BrandLockup />
-            <p className="text-[13.5px] text-muted">Point of sale for growing businesses.</p>
+            <p className="text-[12.5px] text-muted">Point of sale for growing businesses.</p>
           </div>
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-2">
             {NAV_LINKS.map(({ label, href }) => (
-              <a key={href} href={href} className="text-[13.5px] text-muted transition-colors hover:text-ink">
+              <a key={href} href={href} className="text-[12.5px] text-muted transition-colors hover:text-ink">
                 {label}
               </a>
             ))}
           </nav>
-          <p className="text-[13.5px] text-muted">© 2026 Duka</p>
+          <p className="text-[12.5px] text-muted">© 2026 Duka</p>
         </div>
       </footer>
     </div>

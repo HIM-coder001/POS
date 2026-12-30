@@ -51,6 +51,14 @@ const rolePermissionsSchema = z.object(
   )
 ).partial().strip().optional();
 
+const paymentAccountSchema = z.object({
+  id: z.string().trim().max(64).optional(),
+  name: z.string().trim().min(1, 'Account name is required').max(120),
+  type: z.enum(['cash', 'mpesa', 'card', 'bank']).default('cash'),
+  number: z.string().trim().max(80).optional().default(''),
+  isDefault: z.boolean().optional().default(false),
+}).strict();
+
 // Exact allowlist from the legacy SETTINGS_FIELDS list; .strip() drops anything else.
 const settingsUpdateSchema = z.object({
   businessType: businessTypeSchema,
@@ -90,6 +98,7 @@ const settingsUpdateSchema = z.object({
   gatewayCash: boolish.optional(),
   gatewayCard: boolish.optional(),
   gatewaySplit: boolish.optional(),
+  paymentAccounts: z.array(paymentAccountSchema).max(20).optional(),
 }).partial().strip();
 
 const settingsCacheScope = (user) => ({
@@ -148,6 +157,22 @@ router.put('/', protect, requirePermission('settings'), validateBody(settingsUpd
       }
       body.rolePermissions = sanitized;
       rolePermissionsUpdate = sanitized;
+    }
+
+    if (body.paymentAccounts !== undefined) {
+      let defaultSeen = false;
+      const accounts = body.paymentAccounts.map((account, index) => {
+        const isDefault = Boolean(account.isDefault) && !defaultSeen;
+        if (isDefault) defaultSeen = true;
+        return {
+          ...account,
+          id: account.id || `acct-${index + 1}`,
+          number: account.number || '',
+          isDefault,
+        };
+      });
+      if (accounts.length && !defaultSeen) accounts[0].isDefault = true;
+      body.paymentAccounts = accounts;
     }
 
     let settings = existingSettings;

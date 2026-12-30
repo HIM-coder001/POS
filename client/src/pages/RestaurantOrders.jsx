@@ -224,8 +224,8 @@ export default function RestaurantOrders() {
   return (
     <PageLayout title="Orders" subtitle={`${orders.length} active orders on the floor`}>
       <div>
-        <h1 className="text-[20px] font-extrabold text-on-surface">Restaurant Orders</h1>
-        <p className="mt-0.5 text-[15px] text-on-surface-variant/70">
+        <h1 className="text-[18px] font-extrabold text-on-surface">Restaurant Orders</h1>
+        <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
           Take dine-in and takeaway orders, then send them to the kitchen.
         </p>
       </div>
@@ -240,7 +240,7 @@ export default function RestaurantOrders() {
                 key={filter.key}
                 type="button"
                 onClick={() => setStatusFilter(filter.key)}
-                className={`rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
                   statusFilter === filter.key
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-low text-on-surface-variant hover:text-ink'
@@ -275,19 +275,19 @@ export default function RestaurantOrders() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-mono text-[17px] font-extrabold text-ink">{order.orderNumber}</h2>
+                          <h2 className="font-mono text-[15px] font-extrabold text-ink">{order.orderNumber}</h2>
                           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                         </div>
-                        <p className="mt-1 text-[14px] text-muted">
+                        <p className="mt-1 text-[13px] text-muted">
                           {order.orderType === 'dine_in' ? `Table ${order.tableName || selectedTable?.name || '—'}` : 'Takeaway'}
                           {' · '}
                           {elapsedLabel(order.createdAt)}
                         </p>
                       </div>
-                      <p className="font-mono text-[18px] font-extrabold tabular-nums text-primary">{formatKes(order.total)}</p>
+                      <p className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(order.total)}</p>
                     </div>
 
-                    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-[14.5px]">
+                    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-[13px]">
                       {(order.items || []).map((item, index) => (
                         <li key={item._id || index} className="text-on-surface-variant">
                           <span className="font-bold text-ink">{item.quantity}×</span> {item.name}
@@ -297,7 +297,7 @@ export default function RestaurantOrders() {
                     </ul>
 
                     {order.notes ? (
-                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13.5px] font-medium text-amber-800">
+                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] font-medium text-amber-800">
                         Note: {order.notes}
                       </p>
                     ) : null}
@@ -309,7 +309,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => startEdit(order)}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[13.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
                           >
                             Edit order
                           </button>
@@ -317,7 +317,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => moveStatus(order, 'pending')}
                             disabled={busy}
-                            className="btn-primary px-3 py-1.5 text-[13.5px]"
+                            className="btn-primary px-3 py-1.5 text-[12.5px]"
                           >
                             {busy ? 'Updating…' : 'Send to kitchen'}
                           </button>
@@ -328,7 +328,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => moveStatus(order, 'served')}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[13.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
                           >
                             Mark served
                           </button>
@@ -336,7 +336,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => setSettleOrder(order)}
                             disabled={busy}
-                            className="btn-primary px-3 py-1.5 text-[13.5px]"
+                            className="btn-primary px-3 py-1.5 text-[12.5px]"
                           >
                             Collect payment
                           </button>
@@ -346,12 +346,12 @@ export default function RestaurantOrders() {
                           type="button"
                           onClick={() => setSettleOrder(order)}
                           disabled={busy}
-                          className="btn-primary px-3 py-1.5 text-[13.5px]"
+                          className="btn-primary px-3 py-1.5 text-[12.5px]"
                         >
                           Collect payment
                         </button>
                       ) : (
-                        <span className="text-[13.5px] font-medium text-muted">
+                        <span className="text-[12.5px] font-medium text-muted">
                           {order.status === 'pending' ? 'Waiting for the kitchen to start.' : 'Kitchen is preparing this order.'}
                         </span>
                       )}
@@ -361,7 +361,7 @@ export default function RestaurantOrders() {
                           type="button"
                           onClick={() => moveStatus(order, 'cancelled')}
                           disabled={busy}
-                          className="btn-ghost ml-auto px-2.5 py-1.5 text-[13.5px] text-error hover:bg-red-50"
+                          className="btn-ghost ml-auto px-2.5 py-1.5 text-[12.5px] text-error hover:bg-red-50"
                         >
                           Cancel
                         </button>
@@ -377,10 +377,10 @@ export default function RestaurantOrders() {
         <aside className="card h-fit p-4 sm:p-5 xl:sticky xl:top-24">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-[18px] font-extrabold text-ink">
+              <h2 className="text-[16px] font-extrabold text-ink">
                 {editingOrder ? `Edit ${editingOrder.orderNumber}` : 'New order'}
               </h2>
-              <p className="mt-0.5 text-[14px] text-muted">
+              <p className="mt-0.5 text-[13px] text-muted">
                 {editingOrder ? 'Update items, then save or resend to the kitchen.' : 'Pick a table or takeaway, then add menu items.'}
               </p>
             </div>
@@ -397,7 +397,7 @@ export default function RestaurantOrders() {
                 type="button"
                 onClick={() => setOrderType('dine_in')}
                 disabled={Boolean(editingOrder)}
-                className={`min-h-11 rounded-xl border px-3 text-[14px] font-bold transition-colors disabled:opacity-60 ${
+                className={`min-h-11 rounded-xl border px-3 text-[13px] font-bold transition-colors disabled:opacity-60 ${
                   orderType === 'dine_in'
                     ? 'border-primary bg-tint text-primary'
                     : 'border-line text-on-surface-variant hover:border-primary/40'
@@ -409,7 +409,7 @@ export default function RestaurantOrders() {
                 type="button"
                 onClick={() => setOrderType('takeaway')}
                 disabled={Boolean(editingOrder)}
-                className={`min-h-11 rounded-xl border px-3 text-[14px] font-bold transition-colors disabled:opacity-60 ${
+                className={`min-h-11 rounded-xl border px-3 text-[13px] font-bold transition-colors disabled:opacity-60 ${
                   orderType === 'takeaway'
                     ? 'border-primary bg-tint text-primary'
                     : 'border-line text-on-surface-variant hover:border-primary/40'
@@ -473,7 +473,7 @@ export default function RestaurantOrders() {
 
               <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-1">
                 {filteredMenu.length === 0 ? (
-                  <p className="rounded-xl bg-surface-container-low px-3 py-4 text-center text-[14px] text-muted">
+                  <p className="rounded-xl bg-surface-container-low px-3 py-4 text-center text-[13px] text-muted">
                     {menu.length === 0 ? 'No menu items yet.' : 'No menu items match this search.'}
                   </p>
                 ) : filteredMenu.map((item) => {
@@ -488,13 +488,13 @@ export default function RestaurantOrders() {
                       className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[14.5px] font-bold text-ink">{item.name}</span>
+                        <span className="block truncate text-[13px] font-bold text-ink">{item.name}</span>
                         <span className="block text-[13px] text-muted">
                           {item.category || 'General'}{unavailable ? ' · Unavailable' : ''}
                         </span>
                       </span>
                       <span className="flex flex-shrink-0 items-center gap-2">
-                        <span className="font-mono text-[13.5px] font-bold tabular-nums text-primary">{formatKes(item.price)}</span>
+                        <span className="font-mono text-[12.5px] font-bold tabular-nums text-primary">{formatKes(item.price)}</span>
                         {line ? (
                           <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-extrabold text-on-primary">
                             {line.quantity}
@@ -509,17 +509,17 @@ export default function RestaurantOrders() {
 
             <div className="rounded-xl border border-line p-3">
               <div className="flex items-center justify-between">
-                <p className="text-[13.5px] font-bold uppercase tracking-wider text-muted">Order items</p>
+                <p className="text-[12.5px] font-bold uppercase tracking-wider text-muted">Order items</p>
                 <span className="text-[13px] text-muted">{draftLines.length} line{draftLines.length === 1 ? '' : 's'}</span>
               </div>
               {draftLines.length === 0 ? (
-                <p className="py-3 text-center text-[14px] text-muted">Tap menu items to add them here.</p>
+                <p className="py-3 text-center text-[13px] text-muted">Tap menu items to add them here.</p>
               ) : (
                 <ul className="mt-2 divide-y divide-line">
                   {draftLines.map((line) => (
                     <li key={line.menuItemId} className="flex items-center gap-2 py-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14.5px] font-semibold text-ink">{line.name}</p>
+                        <p className="truncate text-[13px] font-semibold text-ink">{line.name}</p>
                         <p className="font-mono text-[12.5px] text-muted">
                           {formatKes(line.price)} × {line.quantity} = {formatKes(line.price * line.quantity)}
                         </p>
@@ -533,7 +533,7 @@ export default function RestaurantOrders() {
                         >
                           <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '17px' }}>remove</span>
                         </button>
-                        <span className="w-6 text-center font-mono text-[14px] font-bold tabular-nums">{line.quantity}</span>
+                        <span className="w-6 text-center font-mono text-[13px] font-bold tabular-nums">{line.quantity}</span>
                         <button
                           type="button"
                           onClick={() => changeQuantity(line.menuItemId, 1)}
@@ -556,8 +556,8 @@ export default function RestaurantOrders() {
                 </ul>
               )}
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5">
-                <span className="text-[14px] font-bold text-ink">Total</span>
-                <span className="font-mono text-[18px] font-extrabold tabular-nums text-primary">{formatKes(draftTotal)}</span>
+                <span className="text-[13px] font-bold text-ink">Total</span>
+                <span className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(draftTotal)}</span>
               </div>
             </div>
 

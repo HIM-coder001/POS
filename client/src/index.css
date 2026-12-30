@@ -51,7 +51,7 @@
     --color-info-rgb: 37 99 235;
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-size: 16px;
-    line-height: 1.55;
+    line-height: 1.5;
     letter-spacing: -0.006em;
     color: var(--color-ink);
     background: var(--color-canvas);
@@ -66,8 +66,8 @@
 
   body {
     @apply m-0;
-    font-size: 16px;
-    line-height: 1.55;
+    font-size: 14px;
+    line-height: 1.5;
     background: var(--color-canvas);
     color: var(--color-ink);
   }
@@ -144,7 +144,7 @@
   }
 
   .input {
-    @apply block w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-[15px] transition;
+    @apply block w-full min-h-[40px] rounded-xl border px-3 py-2 text-[13px] transition;
     background-color: var(--color-surface);
     border-color: var(--color-line);
     color: var(--color-ink);
@@ -155,14 +155,14 @@
   .input:disabled { @apply cursor-not-allowed bg-surface-container-low text-muted/60; }
 
   .label {
-    @apply mb-1.5 block text-[13.5px] font-semibold tracking-[0.01em] text-on-surface-variant;
+    @apply mb-1 block text-[12px] font-semibold tracking-[0.01em] text-on-surface-variant;
   }
 
   .btn-primary,
   .btn-secondary,
   .btn-ghost,
   .btn-icon {
-    @apply inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary {
     @apply justify-center border border-primary bg-primary font-bold text-on-primary;
@@ -193,16 +193,16 @@
     @apply justify-center border border-transparent bg-transparent px-3 text-on-surface-variant hover:bg-surface-container-low hover:text-ink;
   }
   .btn-icon {
-    @apply h-11 w-11 min-h-11 justify-center rounded-xl border border-transparent bg-transparent p-0 text-on-surface-variant hover:border-line hover:bg-surface-container-low hover:text-primary;
+    @apply h-10 w-10 min-h-10 justify-center rounded-xl border border-transparent bg-transparent p-0 text-on-surface-variant hover:border-line hover:bg-surface-container-low hover:text-primary;
   }
   .btn-icon:hover:not(:disabled) { color: var(--color-primary); }
 
   .table-head {
-    @apply text-left text-[12.5px] font-bold uppercase tracking-[0.08em] text-on-surface-variant;
+    @apply text-left text-[11.5px] font-bold uppercase tracking-[0.08em] text-on-surface-variant;
     background-color: var(--color-surface-low);
   }
   .table-row { @apply transition-colors hover:bg-surface-container-low/70; }
-  .badge { @apply inline-flex items-center rounded-full px-3 py-1 text-[12.5px] font-bold leading-none; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-bold leading-none; }
   .badge-green { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70; }
   .badge-amber { @apply bg-amber-50 text-amber-800 ring-1 ring-amber-200/70; }
   .badge-red { @apply bg-rose-50 text-rose-700 ring-1 ring-rose-200/70; }
@@ -234,7 +234,7 @@
   }
 
   .section-title {
-    @apply text-[17px] font-bold text-on-surface;
+    @apply text-[15px] font-bold text-on-surface;
   }
 
   /* ── Divider ─────────────────────────────────────────────────────── */

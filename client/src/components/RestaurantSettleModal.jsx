@@ -239,7 +239,7 @@ export default function RestaurantSettleModal({ order, onClose, onSettled }) {
     <Modal open onClose={closeModal} title={`Settle ${order.orderNumber || 'order'}`}>
       <div className="space-y-4 px-6 py-5">
         <div className="rounded-xl border border-line bg-surface-container-low p-3">
-          <ul className="space-y-1 text-[14.5px]">
+          <ul className="space-y-1 text-[13px]">
             {(order.items || []).map((item, index) => (
               <li key={item._id || index} className="flex items-start justify-between gap-3">
                 <span className="text-on-surface-variant">
@@ -250,8 +250,8 @@ export default function RestaurantSettleModal({ order, onClose, onSettled }) {
             ))}
           </ul>
           <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
-            <span className="text-[14px] font-bold text-ink">Amount due</span>
-            <span className="font-mono text-[20px] font-extrabold tabular-nums text-primary">{formatKes(order.total)}</span>
+            <span className="text-[13px] font-bold text-ink">Amount due</span>
+            <span className="font-mono text-[18px] font-extrabold tabular-nums text-primary">{formatKes(order.total)}</span>
           </div>
         </div>
 
@@ -278,7 +278,7 @@ export default function RestaurantSettleModal({ order, onClose, onSettled }) {
         <div>
           <p className="label">Payment method</p>
           {methods.length === 0 ? (
-            <p className="rounded-xl bg-amber-50 px-3 py-2 text-[14px] font-medium text-amber-800">
+            <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] font-medium text-amber-800">
               No payment methods are enabled in business settings.
             </p>
           ) : (
@@ -293,7 +293,7 @@ export default function RestaurantSettleModal({ order, onClose, onSettled }) {
                   }}
                   disabled={settling || waiting}
                   aria-pressed={activeMethod === method.id}
-                  className={`min-h-11 rounded-xl border px-3 text-[14px] font-bold transition-colors disabled:opacity-60 ${
+                  className={`min-h-11 rounded-xl border px-3 text-[13px] font-bold transition-colors disabled:opacity-60 ${
                     activeMethod === method.id
                       ? 'border-primary bg-tint text-primary'
                       : 'border-line text-on-surface-variant hover:border-primary/40'
@@ -325,7 +325,7 @@ export default function RestaurantSettleModal({ order, onClose, onSettled }) {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={mpesaMeta.tone}>{mpesaMeta.label}</StatusBadge>
                 {mpesaStatus === 'waiting' ? (
-                  <span className="text-[13.5px] text-muted">Check the customer’s phone · {mpesaCountdown}s</span>
+                  <span className="text-[12.5px] text-muted">Check the customer’s phone · {mpesaCountdown}s</span>
                 ) : null}
               </div>
             ) : null}
@@ -366,7 +366,7 @@ export default function RestaurantSettleModal({ order, onClose, onSettled }) {
         )}
 
         {settleError ? (
-          <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[14px] font-medium text-red-700">
+          <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
             {settleError}
           </p>
         ) : null}

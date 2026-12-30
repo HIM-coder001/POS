@@ -45,14 +45,14 @@ function StatCard({ label, value, sub, icon, accent, loading }) {
   return (
     <div className="card p-4 sm:p-5 flex gap-3 sm:gap-4 items-start hover:shadow-card-hover transition-shadow duration-200">
       <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{background: `${accent}18`}}>
-        <span className="material-symbols-outlined icon-fill text-[22px] leading-none" style={{color: accent}}>{icon}</span>
+        <span className="material-symbols-outlined icon-fill text-[20px] leading-none" style={{color: accent}}>{icon}</span>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[14px] font-bold text-on-surface-variant/55 uppercase tracking-[0.09em] leading-none mb-[6px] truncate">{label}</p>
+        <p className="text-[13px] font-bold text-on-surface-variant/55 uppercase tracking-[0.09em] leading-none mb-[6px] truncate">{label}</p>
         {loading ? <><Sk h="h-6" w="w-28" /><Sk h="h-3" w="w-16" r="rounded mt-[6px]" /></> : (
           <>
-            <p className="text-[21px] font-extrabold text-on-surface leading-tight truncate tabular-nums">{value ?? '—'}</p>
-            {sub && <p className="text-[14px] text-on-surface-variant/50 mt-[4px] truncate tabular-nums">{sub}</p>}
+            <p className="text-[19px] font-extrabold text-on-surface leading-tight truncate tabular-nums">{value ?? '—'}</p>
+            {sub && <p className="text-[13px] text-on-surface-variant/50 mt-[4px] truncate tabular-nums">{sub}</p>}
           </>
         )}
       </div>
@@ -66,8 +66,8 @@ function ChartCard({ title, sub, children, action }) {
     <div className="card overflow-hidden">
       <div className="px-4 sm:px-5 py-4 border-b border-line/80 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-[15px] font-bold text-on-surface">{title}</h3>
-          {sub && <p className="text-[14px] text-on-surface-variant/55 mt-[2px]">{sub}</p>}
+          <h3 className="text-[13.5px] font-bold text-on-surface">{title}</h3>
+          {sub && <p className="text-[13px] text-on-surface-variant/55 mt-[2px]">{sub}</p>}
         </div>
         {action}
       </div>
@@ -80,7 +80,7 @@ function ChartCard({ title, sub, children, action }) {
 const ChartTip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-surface border border-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.14)] px-[14px] py-[10px] text-[15px] tabular-nums">
+    <div className="bg-surface border border-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.14)] px-[14px] py-[10px] text-[13.5px] tabular-nums">
       <p className="font-semibold text-on-surface-variant/70 mb-[6px]">{label}</p>
       {payload.map((p, idx) => (
         <div key={p.dataKey ?? idx} className="flex items-center gap-[8px] mb-[2px]">
@@ -101,10 +101,10 @@ function ProgressRow({ label, pct, value, color, icon, sub }) {
     <div>
       <div className="flex items-center gap-[8px] mb-[4px]">
         {icon && <span className="material-symbols-outlined icon-fill flex-shrink-0" style={{fontSize: '16px', color}}>{icon}</span>}
-        <span className="text-[15px] font-medium text-on-surface flex-1 min-w-0 truncate">{label}</span>
-        {sub && <span className="text-[14px] text-on-surface-variant/50 flex-shrink-0 tabular-nums">{sub}</span>}
-        <span className="text-[14px] font-bold text-on-surface-variant/60 flex-shrink-0 w-[32px] text-right tabular-nums">{pct}%</span>
-        <span className="text-[15px] font-bold font-mono tabular-nums text-on-surface flex-shrink-0 w-[140px] text-right">{value}</span>
+        <span className="text-[13.5px] font-medium text-on-surface flex-1 min-w-0 truncate">{label}</span>
+        {sub && <span className="text-[13px] text-on-surface-variant/50 flex-shrink-0 tabular-nums">{sub}</span>}
+        <span className="text-[13px] font-bold text-on-surface-variant/60 flex-shrink-0 w-[32px] text-right tabular-nums">{pct}%</span>
+        <span className="text-[13.5px] font-bold font-mono tabular-nums text-on-surface flex-shrink-0 w-[140px] text-right">{value}</span>
       </div>
       <div className="h-[5px] rounded-full bg-black/[0.05]">
         <div className="h-full rounded-full transition-all duration-700 ease-out" style={{width:`${Math.max(2,pct)}%`, background: color}} />
@@ -191,14 +191,14 @@ export default function Reports() {
           <div className="w-full lg:w-[200px] flex-shrink-0 flex flex-col gap-3">
             <div className="card overflow-hidden">
               <div className="px-3 pt-3 pb-1">
-                <p className="text-[14px] font-bold text-on-surface-variant/40 uppercase tracking-[0.12em]">Reports</p>
+                <p className="text-[13px] font-bold text-on-surface-variant/40 uppercase tracking-[0.12em]">Reports</p>
               </div>
               <nav className="flex lg:block overflow-x-auto no-scrollbar px-2 pb-2">
                 {TABS.map(tab => {
                   const isActive = activeTab === tab.key;
                   return (
                     <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                      className={`shrink-0 lg:w-full flex items-center gap-2.5 text-left px-3 py-2.5 text-[16px] rounded-xl my-0.5 transition-all duration-150 mx-0.5
+                      className={`shrink-0 lg:w-full flex items-center gap-2.5 text-left px-3 py-2.5 text-[14px] rounded-xl my-0.5 transition-all duration-150 mx-0.5
                         ${isActive
                           ? 'font-semibold'
                           : 'text-on-surface-variant/75 hover:bg-primary hover:text-on-primary font-medium'
@@ -227,23 +227,23 @@ export default function Reports() {
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{background: `${brandColor}18`}}>
                     <span className="material-symbols-outlined icon-fill" style={{fontSize: '16px', color: brandColor}}>{activeTabObj?.icon}</span>
                   </div>
-                  <span className="text-[15px] font-bold text-on-surface-variant/60 hidden sm:block">{activeTabObj?.label}</span>
+                  <span className="text-[13.5px] font-bold text-on-surface-variant/60 hidden sm:block">{activeTabObj?.label}</span>
                 </div>
                 <div className="w-px h-4 bg-line hidden sm:block" />
                 <div className="flex items-center gap-2 bg-surface-container-low rounded-xl px-3 py-2">
                   <span className="material-symbols-outlined text-on-surface-variant/40" style={{fontSize: '15px'}}>calendar_today</span>
                   <input type="date" aria-label="Start date" value={from} onChange={e => setFrom(e.target.value)}
-                    className="text-[15px] text-on-surface bg-transparent outline-none cursor-pointer font-mono tabular-nums min-w-0" />
-                  <span className="text-on-surface-variant/30 text-[14px] font-bold">→</span>
+                    className="text-[13.5px] text-on-surface bg-transparent outline-none cursor-pointer font-mono tabular-nums min-w-0" />
+                  <span className="text-on-surface-variant/30 text-[13px] font-bold">→</span>
                   <input type="date" aria-label="End date" value={to} onChange={e => setTo(e.target.value)}
-                    className="text-[15px] text-on-surface bg-transparent outline-none cursor-pointer font-mono tabular-nums min-w-0" />
+                    className="text-[13.5px] text-on-surface bg-transparent outline-none cursor-pointer font-mono tabular-nums min-w-0" />
                 </div>
                 <div className="flex items-center gap-0.5">
                   {QUICK.map(p => (
                     <button key={p.label} onClick={() => {
                       const d=new Date(); const f=new Date(); f.setDate(f.getDate()-p.days);
                       setFrom(f.toISOString().slice(0,10)); setTo(d.toISOString().slice(0,10));
-                    }} className="text-[14px] font-bold text-on-surface-variant hover:text-primary hover:bg-primary/[0.06] px-2 py-1 rounded-lg transition-colors whitespace-nowrap">
+                    }} className="text-[13px] font-bold text-on-surface-variant hover:text-primary hover:bg-primary/[0.06] px-2 py-1 rounded-lg transition-colors whitespace-nowrap">
                       {p.label}
                     </button>
                   ))}
@@ -268,7 +268,7 @@ export default function Reports() {
                 </div>
 
                 <ChartCard title="Revenue vs Profit Trend" sub="Daily breakdown for selected period"
-                  action={<button disabled={!canExport} onClick={() => exportCSV((overview?.dailyTrend||[]).map(r=>`${r._id},${r.revenue},${r.profit}`),['Date','Revenue','Profit'],`revenue_${from}_${to}.csv`)} className="btn-secondary text-[14px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
+                  action={<button disabled={!canExport} onClick={() => exportCSV((overview?.dailyTrend||[]).map(r=>`${r._id},${r.revenue},${r.profit}`),['Date','Revenue','Profit'],`revenue_${from}_${to}.csv`)} className="btn-secondary text-[13px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
                   {isLoading ? <Sk h="h-[200px]" /> : overview?.dailyTrend?.length > 0 ? (
                     <ResponsiveContainer width="100%" height={210}>
                       <AreaChart data={overview.dailyTrend} margin={{top:4,right:4,left:0,bottom:0}}>
@@ -291,7 +291,7 @@ export default function Reports() {
                         <Area type="monotone" dataKey="profit"  name="Profit"  stroke="#10b981" strokeWidth={2} fill="url(#profG)" dot={false} />
                       </AreaChart>
                     </ResponsiveContainer>
-                  ) : <div className="h-[200px] flex flex-col items-center justify-center text-on-surface-variant/30 gap-[8px]"><span className="material-symbols-outlined" style={{fontSize:'32px'}}>bar_chart</span><span className="text-[16px]">No data for this period</span></div>}
+                  ) : <div className="h-[200px] flex flex-col items-center justify-center text-on-surface-variant/30 gap-[8px]"><span className="material-symbols-outlined" style={{fontSize:'32px'}}>bar_chart</span><span className="text-[14px]">No data for this period</span></div>}
                 </ChartCard>
 
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-[16px]">
@@ -303,7 +303,7 @@ export default function Reports() {
                           return <ProgressRow key={c._id} label={c._id||'Uncategorised'} pct={pct} value={fmt(c.total)} color={colors[i%colors.length]} />;
                         })})()}
                       </div>
-                    ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[32px]">No category data</p>}
+                    ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[32px]">No category data</p>}
                   </ChartCard>
 
                   <ChartCard title="Payment Methods">
@@ -316,15 +316,15 @@ export default function Reports() {
                           return <ProgressRow key={p._id} label={p._id?.charAt(0).toUpperCase()+p._id?.slice(1)} pct={pct} value={fmt(p.total)} color={m.color} icon={m.icon} sub={`${p.count||''} sales`} />;
                         })})()}
                       </div>
-                    ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[32px]">No data</p>}
+                    ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[32px]">No data</p>}
                   </ChartCard>
                 </div>
 
                 <ChartCard title="Best Selling Products"
-                  action={<button disabled={!canExport} onClick={()=>exportCSV((overview?.bestSellers||[]).map(p=>`"${p.name}",${p.unitsSold},${p.revenue}`),['Product','Units Sold','Revenue'],`bestsellers_${from}_${to}.csv`)} className="btn-secondary text-[14px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
+                  action={<button disabled={!canExport} onClick={()=>exportCSV((overview?.bestSellers||[]).map(p=>`"${p.name}",${p.unitsSold},${p.revenue}`),['Product','Units Sold','Revenue'],`bestsellers_${from}_${to}.csv`)} className="btn-secondary text-[13px] py-[5px]"><span className="material-symbols-outlined" style={{fontSize: '15px'}}>download</span>CSV</button>}>
                   <div className="w-full overflow-x-auto">
                     <table className="tabular-nums w-full text-left whitespace-nowrap">
-                      <thead><tr className="text-[14px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
+                      <thead><tr className="text-[13px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                         <th className="pb-[8px] px-[4px]">Product</th>
                         <th className="pb-[8px] px-[4px] text-right">Units Sold</th>
                         <th className="pb-[8px] px-[4px] text-right">Revenue</th>
@@ -333,12 +333,12 @@ export default function Reports() {
                         {isLoading ? Array(5).fill(0).map((_,i)=>(<tr key={i}><td colSpan={3} className="py-[12px]"><Sk /></td></tr>))
                           : (overview?.bestSellers||[]).map((p,i)=>(
                           <tr key={i} className="hover:bg-[#fafbff] transition-colors">
-                            <td className="py-[11px] px-[4px] text-[16px] font-medium text-on-surface flex items-center gap-[8px]">
-                              <span className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[14px] font-bold text-white flex-shrink-0" style={{background:colors[i%colors.length]}}>{i+1}</span>
+                            <td className="py-[11px] px-[4px] text-[14px] font-medium text-on-surface flex items-center gap-[8px]">
+                              <span className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[13px] font-bold text-white flex-shrink-0" style={{background:colors[i%colors.length]}}>{i+1}</span>
                               {p.name}
                             </td>
-                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[16px]">{p.unitsSold}</td>
-                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[16px] text-indigo-600">{fmt(p.revenue)}</td>
+                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px]">{p.unitsSold}</td>
+                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px] text-indigo-600">{fmt(p.revenue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -370,7 +370,7 @@ export default function Reports() {
                           return <ProgressRow key={c.supplierName || c._id} label={c.supplierName || 'Unknown supplier'} pct={pct} value={fmt(c.total)} color={colors[i%colors.length]} sub={`${c.count} orders`} />;
                         })})()}
                       </div>
-                    ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[32px]">No purchase data</p>}
+                    ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[32px]">No purchase data</p>}
                   </ChartCard>
 
                   <ChartCard title="Purchase Status" sub="Draft, ordered, received, and cancelled">
@@ -381,14 +381,14 @@ export default function Reports() {
                           return <ProgressRow key={c._id} label={c._id || 'Unknown'} pct={pct} value={`${c.count} purchase(s)`} color={colors[i%colors.length]} sub={fmt(c.total)} />;
                         })})()}
                       </div>
-                    ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[32px]">No status data</p>}
+                    ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[32px]">No status data</p>}
                   </ChartCard>
                 </div>
 
                 <ChartCard title="Recent Purchases" sub={`${purchases?.movementStats?.totalUnitsReceived || 0} units received in range`}>
                   <div className="w-full overflow-x-auto">
                     <table className="tabular-nums w-full text-left whitespace-nowrap">
-                      <thead><tr className="text-[14px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
+                      <thead><tr className="text-[13px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                         <th className="pb-[8px] px-[4px]">Reference</th>
                         <th className="pb-[8px] px-[4px]">Supplier</th>
                         <th className="pb-[8px] px-[4px]">Date</th>
@@ -400,12 +400,12 @@ export default function Reports() {
                         {isLoading ? Array(5).fill(0).map((_,i)=>(<tr key={i}><td colSpan={6} className="py-[12px]"><Sk /></td></tr>))
                           : (purchases?.purchases||[]).map((p, i) => (
                             <tr key={p._id} className="hover:bg-[#fafbff] transition-colors">
-                              <td className="py-[11px] px-[4px] text-[16px] font-medium text-on-surface">{p.referenceNumber || p.supplierInvoiceNumber || `PO-${i + 1}`}</td>
-                              <td className="py-[11px] px-[4px] text-[16px] text-on-surface-variant">{p.supplier?.name || 'Unknown'}</td>
-                              <td className="py-[11px] px-[4px] text-[15px] text-on-surface-variant/70">{fmtDate(p.purchaseDate)}</td>
-                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[16px]">{p.items?.length || 0}</td>
-                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-indigo-600 text-[16px]">{fmt(p.totalCost)}</td>
-                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[16px]">{fmt(p.balanceDue)}</td>
+                              <td className="py-[11px] px-[4px] text-[14px] font-medium text-on-surface">{p.referenceNumber || p.supplierInvoiceNumber || `PO-${i + 1}`}</td>
+                              <td className="py-[11px] px-[4px] text-[14px] text-on-surface-variant">{p.supplier?.name || 'Unknown'}</td>
+                              <td className="py-[11px] px-[4px] text-[13.5px] text-on-surface-variant/70">{fmtDate(p.purchaseDate)}</td>
+                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{p.items?.length || 0}</td>
+                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-indigo-600 text-[14px]">{fmt(p.totalCost)}</td>
+                              <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{fmt(p.balanceDue)}</td>
                             </tr>
                           ))}
                       </tbody>
@@ -436,7 +436,7 @@ export default function Reports() {
                         return <ProgressRow key={item._id} label={item._id || 'Uncategorised'} pct={pct} value={fmt(item.total)} color={colors[i%colors.length]} sub={`${item.count} entries`} />;
                       })})()}
                     </div>
-                  ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[32px]">No expense data for this period</p>}
+                  ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[32px]">No expense data for this period</p>}
                 </ChartCard>
 
                 <ChartCard title="Monthly Spend Trend">
@@ -451,24 +451,24 @@ export default function Reports() {
                         <Bar dataKey="total" name="Spend" fill="#f43f5e" radius={[4,4,0,0]} />
                       </BarChart>
                     </ResponsiveContainer>
-                  ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[32px]">No data</p>}
+                  ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[32px]">No data</p>}
                 </ChartCard>
 
                 <ChartCard title="Recent Expenses">
                   <div className="w-full overflow-x-auto">
                     <table className="tabular-nums w-full text-left whitespace-nowrap">
-                      <thead><tr className="text-[14px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
+                      <thead><tr className="text-[13px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                         <th className="pb-[8px] px-[4px]">Date</th><th className="pb-[8px] px-[4px]">Category</th><th className="pb-[8px] px-[4px]">Description</th><th className="pb-[8px] px-[4px] text-right">Amount</th><th className="pb-[8px] px-[4px]">By</th>
                       </tr></thead>
                       <tbody className="divide-y divide-black/[0.04]">
                         {isLoading ? Array(5).fill(0).map((_,i)=>(<tr key={i}><td colSpan={5} className="py-[12px]"><Sk /></td></tr>))
                           : (expenses?.recent||[]).map((p)=>(
                           <tr key={p._id} className="hover:bg-[#fafbff] transition-colors">
-                            <td className="py-[11px] px-[4px] text-[15px] text-on-surface-variant/70">{fmtDate(p.date)}</td>
-                            <td className="py-[11px] px-[4px] text-[16px] font-bold text-on-surface">{p.category}</td>
-                            <td className="py-[11px] px-[4px] text-[15px] text-on-surface-variant max-w-[260px] truncate">{p.description || '—'}</td>
-                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[16px] text-rose-600">{fmt(p.amount)}</td>
-                            <td className="py-[11px] px-[4px] text-[15px] text-on-surface-variant/70">{p.createdBy?.name || 'Unknown'}</td>
+                            <td className="py-[11px] px-[4px] text-[13.5px] text-on-surface-variant/70">{fmtDate(p.date)}</td>
+                            <td className="py-[11px] px-[4px] text-[14px] font-bold text-on-surface">{p.category}</td>
+                            <td className="py-[11px] px-[4px] text-[13.5px] text-on-surface-variant max-w-[260px] truncate">{p.description || '—'}</td>
+                            <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px] text-rose-600">{fmt(p.amount)}</td>
+                            <td className="py-[11px] px-[4px] text-[13.5px] text-on-surface-variant/70">{p.createdBy?.name || 'Unknown'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -489,12 +489,12 @@ export default function Reports() {
                   <div className={`px-[24px] py-[16px] border-b border-black/[0.05] ${isProfit ? 'bg-emerald-50' : 'bg-rose-50'}`}>
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-[16px] font-bold text-on-surface">Profit & Loss Statement</h3>
-                        <p className="text-[15px] text-on-surface-variant/55 mt-[2px]">{fmtDate(from)} — {fmtDate(to)}</p>
+                        <h3 className="text-[14px] font-bold text-on-surface">Profit & Loss Statement</h3>
+                        <p className="text-[13.5px] text-on-surface-variant/55 mt-[2px]">{fmtDate(from)} — {fmtDate(to)}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[14px] font-bold text-on-surface-variant/50 uppercase tracking-wider">Net Profit</p>
-                        <p className={`text-[26px] font-extrabold font-mono tabular-nums ${isProfit?'text-emerald-700':'text-rose-600'}`}>{fmt(s.netProfit||0)}</p>
+                        <p className="text-[13px] font-bold text-on-surface-variant/50 uppercase tracking-wider">Net Profit</p>
+                        <p className={`text-[23px] font-extrabold font-mono tabular-nums ${isProfit?'text-emerald-700':'text-rose-600'}`}>{fmt(s.netProfit||0)}</p>
                       </div>
                     </div>
                   </div>
@@ -513,8 +513,8 @@ export default function Reports() {
                       <div key={i} className={`flex items-center gap-[12px] py-[10px] ${row.border?'border-t-2 border-black/[0.07] mt-[4px]':''}`}
                         style={{paddingLeft: row.indent ? `${row.indent*24}px` : '0'}}>
                         {row.indent > 0 && <div className="w-[3px] h-[14px] rounded-full bg-black/[0.08] flex-shrink-0 -ml-[12px]" />}
-                        <span className={`text-[16px] flex-1 min-w-0 truncate ${row.bold?'font-bold text-on-surface':'text-on-surface-variant'}`}>{row.label}</span>
-                        <span className={`font-mono tabular-nums flex-shrink-0 ${row.large?'text-[20px]':'text-[15px]'} font-bold ${row.color}`}>
+                        <span className={`text-[14px] flex-1 min-w-0 truncate ${row.bold?'font-bold text-on-surface':'text-on-surface-variant'}`}>{row.label}</span>
+                        <span className={`font-mono tabular-nums flex-shrink-0 ${row.large?'text-[18px]':'text-[13.5px]'} font-bold ${row.color}`}>
                           {row.sub ?? fmt(row.value||0)}
                         </span>
                       </div>
@@ -535,7 +535,7 @@ export default function Reports() {
                         <Bar dataKey="netProfit" name="Net Profit" fill="#10b981" radius={[5,5,0,0]} />
                       </BarChart>
                     </ResponsiveContainer>
-                  ) : <p className="text-[16px] text-on-surface-variant/40 text-center py-[64px]">No monthly data for this period</p>}
+                  ) : <p className="text-[14px] text-on-surface-variant/40 text-center py-[64px]">No monthly data for this period</p>}
                   </ChartCard>
                 </div>
               </div>
@@ -558,7 +558,7 @@ export default function Reports() {
                   <ChartCard title="Top Customers" sub="Highest spenders in the selected range">
                     <div className="w-full overflow-x-auto">
                       <table className="tabular-nums w-full text-left whitespace-nowrap">
-                        <thead><tr className="text-[14px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
+                        <thead><tr className="text-[13px] font-bold text-on-surface-variant/50 uppercase tracking-[0.08em] border-b border-black/[0.05]">
                           <th className="pb-[8px] px-[4px]">Customer</th>
                           <th className="pb-[8px] px-[4px]">Phone</th>
                           <th className="pb-[8px] px-[4px] text-right">Spend</th>
@@ -569,11 +569,11 @@ export default function Reports() {
                           {isLoading ? Array(5).fill(0).map((_,i)=>(<tr key={i}><td colSpan={5} className="py-[12px]"><Sk /></td></tr>))
                             : (customers?.topCustomers || []).map((c) => (
                               <tr key={c._id || c.name} className="hover:bg-[#fafbff] transition-colors">
-                                <td className="py-[11px] px-[4px] text-[16px] font-medium text-on-surface">{c.name}</td>
-                                <td className="py-[11px] px-[4px] text-[15px] text-on-surface-variant/70">{c.phone || '—'}</td>
-                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[16px] text-indigo-600">{fmt(c.totalSpend || c.spend)}</td>
-                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[16px]">{c.totalVisits || c.visits || 0}</td>
-                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[16px]">{c.loyaltyPoints || c.points || 0}</td>
+                                <td className="py-[11px] px-[4px] text-[14px] font-medium text-on-surface">{c.name}</td>
+                                <td className="py-[11px] px-[4px] text-[13.5px] text-on-surface-variant/70">{c.phone || '—'}</td>
+                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums font-bold text-[14px] text-indigo-600">{fmt(c.totalSpend || c.spend)}</td>
+                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{c.totalVisits || c.visits || 0}</td>
+                                <td className="py-[11px] px-[4px] text-right font-mono tabular-nums text-[14px]">{c.loyaltyPoints || c.points || 0}</td>
                               </tr>
                             ))}
                         </tbody>
@@ -587,12 +587,12 @@ export default function Reports() {
                         : (customers?.balances || []).map((c) => (
                           <div key={c._id || c.name} className="flex items-center justify-between rounded-xl border border-black/[0.06] px-[14px] py-[10px]">
                             <div>
-                              <p className="text-[16px] font-semibold text-on-surface">{c.name}</p>
-                              <p className="text-[14px] text-on-surface-variant/60">{c.phone || 'No phone'}</p>
+                              <p className="text-[14px] font-semibold text-on-surface">{c.name}</p>
+                              <p className="text-[13px] text-on-surface-variant/60">{c.phone || 'No phone'}</p>
                             </div>
                             <div className="text-right">
-                              <p className="font-mono tabular-nums font-bold text-[16px]">{fmt(c.creditBalance)}</p>
-                              <p className="text-[14px] text-on-surface-variant/60">{c.tier}</p>
+                              <p className="font-mono tabular-nums font-bold text-[14px]">{fmt(c.creditBalance)}</p>
+                              <p className="text-[13px] text-on-surface-variant/60">{c.tier}</p>
                             </div>
                           </div>
                         ))}
@@ -612,8 +612,8 @@ export default function Reports() {
                   <input value={invSearch} onChange={e=>{setInvSearch(e.target.value);setInvPage(1);}}
                     placeholder="Search products…" className="input pl-[38px]" />
                 </div>
-                <span className="text-[15px] text-on-surface-variant/60">{inv.total} items</span>
-                <button disabled={!canExport} onClick={()=>exportCSV(inv.products.map(p=>`"${p.name}","${p.sku}","${p.category}",${p.stock},${p.reorderLevel},${p.price}`),['Name','SKU','Category','Stock','Reorder','Price'],`inventory_${new Date().toISOString().slice(0,10)}.csv`)} className="btn-secondary text-[15px] py-[7px]">
+                <span className="text-[13.5px] text-on-surface-variant/60">{inv.total} items</span>
+                <button disabled={!canExport} onClick={()=>exportCSV(inv.products.map(p=>`"${p.name}","${p.sku}","${p.category}",${p.stock},${p.reorderLevel},${p.price}`),['Name','SKU','Category','Stock','Reorder','Price'],`inventory_${new Date().toISOString().slice(0,10)}.csv`)} className="btn-secondary text-[13.5px] py-[7px]">
                   <span className="material-symbols-outlined" style={{fontSize:'15px'}}>download</span>CSV
                 </button>
               </div>
@@ -633,14 +633,14 @@ export default function Reports() {
                       {isLoading ? Array(8).fill(0).map((_,i)=>(<tr key={i}><td colSpan={7} className="px-[20px] py-[12px]"><Sk /></td></tr>))
                         : inv.products.map(p=>(
                         <tr key={p._id} className="hover:bg-[#fafbff] transition-colors">
-                          <td className="px-[20px] py-[12px] text-[16px] font-semibold text-on-surface">{p.name}</td>
-                          <td className="px-[20px] py-[12px] font-mono tabular-nums text-[14px] text-on-surface-variant/60">{p.sku}</td>
+                          <td className="px-[20px] py-[12px] text-[14px] font-semibold text-on-surface">{p.name}</td>
+                          <td className="px-[20px] py-[12px] font-mono tabular-nums text-[13px] text-on-surface-variant/60">{p.sku}</td>
                           <td className="px-[20px] py-[12px]"><span className="badge badge-blue">{p.category}</span></td>
                           <td className="px-[20px] py-[12px] text-right">
-                            <span className={`font-mono tabular-nums font-extrabold text-[15px] ${p.stock===0?'text-red-600':p.stock<=p.reorderLevel?'text-amber-600':'text-on-surface'}`}>{p.stock}</span>
+                            <span className={`font-mono tabular-nums font-extrabold text-[13.5px] ${p.stock===0?'text-red-600':p.stock<=p.reorderLevel?'text-amber-600':'text-on-surface'}`}>{p.stock}</span>
                           </td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[16px] text-on-surface-variant/60">{p.reorderLevel}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums font-bold text-indigo-600 text-[16px]">{fmt(p.price*p.stock)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[14px] text-on-surface-variant/60">{p.reorderLevel}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums font-bold text-indigo-600 text-[14px]">{fmt(p.price*p.stock)}</td>
                           <td className="px-[20px] py-[12px]">
                             <span className={`badge ${p.stock===0?'badge-red':p.stock<=p.reorderLevel?'badge-amber':'badge-green'}`}>
                               {p.stock===0?'Out of Stock':p.stock<=p.reorderLevel?'Low Stock':'In Stock'}
@@ -652,7 +652,7 @@ export default function Reports() {
                   </table>
                 </div>
                 {inv.pages > 1 && (
-                  <div className="flex items-center justify-between px-[20px] py-[10px] border-t border-black/[0.05] bg-[#fafafa] text-[15px]">
+                  <div className="flex items-center justify-between px-[20px] py-[10px] border-t border-black/[0.05] bg-[#fafafa] text-[13.5px]">
                     <span className="text-on-surface-variant/60">Page {invPage} of {inv.pages}</span>
                     <div className="flex gap-[6px]">
                       <button disabled={invPage<=1} onClick={()=>setInvPage(p=>p-1)} className="px-[12px] py-[5px] rounded-lg border border-black/[0.08] bg-white hover:bg-surface-container-low disabled:opacity-40">Prev</button>
@@ -683,8 +683,8 @@ export default function Reports() {
               )}
               <div className="bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden">
                 <div className="px-[20px] py-[14px] border-b border-black/[0.05] flex items-center justify-between">
-                  <h3 className="text-[15px] font-bold text-on-surface">Daily Breakdown</h3>
-                  <button disabled={!canExport} onClick={()=>exportCSV(daily.map(r=>`${r._id},${r.count},${r.totalRevenue},${r.totalDiscount},${r.totalVat}`),['Date','Transactions','Revenue','Discount','VAT'],`daily_${from}_${to}.csv`)} className="btn-secondary text-[15px] py-[7px]">
+                  <h3 className="text-[13.5px] font-bold text-on-surface">Daily Breakdown</h3>
+                  <button disabled={!canExport} onClick={()=>exportCSV(daily.map(r=>`${r._id},${r.count},${r.totalRevenue},${r.totalDiscount},${r.totalVat}`),['Date','Transactions','Revenue','Discount','VAT'],`daily_${from}_${to}.csv`)} className="btn-secondary text-[13.5px] py-[7px]">
                     <span className="material-symbols-outlined" style={{fontSize:'15px'}}>download</span>CSV
                   </button>
                 </div>
@@ -701,17 +701,17 @@ export default function Reports() {
                     <tbody className="divide-y divide-black/[0.04]">
                       {isLoading ? Array(7).fill(0).map((_,i)=>(<tr key={i}><td colSpan={6} className="px-[20px] py-[12px]"><Sk /></td></tr>))
                         : daily.length===0
-                        ? (<tr><td colSpan={6} className="px-[20px] py-[48px] text-center text-on-surface-variant/40 text-[16px]">No sales in this period</td></tr>)
+                        ? (<tr><td colSpan={6} className="px-[20px] py-[48px] text-center text-on-surface-variant/40 text-[14px]">No sales in this period</td></tr>)
                         : daily.map(r=>(
                         <tr key={r._id} className="hover:bg-[#fafbff] transition-colors">
-                          <td className="px-[20px] py-[12px] text-[16px] font-bold text-on-surface">{fmtDate(r._id)}</td>
+                          <td className="px-[20px] py-[12px] text-[14px] font-bold text-on-surface">{fmtDate(r._id)}</td>
                           <td className="px-[20px] py-[12px] text-right">
-                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-50 text-amber-700 font-bold text-[15px]">{r.count}</span>
+                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-50 text-amber-700 font-bold text-[13.5px]">{r.count}</span>
                           </td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums font-bold text-amber-700 text-[16px]">{fmt(r.totalRevenue)}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-rose-600 text-[16px]">{fmt(r.totalDiscount)}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-on-surface-variant/60 text-[16px]">{fmt(r.totalVat)}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[16px]">{fmt(r.avgTransaction)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums font-bold text-amber-700 text-[14px]">{fmt(r.totalRevenue)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-rose-600 text-[14px]">{fmt(r.totalDiscount)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-on-surface-variant/60 text-[14px]">{fmt(r.totalVat)}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[14px]">{fmt(r.avgTransaction)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -726,14 +726,14 @@ export default function Reports() {
             <div className="space-y-[16px] animate-fade-in">
               <div className="flex items-center gap-[12px] bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] px-[16px] py-[12px]">
                 <span className="material-symbols-outlined text-on-surface-variant/40" style={{fontSize:'16px'}}>calendar_today</span>
-                <label className="text-[16px] font-semibold text-on-surface-variant">Select Date:</label>
+                <label className="text-[14px] font-semibold text-on-surface-variant">Select Date:</label>
                 <input type="date" value={eodDate} onChange={e=>setEodDate(e.target.value)} className="input w-auto" />
               </div>
               {isLoading ? <Sk h="h-[200px]" /> : eod ? (
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-[16px]">
                   <div className="bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden">
                     <div className="px-[20px] py-[14px] border-b border-black/[0.05] bg-blue-50">
-                      <h3 className="text-[15px] font-bold text-on-surface">Summary — {fmtDate(eod.date)}</h3>
+                      <h3 className="text-[13.5px] font-bold text-on-surface">Summary — {fmtDate(eod.date)}</h3>
                     </div>
                     <div className="p-[20px] space-y-[0px]">
                       {[
@@ -745,31 +745,31 @@ export default function Reports() {
                       ].map(([label,val,icon,tc])=>(
                         <div key={label} className="flex items-center gap-[10px] py-[10px] border-b border-black/[0.04] last:border-0">
                           <span className="material-symbols-outlined text-on-surface-variant/40 flex-shrink-0" style={{fontSize:'16px'}}>{icon}</span>
-                          <span className="text-[16px] text-on-surface-variant flex-1 min-w-0 truncate">{label}</span>
-                          <span className={`font-mono tabular-nums font-bold text-[15px] flex-shrink-0 ${tc}`}>{val}</span>
+                          <span className="text-[14px] text-on-surface-variant flex-1 min-w-0 truncate">{label}</span>
+                          <span className={`font-mono tabular-nums font-bold text-[13.5px] flex-shrink-0 ${tc}`}>{val}</span>
                         </div>
                       ))}
                     </div>
                   </div>
                   <div className="bg-white rounded-2xl border border-black/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden">
                     <div className="px-[20px] py-[14px] border-b border-black/[0.05]">
-                      <h3 className="text-[15px] font-bold text-on-surface">Payment Methods</h3>
+                      <h3 className="text-[13.5px] font-bold text-on-surface">Payment Methods</h3>
                     </div>
                     <div className="p-[20px]">
                       {eod.byPayment.map(p=>(
                         <div key={p._id} className="flex items-center gap-[10px] py-[10px] border-b border-black/[0.04] last:border-0">
-                          <span className="text-[16px] font-bold text-on-surface capitalize flex-1 min-w-0 truncate">{p._id}</span>
+                          <span className="text-[14px] font-bold text-on-surface capitalize flex-1 min-w-0 truncate">{p._id}</span>
                           <div className="text-right flex-shrink-0">
-                            <p className="font-mono tabular-nums font-bold text-indigo-600 text-[15px]">{fmt(p.total)}</p>
-                            <p className="text-[14px] text-on-surface-variant/50">{p.count} transactions</p>
+                            <p className="font-mono tabular-nums font-bold text-indigo-600 text-[13.5px]">{fmt(p.total)}</p>
+                            <p className="text-[13px] text-on-surface-variant/50">{p.count} transactions</p>
                           </div>
                         </div>
                       ))}
                       {eod.topProducts?.length > 0 && (
                         <div className="mt-[14px] pt-[14px] border-t border-black/[0.05]">
-                          <p className="text-[14px] font-bold uppercase tracking-[0.08em] text-on-surface-variant/50 mb-[10px]">Top Products</p>
+                          <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-on-surface-variant/50 mb-[10px]">Top Products</p>
                           {eod.topProducts.map((p,i)=>(
-                            <div key={i} className="flex justify-between text-[15px] py-[5px]">
+                            <div key={i} className="flex justify-between text-[13.5px] py-[5px]">
                               <span className="text-on-surface flex items-center gap-[6px]">
                                 <span className="w-5 h-5 rounded-full flex items-center justify-center text-[12.5px] font-bold text-white" style={{background:colors[i%colors.length]}}>{i+1}</span>
                                 {p.name}
@@ -784,7 +784,7 @@ export default function Reports() {
                 </div>
               ) : <div className="bg-white rounded-2xl border border-black/[0.06] p-[48px] text-center">
                 <span className="material-symbols-outlined text-on-surface-variant/20 block mb-[8px]" style={{fontSize:'40px'}}>nightlight</span>
-                <p className="text-[16px] text-on-surface-variant/40">No data for selected date</p>
+                <p className="text-[14px] text-on-surface-variant/40">No data for selected date</p>
               </div>}
             </div>
           )}
@@ -798,12 +798,12 @@ export default function Reports() {
                   <input value={auditSearch} onChange={e=>{setAuditSearch(e.target.value);setAuditPage(1);}}
                     placeholder="Search user, receipt…" className="input pl-[38px]" />
                 </div>
-                <span className="text-[15px] text-on-surface-variant/60 ml-auto">{audit.total} entries</span>
+                <span className="text-[13.5px] text-on-surface-variant/60 ml-auto">{audit.total} entries</span>
                 <button disabled={!canExport} onClick={()=>exportCSV(
                   audit.entries.map(e=>`"${fmtDT(e.date)}","${e.user}","${e.action}","${e.description.replace(/"/g,'""')}","${e.ref}"`),
                   ['Date','User','Action','Description','Receipt'],
                   `audit_${from}_${to}.csv`
-                )} className="btn-secondary text-[15px] py-[7px]">
+                )} className="btn-secondary text-[13.5px] py-[7px]">
                   <span className="material-symbols-outlined" style={{fontSize:'15px'}}>download</span>CSV
                 </button>
               </div>
@@ -821,23 +821,23 @@ export default function Reports() {
                     <tbody className="divide-y divide-black/[0.04]">
                       {isLoading ? Array(5).fill(0).map((_,i)=>(<tr key={i}><td colSpan={5} className="px-[20px] py-[12px]"><Sk /></td></tr>))
                         : audit.entries.length===0
-                        ? (<tr><td colSpan={5} className="px-[20px] py-[48px] text-center text-on-surface-variant/40 text-[16px]">No entries found</td></tr>)
+                        ? (<tr><td colSpan={5} className="px-[20px] py-[48px] text-center text-on-surface-variant/40 text-[14px]">No entries found</td></tr>)
                         : audit.entries.map((e,i)=>(
                         <tr key={i} className="hover:bg-[#fafbff] transition-colors">
-                          <td className="px-[20px] py-[12px] text-[14px] font-mono tabular-nums text-on-surface-variant/60">{fmtDT(e.date)}</td>
-                          <td className="px-[20px] py-[12px] text-[16px] font-bold text-on-surface">{e.user}</td>
+                          <td className="px-[20px] py-[12px] text-[13px] font-mono tabular-nums text-on-surface-variant/60">{fmtDT(e.date)}</td>
+                          <td className="px-[20px] py-[12px] text-[14px] font-bold text-on-surface">{e.user}</td>
                           <td className="px-[20px] py-[12px]">
                             <span className={`badge ${e.action==='Sale'?'badge-green':e.action==='Refund'?'badge-red':'badge-amber'}`}>{e.action}</span>
                           </td>
-                          <td className="px-[20px] py-[12px] text-[15px] text-on-surface-variant max-w-[280px] truncate">{e.description}</td>
-                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[14px] text-on-surface-variant/60">{e.ref}</td>
+                          <td className="px-[20px] py-[12px] text-[13.5px] text-on-surface-variant max-w-[280px] truncate">{e.description}</td>
+                          <td className="px-[20px] py-[12px] text-right font-mono tabular-nums text-[13px] text-on-surface-variant/60">{e.ref}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
                 {audit.pages > 1 && (
-                  <div className="flex items-center justify-between px-[20px] py-[10px] border-t border-black/[0.05] bg-[#fafafa] text-[15px]">
+                  <div className="flex items-center justify-between px-[20px] py-[10px] border-t border-black/[0.05] bg-[#fafafa] text-[13.5px]">
                     <span className="text-on-surface-variant/60">Page {auditPage} of {audit.pages}</span>
                     <div className="flex gap-[6px]">
                       <button disabled={auditPage<=1} onClick={()=>setAuditPage(p=>p-1)} className="px-[12px] py-[5px] rounded-lg border border-black/[0.08] bg-white hover:bg-surface-container-low disabled:opacity-40">Prev</button>

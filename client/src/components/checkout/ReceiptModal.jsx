@@ -14,10 +14,10 @@ export default function ReceiptModal({
         <div className="flex justify-between items-center mb-md border-b pb-sm print:hidden">
           <div>
             <h3 className="text-title-md font-bold text-on-surface">Sale Completed 🎉</h3>
-            <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
+            <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
           </div>
           <div className="flex items-center gap-sm">
-            <button onClick={onPrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-[15px] font-semibold">
+            <button onClick={onPrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-[13.5px] font-semibold">
               <span className="material-symbols-outlined text-lg">print</span> Print
             </button>
             <button onClick={onClose} className="text-outline hover:text-primary p-2" aria-label="Close receipt">

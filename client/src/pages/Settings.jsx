@@ -23,7 +23,6 @@ import {
 import { getReceiptSample } from '../config/receiptSamples';
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const INDUSTRIES = ['Clothing & Apparel','Grocery & Supermarket','Electronics','Pharmacy & Health','Restaurant & Food','Beauty & Cosmetics','Hardware & Construction','Bookshop & Stationery','Other'];
 const CURRENCIES = [{code:'KES',label:'KES — Kenyan Shilling'},{code:'USD',label:'USD — US Dollar'},{code:'EUR',label:'EUR — Euro'},{code:'GBP',label:'GBP — British Pound'},{code:'UGX',label:'UGX — Ugandan Shilling'},{code:'TZS',label:'TZS — Tanzanian Shilling'}];
 const TIMEZONES  = ['Africa/Nairobi','Africa/Kampala','Africa/Dar_es_Salaam','Africa/Lagos','Africa/Johannesburg','Europe/London','UTC'];
 const PAYMENT_GATEWAYS = [
@@ -66,8 +65,8 @@ const RuleRow = ({ icon, label, description, checked, onChange }) => (
         <span className="material-symbols-outlined text-on-surface-variant/60" style={{ fontSize: '16px' }}>{icon}</span>
       </div>
       <div>
-        <p className="text-[14.5px] font-semibold text-on-surface leading-none">{label}</p>
-        <p className="text-[15px] text-on-surface-variant/60 mt-[4px] leading-snug max-w-lg">{description}</p>
+        <p className="text-[13px] font-semibold text-on-surface leading-none">{label}</p>
+        <p className="text-[13.5px] text-on-surface-variant/60 mt-[4px] leading-snug max-w-lg">{description}</p>
       </div>
     </div>
     <Toggle checked={checked} onChange={onChange} />
@@ -80,7 +79,7 @@ const SectionCard = ({ icon, title, subtitle, children }) => (
       <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>{icon}</span>
       <div>
         <h2 className="text-base font-bold tracking-[-0.01em] text-on-surface">{title}</h2>
-        {subtitle && <p className="text-[15px] text-on-surface-variant mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-[13.5px] text-on-surface-variant mt-1">{subtitle}</p>}
       </div>
     </div>
     <div className="p-4 sm:p-6">{children}</div>
@@ -124,8 +123,8 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
       {/* Header row */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-[16px] font-bold text-on-surface">Roles & Permissions</h2>
-          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">Configure what each role can see and do. Changes apply to all users with that role.</p>
+          <h2 className="text-[14px] font-bold text-on-surface">Roles & Permissions</h2>
+          <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px]">Configure what each role can see and do. Changes apply to all users with that role.</p>
         </div>
         <button
           type="button"
@@ -152,21 +151,21 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
               </div>
               {/* Name + desc */}
               <div className="flex-1 min-w-0">
-                <p className="text-[15px] font-bold text-on-surface">{meta.label}</p>
-                <p className="text-[15px] text-on-surface-variant/55 mt-[1px]">{meta.desc}</p>
+                <p className="text-[13.5px] font-bold text-on-surface">{meta.label}</p>
+                <p className="text-[13.5px] text-on-surface-variant/55 mt-[1px]">{meta.desc}</p>
               </div>
               {/* Stats */}
               <div className="flex items-center gap-[16px] flex-shrink-0">
-                <span className="text-[15px] text-on-surface-variant/60">
+                <span className="text-[13.5px] text-on-surface-variant/60">
                   <span className="font-bold text-on-surface">{count}</span> user{count !== 1 ? 's' : ''}
                 </span>
-                <span className="text-[15px] text-on-surface-variant/60">
+                <span className="text-[13.5px] text-on-surface-variant/60">
                   <span className="font-bold text-on-surface">{permCount}</span> perm{permCount !== 1 ? 's' : ''}
                 </span>
                 {roleKey !== 'admin' && (
                   <button
                     onClick={() => setEditingRole(editingRole === roleKey ? null : roleKey)}
-                    className={`flex items-center gap-[5px] text-[15px] font-semibold px-[12px] py-[6px] rounded-lg border transition-all
+                    className={`flex items-center gap-[5px] text-[13.5px] font-semibold px-[12px] py-[6px] rounded-lg border transition-all
                       ${editingRole === roleKey ? 'bg-primary text-on-primary border-primary' : 'border-black/[0.10] text-on-surface hover:bg-surface-container-low'}`}>
                     <span className="material-symbols-outlined" style={{fontSize: '16px'}}>
                       {editingRole === roleKey ? 'expand_less' : 'edit'}
@@ -175,7 +174,7 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
                   </button>
                 )}
                 {roleKey === 'admin' && (
-                  <span className="text-[14px] text-on-surface-variant/40 italic">All access</span>
+                  <span className="text-[13px] text-on-surface-variant/40 italic">All access</span>
                 )}
               </div>
             </div>
@@ -191,15 +190,15 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
               <span className={`material-symbols-outlined icon-fill ${ROLE_META[editingRole].iconColor}`} style={{fontSize:'16px'}}>{ROLE_META[editingRole].icon}</span>
             </div>
             <div>
-              <p className="text-[15px] font-bold text-on-surface">{ROLE_META[editingRole].label} Permissions</p>
-              <p className="text-[14px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Save permissions to apply them across the team.</p>
+              <p className="text-[13.5px] font-bold text-on-surface">{ROLE_META[editingRole].label} Permissions</p>
+              <p className="text-[13px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Save permissions to apply them across the team.</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-[24px] gap-y-[0px]">
             {groups.map(group => (
               <div key={group} className="mb-[14px]">
-                <p className="text-[14px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">{group}</p>
+                <p className="text-[13px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">{group}</p>
                 <div className="space-y-[4px]">
                   {ALL_PERMISSIONS.filter(p => p.group === group).map(p => {
                     const checked = perms[editingRole]?.includes(p.key) ?? false;
@@ -212,7 +211,7 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
                           onChange={() => togglePerm(editingRole, p.key)}
                           className="w-[15px] h-[15px] rounded accent-primary cursor-pointer flex-shrink-0"
                         />
-                        <span className={`text-[16px] ${checked ? 'text-on-surface font-medium' : 'text-on-surface-variant/60'}`}>
+                        <span className={`text-[14px] ${checked ? 'text-on-surface font-medium' : 'text-on-surface-variant/60'}`}>
                           {p.label}
                         </span>
                       </label>
@@ -224,16 +223,16 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
           </div>
 
           <div className="flex items-center justify-between pt-[14px] border-t border-black/[0.05] mt-[4px]">
-            <p className="text-[14px] text-on-surface-variant/40">
+            <p className="text-[13px] text-on-surface-variant/40">
               {perms[editingRole]?.length ?? 0} of {ALL_PERMISSIONS.length} permissions enabled
             </p>
             <div className="flex gap-[8px]">
               <button onClick={() => setPerms(p => ({...p, [editingRole]: []}))}
-                className="text-[15px] text-on-surface-variant/60 hover:text-error px-[10px] py-[5px] rounded-lg hover:bg-red-50">
+                className="text-[13.5px] text-on-surface-variant/60 hover:text-error px-[10px] py-[5px] rounded-lg hover:bg-red-50">
                 Clear all
               </button>
               <button onClick={() => setPerms(p => ({...p, [editingRole]: ROLE_DEFAULTS[editingRole]}))}
-                className="btn-secondary text-[15px] py-[5px] px-[12px]">
+                className="btn-secondary text-[13.5px] py-[5px] px-[12px]">
                 Reset to default
               </button>
             </div>
@@ -268,9 +267,16 @@ export default function Settings() {
     receiptPhone:'', receiptAddress:'',
     receiptFontType:'Arial', receiptFontSize:'medium',
     receiptShowTaxBreakdown:false, receiptShowServedBy:true, receiptShowDateTime:true,
-    businessType: null, enabledModules: [], rolePermissions: {},
+    businessType: null, enabledModules: [], rolePermissions: {}, paymentAccounts: [],
   });
   const activeModules = normalizeEnabledModules(biz.businessType, biz.enabledModules);
+  const industryProfile = INDUSTRY_PROFILES.find(profile => profile.key === (biz.businessType || 'general_retail'))
+    || INDUSTRY_PROFILES[0];
+  const paymentAccounts = Array.isArray(biz.paymentAccounts) ? biz.paymentAccounts : [];
+  const setPaymentAccounts = (updater) => setBiz(prev => {
+    const current = Array.isArray(prev.paymentAccounts) ? prev.paymentAccounts : [];
+    return { ...prev, paymentAccounts: typeof updater === 'function' ? updater(current) : updater };
+  });
   const sb = (k, v) => setBiz(p => ({ ...p, [k]: v }));
   const persistBiz = async (nextBiz) => {
     setSaving(true);
@@ -301,11 +307,6 @@ export default function Settings() {
 
   // Gateway toggles — keys match DB field names: gatewayMpesa, gatewayCash, etc.
   const [gatewayEnabled, setGatewayEnabled] = useState({ mpesa:true, card:true, cash:true, split:true });
-  const [mpesaForm, setMpesaForm] = useState({ tillNumber:'', shortcode:'', consumerKey:'', consumerSecret:'' });
-  const [paymentAccounts, setPaymentAccounts] = useState([
-    { id:1, name:'Main M-Pesa Till', type:'mpesa', number:'123456', isDefault:true },
-    { id:2, name:'Cash Drawer',      type:'cash',  number:'',      isDefault:false },
-  ]);
   const [showAccModal, setShowAccModal] = useState(false);
   const [accForm, setAccForm] = useState({ name:'', type:'cash', number:'' });
 
@@ -322,6 +323,7 @@ export default function Settings() {
             businessType: normalizedType,
             enabledModules: normalizeEnabledModules(normalizedType, data.enabledModules),
             rolePermissions: data.rolePermissions || {},
+            paymentAccounts: Array.isArray(data.paymentAccounts) ? data.paymentAccounts : [],
           }));
           if (data.brandColor) setThemeColor(data.brandColor, data.brandColorName || '');
           // Load gateway toggles from DB
@@ -373,7 +375,11 @@ export default function Settings() {
   useEffect(() => { if (active === 'users') fetchUsers(); }, [active]);
 
   const saveBiz = async () => {
-    await persistBiz(biz);
+    const rate = Number(biz.vatRate);
+    if (biz.vatEnabled && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
+      return toast.error('VAT rate must be between 0 and 100');
+    }
+    await persistBiz({ ...biz, vatRate: Number.isFinite(rate) ? rate : 0 });
   };
 
   const saveRolePermissions = async (perms) => {
@@ -398,7 +404,6 @@ export default function Settings() {
     setSaving(true);
     try {
       await api.put('/settings', {
-        ...biz,
         gatewayMpesa: gatewayEnabled.mpesa,
         gatewayCard:  gatewayEnabled.card,
         gatewayCash:  gatewayEnabled.cash,
@@ -430,8 +435,23 @@ export default function Settings() {
 
   const handleDeactivateUser = async (u) => {
     if (!confirm(`Deactivate ${u.name}?`)) return;
-    try { await api.delete(`/users/${u._id}`); toast.success('User deactivated'); fetchUsers(); }
-    catch { toast.error('Failed'); }
+    try {
+      await api.delete(`/users/${u._id}`);
+      toast.success('User deactivated');
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to deactivate user');
+    }
+  };
+
+  const handleReactivateUser = async (u) => {
+    try {
+      await api.put(`/users/${u._id}`, { isActive: true });
+      toast.success('User reactivated');
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to reactivate user');
+    }
   };
 
   const openAddUser = () => {
@@ -492,9 +512,21 @@ export default function Settings() {
   };
 
   const saveAccount = () => {
-    if (!accForm.name) return toast.error('Account name required');
-    setPaymentAccounts(pa => [...pa, { id: Date.now(), ...accForm, isDefault: false }]);
-    toast.success('Account added');
+    if (!accForm.name.trim()) return toast.error('Account name required');
+    setPaymentAccounts(pa => {
+      const isFirst = pa.length === 0;
+      return [
+        ...pa,
+        {
+          id: `acct-${Date.now()}`,
+          name: accForm.name.trim(),
+          type: accForm.type,
+          number: accForm.number.trim(),
+          isDefault: isFirst,
+        },
+      ];
+    });
+    toast.success('Account added — save changes to keep it');
     setShowAccModal(false);
     setAccForm({ name:'', type:'cash', number:'' });
   };
@@ -512,6 +544,15 @@ export default function Settings() {
   );
 
   const allSections = SECTION_GROUPS.flatMap(g => g.items);
+  const receiptSample = getReceiptSample(biz.businessType, {
+    vatEnabled: biz.vatEnabled !== false,
+    vatRate: Number(biz.vatRate) || 0,
+    branch: user?.branch || 'Main Branch',
+  });
+  const receiptPreview = {
+    ...receiptSample,
+    receiptNumber: `${biz.receiptPrefix || 'POS'}-${String(biz.receiptNextNum || 1).padStart(5, '0')}`,
+  };
 
   return (
     <>
@@ -522,18 +563,22 @@ export default function Settings() {
         <main className="flex flex-1 flex-col lg:flex-row px-4 sm:px-6 xl:px-8 py-5 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6 gap-5 min-h-0">
 
           {/* Settings nav */}
-          <div className="w-full lg:w-[210px] flex-shrink-0">
-            <h1 className="text-[17px] font-extrabold tracking-tight text-on-surface mb-3">Settings</h1>
+          <div className="w-full lg:w-[220px] flex-shrink-0 lg:sticky lg:top-[76px] lg:self-start">
+            <div className="hidden lg:block mb-3">
+              <h1 className="text-[15px] font-extrabold tracking-tight text-on-surface">Settings</h1>
+              <p className="text-[12.5px] text-on-surface-variant/70 mt-0.5">Business, team and checkout preferences.</p>
+            </div>
             <div className="card overflow-hidden">
-              <nav className="flex lg:block overflow-x-auto no-scrollbar p-2">
+              <nav className="flex lg:block overflow-x-auto no-scrollbar p-1.5" aria-label="Settings sections">
                 {allSections.map(s => (
-                  <button key={s.key} onClick={() => setActive(s.key)}
-                    className={`shrink-0 lg:w-full flex items-center gap-2.5 text-left px-3 py-2.5 rounded-xl text-[16px] transition-all duration-150
+                  <button key={s.key} type="button" onClick={() => setActive(s.key)}
+                    aria-current={active === s.key ? 'page' : undefined}
+                    className={`shrink-0 lg:w-full flex items-center gap-2 text-left px-3 py-2 rounded-lg text-[13px] transition-colors duration-150
                       ${active === s.key
-                        ? 'text-primary font-bold bg-primary/[0.07]'
-                        : 'text-on-surface-variant hover:bg-primary hover:text-on-primary font-medium'}`}>
+                        ? 'text-primary font-semibold bg-primary/[0.08]'
+                        : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-medium'}`}>
                     <span className="material-symbols-outlined flex-shrink-0"
-                      style={{ fontSize: '15px', fontVariationSettings: active === s.key ? "'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24" : "'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24" }}>
+                      style={{ fontSize: '16px', fontVariationSettings: active === s.key ? "'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24" : "'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24" }}>
                       {s.icon}
                     </span>
                     {s.label}
@@ -544,16 +589,16 @@ export default function Settings() {
           </div>
 
           {/* ── Right content — ONLY this scrolls ── */}
-          <div className="flex-1 min-w-0">
-            <div className="space-y-5 pb-8">
+          <div className="flex-1 min-w-0 max-w-[1080px]">
+            <div className="space-y-4 pb-8">
 
               {/* ══ BUSINESS ══════════════════════════════════════════════ */}
               {active === 'business' && (<>
                 <SectionCard icon="storefront" title="Business Information" subtitle="Core business details.">
-                  <div className="space-y-[16px] max-w-lg">
+                  <div className="space-y-3.5 max-w-lg">
                     <div><label className="label">Business Name</label>
                       <input value={biz.name} onChange={e => sb('name', e.target.value)} className="input" /></div>
-                    <div className="grid grid-cols-2 gap-[14px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div><label className="label">Phone</label>
                         <div className="relative"><span className="material-symbols-outlined absolute left-[12px] top-1/2 -translate-y-1/2 text-on-surface-variant/40" style={{fontSize:'15px'}}>phone</span>
                           <input value={biz.phone} onChange={e => sb('phone', e.target.value)} className="input pl-[34px]" /></div></div>
@@ -564,18 +609,28 @@ export default function Settings() {
                     <div><label className="label">Business Address</label>
                       <div className="relative"><span className="material-symbols-outlined absolute left-[12px] top-[10px] text-on-surface-variant/40" style={{fontSize:'15px'}}>location_on</span>
                         <textarea rows={2} value={biz.address} onChange={e => sb('address', e.target.value)} className="input pl-[34px] resize-none" /></div></div>
-                    <div><label className="label">Industry</label>
-                      <select value={biz.industry} onChange={e => sb('industry', e.target.value)} className="input">
-                        {INDUSTRIES.map(i => <option key={i}>{i}</option>)}</select>
-                      <p className="text-[14px] text-on-surface-variant/50 mt-[4px]">Industry helps tailor features. Pharmacy unlocks batch & expiry tracking.</p></div>
+                    <div>
+                      <label className="label">Business Type</label>
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-low px-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-on-surface">{industryProfile.label}</p>
+                          <p className="text-[12px] text-muted mt-0.5">{industryProfile.description}</p>
+                        </div>
+                        <button type="button" onClick={() => setActive('modules')}
+                          className="btn-secondary shrink-0 px-2.5 py-1.5 text-[12px] min-h-[34px]">
+                          Change
+                        </button>
+                      </div>
+                      <p className="text-[12px] text-on-surface-variant/50 mt-1">Changes the workflows and modules available across the workspace.</p>
+                    </div>
                     <div><label className="label">KRA Tax PIN</label>
                       <input value={biz.kraPin} onChange={e => sb('kraPin', e.target.value)} className="input font-mono tabular-nums" /></div>
                   </div>
                 </SectionCard>
 
                 <SectionCard icon="receipt_long" title="Tax & Regional Settings" subtitle="Currency, timezone and tax configuration.">
-                  <div className="space-y-[16px] max-w-lg">
-                    <div className="grid grid-cols-2 gap-[14px]">
+                  <div className="space-y-3.5 max-w-lg">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div><label className="label">Currency</label>
                         <select value={biz.currency} onChange={e => sb('currency', e.target.value)} className="input">
                           {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>
@@ -583,14 +638,10 @@ export default function Settings() {
                         <select value={biz.timezone} onChange={e => sb('timezone', e.target.value)} className="input">
                           {TIMEZONES.map(t => <option key={t}>{t}{t==='Africa/Nairobi'?' (EAT)':''}</option>)}</select></div>
                     </div>
-                    <div className="flex items-start justify-between py-[14px] border-t border-black/[0.05]">
-                      <div><p className="text-[14.5px] font-semibold text-on-surface">VAT Enabled</p>
-                        <p className="text-[15px] text-on-surface-variant/60 mt-[3px]">Enable or disable VAT charging for this organisation.</p></div>
-                      <Toggle checked={biz.vatEnabled} onChange={v => {
-                        const nextBiz = { ...biz, vatEnabled: v };
-                        setBiz(nextBiz);
-                        persistBiz(nextBiz);
-                      }} />
+                    <div className="flex items-start justify-between gap-4 py-3 border-t border-line/70">
+                      <div><p className="text-[13px] font-semibold text-on-surface">VAT Enabled</p>
+                        <p className="text-[12.5px] text-on-surface-variant/60 mt-0.5">Enable or disable VAT charging for this organisation.</p></div>
+                      <Toggle checked={biz.vatEnabled} onChange={v => sb('vatEnabled', v)} />
                     </div>
                     {biz.vatEnabled && <div className="w-40"><label className="label">VAT Rate (%)</label>
                       <input
@@ -598,14 +649,11 @@ export default function Settings() {
                         min="0"
                         max="100"
                         step="0.1"
+                        aria-label="VAT Rate (%)"
                         value={biz.vatRate}
-                        onChange={e => {
-                          const vatRate = Number(e.target.value);
-                          const nextBiz = { ...biz, vatRate };
-                          setBiz(nextBiz);
-                          persistBiz(nextBiz);
-                        }}
-                        className="input font-mono tabular-nums" /></div>}
+                        onChange={e => sb('vatRate', e.target.value)}
+                        className="input font-mono tabular-nums" />
+                    </div>}
                   </div>
                 </SectionCard>
 
@@ -639,19 +687,19 @@ export default function Settings() {
                           <option key={profile.key} value={profile.key}>{profile.label}</option>
                         ))}
                       </select>
-                      <p className="text-[14px] text-on-surface-variant/60 mt-[6px]">
+                      <p className="text-[13px] text-on-surface-variant/60 mt-[6px]">
                         Switching business type resets the active module list to the industry defaults. You can fine-tune it below.
                       </p>
                     </div>
 
                     <div>
-                      <p className="text-[14px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">Core modules (always on)</p>
+                      <p className="text-[13px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">Core modules (always on)</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-[8px]">
                         {MODULES.filter(module => module.kind === 'core').map(module => (
                           <div key={module.key} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5 bg-surface-low">
                             <div>
-                              <p className="text-[14.5px] font-semibold text-on-surface">{module.label}</p>
-                              <p className="text-[13.5px] text-muted">{module.description}</p>
+                              <p className="text-[13px] font-semibold text-on-surface">{module.label}</p>
+                              <p className="text-[12.5px] text-muted">{module.description}</p>
                             </div>
                             <span className="badge badge-green flex-shrink-0">Core</span>
                           </div>
@@ -660,7 +708,7 @@ export default function Settings() {
                     </div>
 
                     <div>
-                      <p className="text-[14px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">Industry modules</p>
+                      <p className="text-[13px] font-bold uppercase tracking-[0.09em] text-on-surface-variant/50 mb-[8px]">Industry modules</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-[8px]">
                         {MODULES.filter(module => module.kind === 'industry').map(module => {
                           const checked = activeModules.includes(module.key);
@@ -681,8 +729,8 @@ export default function Settings() {
                                 className="mt-1 w-[15px] h-[15px] rounded accent-primary cursor-pointer flex-shrink-0"
                               />
                               <span>
-                                <span className="block text-[14.5px] font-semibold text-on-surface">{module.label}</span>
-                                <span className="block text-[13.5px] text-muted">{module.description}</span>
+                                <span className="block text-[13px] font-semibold text-on-surface">{module.label}</span>
+                                <span className="block text-[12.5px] text-muted">{module.description}</span>
                               </span>
                             </label>
                           );
@@ -712,7 +760,7 @@ export default function Settings() {
                             : <span className="material-symbols-outlined text-on-surface-variant/40 text-3xl">image</span>}
                         </div>
                         <div className="space-y-[8px]">
-                          <label className={`btn-secondary cursor-pointer text-[15px] py-[7px] ${biz.logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+                          <label className={`btn-secondary cursor-pointer text-[13.5px] py-[7px] ${biz.logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
                             <span className="material-symbols-outlined" style={{fontSize:'16px'}}>upload</span>
                             {biz.logoUploading ? 'Uploading…' : 'Upload Logo'}
                             <input type="file" accept="image/*" className="hidden"
@@ -740,9 +788,9 @@ export default function Settings() {
                               }} />
                           </label>
                           {biz.logoUrl && !biz.logoUploading && (
-                            <button onClick={() => sb('logoUrl', '')} className="text-[15px] text-error hover:underline block">Remove logo</button>
+                            <button onClick={() => sb('logoUrl', '')} className="text-[13.5px] text-error hover:underline block">Remove logo</button>
                           )}
-                          <p className="text-[14px] text-on-surface-variant/50">PNG or JPG · Max 5MB · Hosted on Cloudinary</p>
+                          <p className="text-[13px] text-on-surface-variant/50">PNG or JPG · Max 5MB · Hosted on Cloudinary</p>
                         </div>
                       </div>
                     </div>
@@ -752,7 +800,7 @@ export default function Settings() {
                       <label className="label">Display Name</label>
                       <input value={biz.name} onChange={e => sb('name', e.target.value)} className="input"
                         placeholder="Your Business Name" />
-                      <p className="text-[14px] text-on-surface-variant/50 mt-[4px]">Shown on receipts & sidebar</p>
+                      <p className="text-[13px] text-on-surface-variant/50 mt-[4px]">Shown on receipts & sidebar</p>
                     </div>
                     </div>
 
@@ -760,7 +808,7 @@ export default function Settings() {
                       {/* ── Brand Colour ── */}
                       <div>
                         <label className="label">Brand Colour</label>
-                      <p className="text-[15px] text-on-surface-variant/60 mb-[14px]">
+                      <p className="text-[13.5px] text-on-surface-variant/60 mb-[14px]">
                         Changes apply instantly across the entire interface — buttons, nav, highlights and more.
                       </p>
 
@@ -772,11 +820,11 @@ export default function Settings() {
                             <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
                               <span className="material-symbols-outlined text-on-primary icon-fill" style={{fontSize: '16px'}}>storefront</span>
                             </div>
-                            <span className="text-on-primary font-bold text-[16px]">{biz.name || 'Your Business'}</span>
+                            <span className="text-on-primary font-bold text-[14px]">{biz.name || 'Your Business'}</span>
                           </div>
                           <div className="flex items-center gap-[6px]">
                             <div className="h-[28px] px-[10px] rounded-lg bg-white/20 flex items-center">
-                              <span className="text-on-primary text-[14px] font-semibold">Button</span>
+                              <span className="text-on-primary text-[13px] font-semibold">Button</span>
                             </div>
                             <div className="w-[28px] h-[28px] rounded-lg bg-white/10 flex items-center justify-center">
                               <span className="material-symbols-outlined text-on-primary" style={{fontSize: '16px'}}>notifications</span>
@@ -785,13 +833,13 @@ export default function Settings() {
                         </div>
                         <div className="px-[16px] py-[12px] bg-surface-container-low flex items-center gap-[8px]">
                           <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ background: biz.brandColor }} />
-                          <span className="text-[15px] text-on-surface-variant/70">{resolveColorName(biz.brandColor, COLOR_PRESETS)}</span>
+                          <span className="text-[13.5px] text-on-surface-variant/70">{resolveColorName(biz.brandColor, COLOR_PRESETS)}</span>
                         </div>
                       </div>
 
                       {/* Colour presets grid */}
                       <div className="mb-[16px]">
-                        <p className="text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Preset Colours</p>
+                        <p className="text-[13px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Preset Colours</p>
                         <div className="flex flex-wrap gap-[10px]">
                           {COLOR_PRESETS.map(preset => {
                             const isActive = biz.brandColor.toLowerCase() === preset.hex.toLowerCase();
@@ -815,7 +863,7 @@ export default function Settings() {
                                       style={{fontSize:'16px', display:'flex'}}>check</span>
                                   )}
                                 </div>
-                                <span className="text-[14px] text-on-surface-variant/70 group-hover:text-on-surface transition-colors leading-tight text-center max-w-[48px]">
+                                <span className="text-[13px] text-on-surface-variant/70 group-hover:text-on-surface transition-colors leading-tight text-center max-w-[48px]">
                                   {preset.name}
                                 </span>
                               </button>
@@ -826,7 +874,7 @@ export default function Settings() {
 
                       {/* Custom colour input */}
                       <div>
-                        <p className="text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Custom Colour</p>
+                        <p className="text-[13px] font-semibold text-on-surface-variant/60 uppercase tracking-[0.07em] mb-[10px]">Custom Colour</p>
                         <div className="flex items-center gap-[10px]">
                           {/* Native colour picker */}
                           <label className="relative cursor-pointer">
@@ -843,7 +891,7 @@ export default function Settings() {
                           </label>
                           {/* Hex text input */}
                           <div className="relative flex-1 max-w-[160px]">
-                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[15px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
+                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13.5px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
                             <input
                               value={biz.brandColor.replace('#', '')}
                               onChange={e => {
@@ -852,7 +900,7 @@ export default function Settings() {
                                 sb('brandColorName', resolveColorName(val, COLOR_PRESETS));
                                 if (val.length === 7) setThemeColor(val, resolveColorName(val, COLOR_PRESETS));
                               }}
-                              className="input pl-[28px] font-mono tabular-nums text-[16px] uppercase"
+                              className="input pl-[28px] font-mono tabular-nums text-[14px] uppercase"
                               placeholder="087F5B"
                               maxLength={6}
                             />
@@ -863,7 +911,7 @@ export default function Settings() {
                               sb('brandColorName', 'Duka Emerald');
                               setThemeColor('#087F5B', 'Duka Emerald');
                             }}
-                            className="btn-secondary text-[15px] py-[7px] px-[12px]">
+                            className="btn-secondary text-[13.5px] py-[7px] px-[12px]">
                             Reset
                           </button>
                         </div>
@@ -886,13 +934,13 @@ export default function Settings() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-[8px] flex-wrap">
-                            <p className="text-[14.5px] font-semibold text-on-surface">{loc.name}</p>
+                            <p className="text-[13px] font-semibold text-on-surface">{loc.name}</p>
                             {loc.isMain && <span className="badge badge-blue">Main</span>}
                             {loc.isCurrent && <span className="badge badge-green">Current</span>}
                             {loc.isActive === false && <span className="badge badge-gray">Disabled</span>}
                           </div>
-                          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{loc.address || 'No location recorded'}</p>
-                          {loc.phone && <p className="text-[15px] text-on-surface-variant/50">{loc.phone}</p>}
+                          <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px]">{loc.address || 'No location recorded'}</p>
+                          {loc.phone && <p className="text-[13.5px] text-on-surface-variant/50">{loc.phone}</p>}
                         </div>
                         <div className="flex gap-[6px] ">
                           <button onClick={() => { setEditLoc(loc); setLocForm({name:loc.name,address:loc.address,phone:loc.phone}); setShowLocModal(true); }}
@@ -908,7 +956,7 @@ export default function Settings() {
                       </div>
                     ))}
                     {!locations.length && (
-                      <p className="text-center text-[15px] text-on-surface-variant/60 py-[16px]">No branches yet.</p>
+                      <p className="text-center text-[13.5px] text-on-surface-variant/60 py-[16px]">No branches yet.</p>
                     )}
                     <button
                       onClick={() => { setEditLoc(null); setLocForm({name:'',address:'',phone:''}); setShowLocModal(true); }}
@@ -933,27 +981,44 @@ export default function Settings() {
                     )) : users.map(u => (
                       <div key={u._id} className={`flex items-center gap-[14px] p-[14px] rounded-xl border group transition-colors
                         ${u.isActive ? 'border-black/[0.06] hover:bg-black/[0.02]' : 'border-red-100 bg-red-50/40'}`}>
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[16px] flex-shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[14px] flex-shrink-0">
                           {u.name[0]?.toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-[8px]">
-                            <p className="text-[14.5px] font-semibold text-on-surface">{u.name}</p>
+                            <p className="text-[13px] font-semibold text-on-surface">{u.name}</p>
                             <span className={`badge ${ROLE_META[u.role]?.badge || 'badge-green'}`}>{ROLE_META[u.role]?.label || u.role}</span>
                             {!u.isActive && <span className="badge badge-gray">Inactive</span>}
                           </div>
-                          <p className="text-[15px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
+                          <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
                         </div>
                         <div className="flex gap-[6px] ">
-                          <button onClick={() => openEditUser(u)} className="btn-icon"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span></button>
-                          {u.isActive && <button onClick={() => handleDeactivateUser(u)} className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>person_off</span></button>}
+                          <button onClick={() => openEditUser(u)} aria-label={`Edit ${u.name}`} className="btn-icon">
+                            <span className="material-symbols-outlined" style={{fontSize:'16px'}}>edit</span>
+                          </button>
+                          {u.isActive ? (
+                            <button
+                              onClick={() => handleDeactivateUser(u)}
+                              disabled={String(u._id) === String(user?._id)}
+                              aria-label={`Deactivate ${u.name}`}
+                              title={String(u._id) === String(user?._id) ? 'You cannot deactivate your own account' : `Deactivate ${u.name}`}
+                              className="btn-icon text-error hover:bg-red-50"
+                            >
+                              <span className="material-symbols-outlined" style={{fontSize:'16px'}}>person_off</span>
+                            </button>
+                          ) : (
+                            <button onClick={() => handleReactivateUser(u)} aria-label={`Reactivate ${u.name}`} title={`Reactivate ${u.name}`}
+                              className="btn-icon text-primary hover:bg-emerald-50">
+                              <span className="material-symbols-outlined" style={{fontSize:'16px'}}>how_to_reg</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
                     {!usersLoading && !users.length && (
                       <div className="text-center py-[32px] text-on-surface-variant/50">
                         <span className="material-symbols-outlined text-4xl block mb-[8px]">group</span>
-                        <p className="text-[16px]">No users yet. Add your first team member.</p>
+                        <p className="text-[14px]">No users yet. Add your first team member.</p>
                       </div>
                     )}
                     <button onClick={openAddUser} className="btn-primary justify-center w-full py-[10px]">
@@ -979,34 +1044,43 @@ export default function Settings() {
                 <SectionCard icon="account_balance" title="Payment Accounts" subtitle="Bank accounts, M-Pesa tills and cash drawers linked to this business.">
                   <div className="space-y-[10px] max-w-lg">
                     {paymentAccounts.map(acc => (
-                      <div key={acc.id} className="flex items-center gap-[14px] p-[14px] rounded-xl border border-black/[0.06] hover:bg-black/[0.02] group">
+                      <div key={acc.id} className="flex items-center gap-3 p-3 rounded-xl border border-line/70 hover:bg-black/[0.02] group">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0
                           ${acc.type==='mpesa'?'bg-emerald-50':acc.type==='cash'?'bg-blue-50':'bg-violet-50'}`}>
-                          <span className={`material-symbols-outlined icon-fill text-[18px]
+                          <span className={`material-symbols-outlined icon-fill text-[16px]
                             ${acc.type==='mpesa'?'text-emerald-600':acc.type==='cash'?'text-blue-600':'text-violet-600'}`}>
                             {acc.type==='mpesa'?'phone_android':acc.type==='cash'?'payments':'credit_card'}
                           </span>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-[8px]">
-                            <p className="text-[14.5px] font-semibold text-on-surface">{acc.name}</p>
+                            <p className="text-[13px] font-semibold text-on-surface truncate">{acc.name}</p>
                             {acc.isDefault && <span className="badge badge-blue">Default</span>}
                           </div>
-                          <p className="text-[15px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
+                          <p className="text-[12.5px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
                         </div>
-                        <div className="flex gap-[6px] ">
-                          {!acc.isDefault && <button onClick={() => setPaymentAccounts(pa => pa.map(a => ({...a, isDefault: a.id===acc.id})))}
-                            className="text-[14px] text-primary font-semibold hover:underline px-[8px]">Set default</button>}
-                          <button onClick={() => setPaymentAccounts(pa => pa.filter(a => a.id !== acc.id))}
-                            className="btn-icon text-error hover:bg-red-50"><span className="material-symbols-outlined" style={{fontSize:'16px'}}>delete</span></button>
+                        <div className="flex items-center gap-1.5">
+                          {!acc.isDefault && <button type="button" onClick={() => setPaymentAccounts(pa => pa.map(a => ({...a, isDefault: a.id===acc.id})))}
+                            className="text-[12px] text-primary font-semibold hover:underline px-1.5 py-1 whitespace-nowrap">Set default</button>}
+                          <button type="button" onClick={() => setPaymentAccounts(pa => pa.filter(a => a.id !== acc.id))}
+                            aria-label={`Delete ${acc.name}`} className="btn-icon text-error hover:bg-red-50">
+                            <span className="material-symbols-outlined" style={{fontSize:'16px'}}>delete</span>
+                          </button>
                         </div>
                       </div>
                     ))}
-                    <button onClick={() => setShowAccModal(true)} className="btn-secondary w-full justify-center py-[10px] border-dashed">
+                    {!paymentAccounts.length && (
+                      <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center">
+                        <span className="material-symbols-outlined text-2xl text-on-surface-variant/40 block mb-1">account_balance</span>
+                        <p className="text-[13px] text-on-surface-variant/60">No payment accounts yet.</p>
+                      </div>
+                    )}
+                    <button type="button" onClick={() => setShowAccModal(true)} className="btn-secondary w-full justify-center py-2 border-dashed">
                       <span className="material-symbols-outlined" style={{fontSize:'16px'}}>add</span>Add Account
                     </button>
                   </div>
                 </SectionCard>
+                <SaveBar saving={saving} onSave={saveBiz} />
               </>)}
 
               {/* ══ PAYMENT GATEWAYS ══════════════════════════════════════ */}
@@ -1020,27 +1094,18 @@ export default function Settings() {
                             <span className={`material-symbols-outlined icon-fill ${gw.color}`} style={{fontSize:'18px'}}>{gw.icon}</span>
                           </div>
                           <div className="flex-1">
-                            <p className="text-[14.5px] font-semibold text-on-surface">{gw.label}</p>
-                            <p className="text-[15px] text-on-surface-variant/60 mt-[1px]">
+                            <p className="text-[13px] font-semibold text-on-surface">{gw.label}</p>
+                            <p className="text-[13.5px] text-on-surface-variant/60 mt-[1px]">
                               {gatewayEnabled[gw.key] ? 'Active at checkout' : 'Disabled'}
                             </p>
                           </div>
                           <Toggle checked={gatewayEnabled[gw.key]} onChange={v => setGatewayEnabled(g => ({...g, [gw.key]: v}))} />
                         </div>
-                        {/* M-Pesa config expandable */}
                         {gw.key === 'mpesa' && gatewayEnabled.mpesa && (
-                          <div className="ml-[52px] mb-[12px] p-[16px] bg-emerald-50/60 border border-emerald-200/40 rounded-xl space-y-[12px]">
-                            <p className="text-[15px] font-bold text-emerald-800 uppercase tracking-wide">M-Pesa Configuration</p>
-                            <div className="grid grid-cols-2 gap-[12px]">
-                              <div><label className="label">Till / Paybill Number</label>
-                                <input value={mpesaForm.tillNumber} onChange={e => setMpesaForm(p=>({...p,tillNumber:e.target.value}))} className="input font-mono tabular-nums" placeholder="123456" /></div>
-                              <div><label className="label">Shortcode</label>
-                                <input value={mpesaForm.shortcode} onChange={e => setMpesaForm(p=>({...p,shortcode:e.target.value}))} className="input font-mono tabular-nums" placeholder="600000" /></div>
-                              <div><label className="label">Consumer Key</label>
-                                <input value={mpesaForm.consumerKey} onChange={e => setMpesaForm(p=>({...p,consumerKey:e.target.value}))} className="input font-mono tabular-nums" placeholder="From Daraja portal" /></div>
-                              <div><label className="label">Consumer Secret</label>
-                                <input type="password" value={mpesaForm.consumerSecret} onChange={e => setMpesaForm(p=>({...p,consumerSecret:e.target.value}))} className="input font-mono tabular-nums" placeholder="••••••••••••" /></div>
-                            </div>
+                          <div className="ml-[50px] mb-2 rounded-lg border border-emerald-200/60 bg-emerald-50/60 px-3 py-2">
+                            <p className="text-[12px] leading-relaxed text-emerald-800">
+                              STK push prompts use the M-Pesa shortcode and credentials configured on the server. This switch only controls whether M-Pesa is offered at checkout.
+                            </p>
                           </div>
                         )}
                       </div>
@@ -1060,8 +1125,8 @@ export default function Settings() {
                       <div><label className="label">Footer / Thank You Message</label>
                         <textarea rows={3} value={biz.receiptFooter} onChange={e => sb('receiptFooter', e.target.value)} className="input resize-none" /></div>
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
-                        <div><p className="text-[16px] font-semibold text-on-surface">Show Logo on Receipt</p>
-                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Requires a logo to be uploaded in Branding.</p></div>
+                        <div><p className="text-[14px] font-semibold text-on-surface">Show Logo on Receipt</p>
+                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Requires a logo to be uploaded in Branding.</p></div>
                         <Toggle checked={biz.receiptShowLogo} onChange={v => sb('receiptShowLogo', v)} />
                       </div>
 
@@ -1091,17 +1156,17 @@ export default function Settings() {
                       <div>
                         <label className="label">Font Size</label>
                         <select value={biz.receiptFontSize || 'medium'} onChange={e => sb('receiptFontSize', e.target.value)} className="input">
-                          <option value="small">Small (10pt)</option>
-                          <option value="medium">Medium (12pt)</option>
-                          <option value="large">Large (14pt)</option>
+                          <option value="small">Small (8.5pt)</option>
+                          <option value="medium">Medium (10pt)</option>
+                          <option value="large">Large (11.5pt)</option>
                         </select>
                       </div>
 
                       {/* Show Tax Breakdown */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[16px] font-semibold text-on-surface">Show Tax Breakdown</p>
-                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Display net amount and VAT as separate line items.</p>
+                          <p className="text-[14px] font-semibold text-on-surface">Show Tax Breakdown</p>
+                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Display net amount and VAT as separate line items.</p>
                         </div>
                         <Toggle checked={!!biz.receiptShowTaxBreakdown} onChange={v => sb('receiptShowTaxBreakdown', v)} />
                       </div>
@@ -1109,8 +1174,8 @@ export default function Settings() {
                       {/* Show Served By */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[16px] font-semibold text-on-surface">Show Served By</p>
-                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Display the cashier's name on the receipt.</p>
+                          <p className="text-[14px] font-semibold text-on-surface">Show Served By</p>
+                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Display the cashier's name on the receipt.</p>
                         </div>
                         <Toggle checked={biz.receiptShowServedBy !== false} onChange={v => sb('receiptShowServedBy', v)} />
                       </div>
@@ -1118,8 +1183,8 @@ export default function Settings() {
                       {/* Show Date & Time */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[16px] font-semibold text-on-surface">Show Date &amp; Time</p>
-                          <p className="text-[14px] text-on-surface-variant/60 mt-[2px]">Display the sale timestamp on the receipt.</p>
+                          <p className="text-[14px] font-semibold text-on-surface">Show Date &amp; Time</p>
+                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Display the sale timestamp on the receipt.</p>
                         </div>
                         <Toggle checked={biz.receiptShowDateTime !== false} onChange={v => sb('receiptShowDateTime', v)} />
                       </div>
@@ -1127,25 +1192,26 @@ export default function Settings() {
                   </SectionCard>
 
                   {/* Live receipt preview */}
-                  <div className="card p-[20px] sticky top-[24px]">
-                    <h4 className="text-[14px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em] mb-[16px]">Live Preview</h4>
-                    <ReceiptPaper
-                      sale={getReceiptSample(biz.businessType, {
-                        vatEnabled: biz.vatEnabled !== false,
-                        vatRate: biz.vatRate,
-                        branch: user?.branch || 'Main Branch',
-                      })}
-                      settings={{
-                        ...biz,
-                        currency: biz.currency || 'KES',
-                        receiptAddress: biz.receiptAddress || biz.address,
-                        receiptPhone: biz.receiptPhone || biz.phone,
-                        receiptShowTaxBreakdown: Boolean(biz.receiptShowTaxBreakdown && biz.vatEnabled !== false),
-                        receiptShowServedBy: biz.receiptShowServedBy !== false,
-                        receiptShowDateTime: biz.receiptShowDateTime !== false,
-                      }}
-                      className="max-w-[340px] mx-auto"
-                    />
+                  <div className="card p-4 xl:sticky xl:top-[76px]">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <h4 className="text-[12px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em]">Live Preview</h4>
+                      <span className="text-[11.5px] text-muted">Sample data</span>
+                    </div>
+                    <div className="max-h-[calc(100vh-160px)] overflow-y-auto overscroll-contain rounded-xl bg-surface-low p-3">
+                      <ReceiptPaper
+                        sale={receiptPreview}
+                        settings={{
+                          ...biz,
+                          currency: biz.currency || 'KES',
+                          receiptAddress: biz.receiptAddress || biz.address,
+                          receiptPhone: biz.receiptPhone || biz.phone,
+                          receiptShowTaxBreakdown: Boolean(biz.receiptShowTaxBreakdown && biz.vatEnabled !== false),
+                          receiptShowServedBy: biz.receiptShowServedBy !== false,
+                          receiptShowDateTime: biz.receiptShowDateTime !== false,
+                        }}
+                        className="max-w-[320px] mx-auto"
+                      />
+                    </div>
                   </div>
                 </div>
                 <SaveBar saving={saving} onSave={saveBiz} />
@@ -1157,19 +1223,19 @@ export default function Settings() {
                   <div className="space-y-[16px] max-w-sm">
                     <div><label className="label">Receipt Prefix</label>
                       <input value={biz.receiptPrefix} onChange={e => sb('receiptPrefix', e.target.value)} className="input font-mono tabular-nums" placeholder="POS" />
-                      <p className="text-[14px] text-on-surface-variant/50 mt-[5px]">
+                      <p className="text-[13px] text-on-surface-variant/50 mt-[5px]">
                         Receipts will be: <span className="font-mono tabular-nums font-bold">{biz.receiptPrefix}-00042</span>
                       </p>
                     </div>
                     <div><label className="label">Next Receipt Number</label>
                       <input type="number" min="1" value={biz.receiptNextNum} onChange={e => sb('receiptNextNum', Number(e.target.value))} className="input font-mono tabular-nums w-40" />
-                      <p className="text-[14px] text-on-surface-variant/50 mt-[5px]">
+                      <p className="text-[13px] text-on-surface-variant/50 mt-[5px]">
                         Next: <span className="font-mono tabular-nums font-bold">{biz.receiptPrefix}-{String(biz.receiptNextNum).padStart(5,'0')}</span>
                       </p>
                     </div>
                     <div className="p-[12px] bg-amber-50 border border-amber-200/60 rounded-xl flex items-start gap-[8px]">
                       <span className="material-symbols-outlined icon-fill text-amber-500 flex-shrink-0 mt-[1px]" style={{fontSize:'15px'}}>warning</span>
-                      <p className="text-[15px] text-amber-800">Changing the next receipt number may create gaps in your records. Only change this if needed.</p>
+                      <p className="text-[13.5px] text-amber-800">Changing the next receipt number may create gaps in your records. Only change this if needed.</p>
                     </div>
                   </div>
                 </SectionCard>
@@ -1186,10 +1252,10 @@ export default function Settings() {
       {/* ── User modal ───────────────────────────────────────────────── */}
       {showUserModal && (
         <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowUserModal(false)}>
-          <div className="modal-panel max-w-md w-full p-[24px]">
+          <div className="modal-panel max-w-md w-full p-[24px]" role="dialog" aria-modal="true" aria-label={editUser ? 'Edit user' : 'Add user'}>
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[16px] font-bold text-on-surface">{editUser ? 'Edit User' : 'Add User'}</h3>
-              <button onClick={() => setShowUserModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
+              <h3 className="text-[14px] font-bold text-on-surface">{editUser ? 'Edit User' : 'Add User'}</h3>
+              <button type="button" onClick={() => setShowUserModal(false)} className="btn-icon" aria-label="Close"><span className="material-symbols-outlined">close</span></button>
             </div>
             <form onSubmit={handleSaveUser} className="space-y-[14px]">
               <div><label className="label">Full Name</label><input required value={userForm.name} onChange={e => su('name',e.target.value)} className="input" /></div>
@@ -1216,10 +1282,10 @@ export default function Settings() {
       {/* ── Location modal ────────────────────────────────────────────── */}
       {showLocModal && (
         <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowLocModal(false)}>
-          <div className="modal-panel max-w-md w-full p-[24px]">
+          <div className="modal-panel max-w-md w-full p-[24px]" role="dialog" aria-modal="true" aria-label={editLoc ? 'Edit branch' : 'Add branch'}>
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[16px] font-bold text-on-surface">{editLoc ? 'Edit Branch' : 'Add Branch'}</h3>
-              <button onClick={() => setShowLocModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
+              <h3 className="text-[14px] font-bold text-on-surface">{editLoc ? 'Edit Branch' : 'Add Branch'}</h3>
+              <button type="button" onClick={() => setShowLocModal(false)} className="btn-icon" aria-label="Close"><span className="material-symbols-outlined">close</span></button>
             </div>
             <div className="space-y-[14px]">
               <div><label className="label">Branch Name</label>
@@ -1229,8 +1295,8 @@ export default function Settings() {
               <div><label className="label">Address</label><input value={locForm.address} onChange={e => setLocForm(p=>({...p,address:e.target.value}))} className="input" /></div>
               <div><label className="label">Phone</label><input value={locForm.phone} onChange={e => setLocForm(p=>({...p,phone:e.target.value}))} className="input" /></div>
               <div className="flex gap-[10px] pt-[6px]">
-                <button onClick={() => setShowLocModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
-                <button onClick={saveLoc} className="btn-primary flex-1 justify-center">{editLoc ? 'Update' : 'Add'} Branch</button>
+                <button type="button" onClick={() => setShowLocModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
+                <button type="button" onClick={saveLoc} className="btn-primary flex-1 justify-center">{editLoc ? 'Update' : 'Add'} Branch</button>
               </div>
             </div>
           </div>
@@ -1240,21 +1306,21 @@ export default function Settings() {
       {/* ── Payment account modal ─────────────────────────────────────── */}
       {showAccModal && (
         <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowAccModal(false)}>
-          <div className="modal-panel max-w-sm w-full p-[24px]">
+          <div className="modal-panel max-w-sm w-full p-[24px]" role="dialog" aria-modal="true" aria-label="Add payment account">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[16px] font-bold text-on-surface">Add Payment Account</h3>
-              <button onClick={() => setShowAccModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
+              <h3 className="text-[14px] font-bold text-on-surface">Add Payment Account</h3>
+              <button type="button" onClick={() => setShowAccModal(false)} className="btn-icon" aria-label="Close"><span className="material-symbols-outlined">close</span></button>
             </div>
             <div className="space-y-[14px]">
-              <div><label className="label">Account Name</label><input value={accForm.name} onChange={e => setAccForm(p=>({...p,name:e.target.value}))} className="input" placeholder="e.g. Main M-Pesa Till" /></div>
-              <div><label className="label">Type</label>
-                <select value={accForm.type} onChange={e => setAccForm(p=>({...p,type:e.target.value}))} className="input">
+              <div><label className="label" htmlFor="payment-account-name">Account Name</label><input id="payment-account-name" value={accForm.name} onChange={e => setAccForm(p=>({...p,name:e.target.value}))} className="input" placeholder="e.g. Main M-Pesa Till" /></div>
+              <div><label className="label" htmlFor="payment-account-type">Type</label>
+                <select id="payment-account-type" value={accForm.type} onChange={e => setAccForm(p=>({...p,type:e.target.value}))} className="input">
                   <option value="cash">Cash</option><option value="mpesa">M-Pesa</option><option value="card">Card</option><option value="bank">Bank</option>
                 </select></div>
-              <div><label className="label">Account / Till Number</label><input value={accForm.number} onChange={e => setAccForm(p=>({...p,number:e.target.value}))} className="input font-mono tabular-nums" placeholder="Optional" /></div>
+              <div><label className="label" htmlFor="payment-account-number">Account / Till Number</label><input id="payment-account-number" value={accForm.number} onChange={e => setAccForm(p=>({...p,number:e.target.value}))} className="input font-mono tabular-nums" placeholder="Optional" /></div>
               <div className="flex gap-[10px] pt-[6px]">
-                <button onClick={() => setShowAccModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
-                <button onClick={saveAccount} className="btn-primary flex-1 justify-center">Add Account</button>
+                <button type="button" onClick={() => setShowAccModal(false)} className="btn-secondary flex-1 justify-center">Cancel</button>
+                <button type="button" onClick={saveAccount} className="btn-primary flex-1 justify-center">Add Account</button>
               </div>
             </div>
           </div>

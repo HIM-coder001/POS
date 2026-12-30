@@ -96,9 +96,9 @@ export default function Profile() {
               <div className="w-[80px] h-[80px] rounded-2xl overflow-hidden bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center shadow-sm ring-2 ring-primary/20">
                 {avatar
                   ? <img src={avatar} alt="avatar" className="w-full h-full object-cover" />
-                  : <span className="text-on-primary font-black text-[32px]">{initials}</span>}
+                  : <span className="text-on-primary font-black text-[28px]">{initials}</span>}
               </div>
-              <label className={`inline-flex items-center gap-[4px] text-[14px] font-semibold text-primary bg-primary/[0.07] hover:bg-primary/[0.12] px-[10px] py-[5px] rounded-lg cursor-pointer transition-colors ${avatarUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+              <label className={`inline-flex items-center gap-[4px] text-[13px] font-semibold text-primary bg-primary/[0.07] hover:bg-primary/[0.12] px-[10px] py-[5px] rounded-lg cursor-pointer transition-colors ${avatarUploading ? 'opacity-50 pointer-events-none' : ''}`}>
                 <span className="material-symbols-outlined" style={{fontSize: '15px'}}>
                   {avatarUploading ? 'progress_activity' : 'photo_camera'}
                 </span>
@@ -107,7 +107,7 @@ export default function Profile() {
               </label>
               {avatar && (
                 <button type="button" onClick={() => setAvatar('')}
-                  className="text-[14px] text-error hover:underline">
+                  className="text-[13px] text-error hover:underline">
                   Remove
                 </button>
               )}
@@ -115,13 +115,13 @@ export default function Profile() {
 
             {/* Info */}
             <div className="w-full min-w-0 pt-[8px] border-t border-black/[0.05]">
-              <h2 className="text-[18px] font-bold text-on-surface leading-tight truncate">{user?.name}</h2>
-              <p className="text-[16px] text-on-surface-variant/60 font-mono tabular-nums mt-[2px] truncate">{user?.email}</p>
+              <h2 className="text-[16px] font-bold text-on-surface leading-tight truncate">{user?.name}</h2>
+              <p className="text-[14px] text-on-surface-variant/60 font-mono tabular-nums mt-[2px] truncate">{user?.email}</p>
               <div className="flex items-center justify-center gap-[8px] mt-[16px] flex-wrap">
                 <span className={`badge ${ROLE_STYLE[user?.role] || 'badge-gray'}`}>{user?.role}</span>
                 <span className="badge badge-green">Active</span>
                 {user?.branch && (
-                  <span className="inline-flex items-center justify-center w-full mt-[8px] gap-[4px] text-[14px] text-on-surface-variant/60">
+                  <span className="inline-flex items-center justify-center w-full mt-[8px] gap-[4px] text-[13px] text-on-surface-variant/60">
                     <span className="material-symbols-outlined" style={{fontSize: '15px'}}>location_on</span>
                     {user.branch}
                   </span>
@@ -134,7 +134,7 @@ export default function Profile() {
 
         {/* Edit form */}
         <div className="card p-6">
-          <h3 className="text-[16px] font-bold text-on-surface mb-5">Update Details</h3>
+          <h3 className="text-[14px] font-bold text-on-surface mb-5">Update Details</h3>
           <form onSubmit={handleSubmit} className="space-y-[16px]">
 
             {/* Name + Email */}
@@ -168,8 +168,8 @@ export default function Profile() {
 
             {/* Divider */}
             <div className="border-t border-black/[0.06] pt-[16px]">
-              <p className="text-[15px] font-bold text-on-surface mb-[4px]">Change Password</p>
-              <p className="text-[15px] text-on-surface-variant/55 mb-[14px]">Leave blank to keep your current password.</p>
+              <p className="text-[13.5px] font-bold text-on-surface mb-[4px]">Change Password</p>
+              <p className="text-[13.5px] text-on-surface-variant/55 mb-[14px]">Leave blank to keep your current password.</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-[14px]">
                 <div>
                   <label className="label">New Password</label>
@@ -196,7 +196,7 @@ export default function Profile() {
             </div>
           </form>
           <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div><p className="text-[15px] font-bold text-on-surface">Remembered device</p><p className="mt-1 text-[15px] leading-5 text-on-surface-variant">Remove this browser from trusted devices. You’ll need an email code at your next sign in.</p></div>
+            <div><p className="text-[13.5px] font-bold text-on-surface">Remembered device</p><p className="mt-1 text-[13.5px] leading-5 text-on-surface-variant">Remove this browser from trusted devices. You’ll need an email code at your next sign in.</p></div>
             <button type="button" onClick={forgetThisDevice} disabled={forgettingDevice} className="btn-secondary shrink-0 justify-center">{forgettingDevice ? 'Updating…' : 'Forget this device'}</button>
           </div>
         </div>

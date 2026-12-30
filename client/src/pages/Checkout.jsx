@@ -1131,11 +1131,11 @@ export default function Checkout() {
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Scan barcode or enter SKU / Product ID…"
-                className="input pl-10 w-full font-mono text-[15px]" />
+                className="input pl-10 w-full font-mono text-[13.5px]" />
               {search && (
                 <button onClick={() => { setSearch(''); searchRef.current?.focus(); }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface">
-                  <span className="material-symbols-outlined text-[15px]">close</span>
+                  <span className="material-symbols-outlined text-[13.5px]">close</span>
                 </button>
               )}
             </div>
@@ -1143,7 +1143,7 @@ export default function Checkout() {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-[15px] font-bold rounded-xl shrink-0 h-11 border border-line hover:border-primary/40 transition-all active:scale-95 shadow-sm"
+              className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-[13.5px] font-bold rounded-xl shrink-0 h-11 border border-line hover:border-primary/40 transition-all active:scale-95 shadow-sm"
               title="Emulate Barcode Scanner with sound"
             >
               <span className="material-symbols-outlined text-primary text-lg">barcode_scanner</span>
@@ -1153,7 +1153,7 @@ export default function Checkout() {
 
           {/* Scan feedback banner */}
           {lastScanned && (
-            <div className={`absolute left-1/2 -translate-x-1/2 top-[4.5rem] z-50 flex items-center gap-[10px] px-[16px] py-[10px] rounded-2xl shadow-overlay animate-scale-in text-[16px] font-semibold
+            <div className={`absolute left-1/2 -translate-x-1/2 top-[4.5rem] z-50 flex items-center gap-[10px] px-[16px] py-[10px] rounded-2xl shadow-overlay animate-scale-in text-[14px] font-semibold
               ${lastScanned.status === 'added'       ? 'bg-emerald-600 text-white'
               : lastScanned.status === 'out_of_stock' ? 'bg-amber-500 text-white'
               : 'bg-error text-white'}`}>
@@ -1168,14 +1168,14 @@ export default function Checkout() {
                   : `Not found: ${lastScanned.name}`}
               </span>
               {lastScanned.status === 'added' && lastScanned.matchedBy && (
-                <span className="text-[14px] opacity-70 font-normal ml-[2px]">via {lastScanned.matchedBy}</span>
+                <span className="text-[13px] opacity-70 font-normal ml-[2px]">via {lastScanned.matchedBy}</span>
               )}
             </div>
           )}
 
           <div className="flex items-center gap-sm ml-lg">
             <span className="hidden lg:block text-body-sm text-on-surface-variant">{user?.name} · {user?.branch}</span>
-            <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[15px]">{user?.name?.[0]}</div>
+            <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[13.5px]">{user?.name?.[0]}</div>
           </div>
         </header>
 
@@ -1220,10 +1220,10 @@ export default function Checkout() {
             </div>
 
             {/* Keyboard shortcuts hint */}
-            <div className="flex items-center gap-[12px] text-[14px] text-on-surface-variant/40 flex-wrap">
+            <div className="flex items-center gap-[12px] text-[13px] text-on-surface-variant/40 flex-wrap">
               {[['F1','Search'],['F2','Hold Sale'],['F3','Favourites'],['F10','Checkout'],['Esc','Close']].map(([k,l])=>(
                 <span key={k} className="flex items-center gap-[4px]">
-                  <kbd className="px-[5px] py-[1px] rounded border border-black/[0.10] bg-surface-container-low font-mono text-[14px]">{k}</kbd>
+                  <kbd className="px-[5px] py-[1px] rounded border border-black/[0.10] bg-surface-container-low font-mono text-[13px]">{k}</kbd>
                   {l}
                 </span>
               ))}
@@ -1243,7 +1243,7 @@ export default function Checkout() {
                       onClick={e => { e.stopPropagation(); toggleFav(p._id); }}
                       title={favIds.includes(p._id) ? 'Remove from favourites' : 'Add to favourites'}
                       className="absolute top-[6px] right-[6px] z-10 w-7 h-7 rounded-full bg-surface/80 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-surface transition-all">
-                      <span className={`material-symbols-outlined text-[15px] ${favIds.includes(p._id) ? 'icon-fill text-amber-500' : 'text-on-surface-variant/50'}`}
+                      <span className={`material-symbols-outlined text-[13.5px] ${favIds.includes(p._id) ? 'icon-fill text-amber-500' : 'text-on-surface-variant/50'}`}
                         style={{fontSize:'16px'}}>star</span>
                     </button>
                     <div className="relative h-36 overflow-hidden bg-surface-container">
@@ -1271,7 +1271,7 @@ export default function Checkout() {
                     </div>
                     <div className="p-md flex flex-col flex-1">
                       <div className="flex items-center justify-between gap-1 mb-unit">
-                        <p className="text-[15px] text-on-surface-variant uppercase tracking-wider">{p.category}</p>
+                        <p className="text-[13.5px] text-on-surface-variant uppercase tracking-wider">{p.category}</p>
                         <div className="flex items-center gap-1">
                           {serialsEnabled && p.trackSerials === true && (
                             <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-primary">SN</span>
@@ -1307,7 +1307,7 @@ export default function Checkout() {
               style={{ background: 'var(--color-surface-low)' }}>
               <div>
                 <h2 className="text-title-md font-bold text-primary">Current Cart</h2>
-                <p className="text-[15px] text-on-surface-variant mt-0.5">{items.length} item{items.length !== 1 ? 's' : ''}</p>
+                <p className="text-[13.5px] text-on-surface-variant mt-0.5">{items.length} item{items.length !== 1 ? 's' : ''}</p>
               </div>
               <div className="flex items-center gap-xs">
                 {/* Hold current sale button */}
@@ -1351,20 +1351,20 @@ export default function Checkout() {
                 <div className="relative">
                   <div className="flex gap-xs">
                     <div className="relative flex-1">
-                      <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[15px]">person_search</span>
+                      <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[13.5px]">person_search</span>
                       <input
                         type="text"
                         placeholder="Link customer..."
                         value={customerSearch}
                         onChange={e => setCustomerSearch(e.target.value)}
-                        className="input pl-8 text-[15px] h-8"
+                        className="input pl-8 text-[13.5px] h-8"
                       />
                       {customerSearch && (
                         <button
                           onClick={() => setCustomerSearch('')}
                           className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
                         >
-                          <span className="material-symbols-outlined text-[15px]">close</span>
+                          <span className="material-symbols-outlined text-[13.5px]">close</span>
                         </button>
                       )}
                     </div>
@@ -1373,7 +1373,7 @@ export default function Checkout() {
                       title="Add new customer"
                       className="p-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg flex items-center justify-center"
                     >
-                      <span className="material-symbols-outlined text-[15px] font-bold">person_add</span>
+                      <span className="material-symbols-outlined text-[13.5px] font-bold">person_add</span>
                     </button>
                   </div>
 
@@ -1391,10 +1391,10 @@ export default function Checkout() {
                             className="px-3 py-2 hover:bg-surface-container-high cursor-pointer flex justify-between items-center border-b border-outline-variant/30 last:border-0"
                           >
                             <div>
-                              <p className="text-[15px] font-semibold text-on-surface">{c.name}</p>
-                              <p className="text-[14px] text-on-surface-variant font-mono">{c.phone}</p>
+                              <p className="text-[13.5px] font-semibold text-on-surface">{c.name}</p>
+                              <p className="text-[13px] text-on-surface-variant font-mono">{c.phone}</p>
                             </div>
-                            <span className={`text-[14px] px-2 py-0.5 rounded font-bold ${
+                            <span className={`text-[13px] px-2 py-0.5 rounded font-bold ${
                               c.tier === 'Platinum' ? 'bg-purple-100 text-purple-800' :
                               c.tier === 'Gold' ? 'bg-amber-100 text-amber-800' :
                               c.tier === 'Silver' ? 'bg-blue-100 text-blue-800' :
@@ -1403,7 +1403,7 @@ export default function Checkout() {
                           </div>
                         ))
                       ) : (
-                        <div className="p-3 text-center text-[15px] text-on-surface-variant">
+                        <div className="p-3 text-center text-[13.5px] text-on-surface-variant">
                           No customer found. <span className="text-primary font-bold cursor-pointer hover:underline" onClick={() => { setShowAddCustomerModal(true); setCustomerSearch(''); }}>Register New</span>
                         </div>
                       )}
@@ -1425,10 +1425,10 @@ export default function Checkout() {
                   
                   <div className="flex items-center gap-xs">
                     <span className="material-symbols-outlined text-primary text-base">account_circle</span>
-                    <span className="text-[15px] font-bold text-on-surface truncate pr-6">{selectedCustomer.name}</span>
+                    <span className="text-[13.5px] font-bold text-on-surface truncate pr-6">{selectedCustomer.name}</span>
                   </div>
                   
-                  <div className="flex justify-between items-center text-[14px] text-on-surface-variant font-mono mt-unit">
+                  <div className="flex justify-between items-center text-[13px] text-on-surface-variant font-mono mt-unit">
                     <span>{selectedCustomer.phone}</span>
                     <span className={`px-1.5 py-0.5 rounded font-bold ${
                       selectedCustomer.tier === 'Platinum' ? 'bg-purple-100 text-purple-800' :
@@ -1446,12 +1446,12 @@ export default function Checkout() {
                         onChange={e => setPointsRedemptionApplied(e.target.checked)}
                         className="rounded border-outline text-primary focus:ring-primary/20"
                       />
-                      <span className="text-[14px] text-on-surface-variant font-medium">
+                      <span className="text-[13px] text-on-surface-variant font-medium">
                         Redeem {Math.min(selectedCustomer.loyaltyPoints, Math.floor(grossBeforePoints))} points (Save {fmt(Math.min(selectedCustomer.loyaltyPoints, Math.floor(grossBeforePoints)))})
                       </span>
                     </label>
                   ) : (
-                    <div className="text-[14px] text-primary font-medium mt-xs pt-xs border-t border-outline-variant/30">
+                    <div className="text-[13px] text-primary font-medium mt-xs pt-xs border-t border-outline-variant/30">
                       Will earn {Math.floor(finalGrandTotal / 10)} loyalty points
                     </div>
                   )}
@@ -1479,8 +1479,8 @@ export default function Checkout() {
               {items.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-on-surface-variant gap-3 py-12">
                   <span className="material-symbols-outlined text-5xl opacity-25">shopping_cart</span>
-                  <p className="text-[15px] font-medium">Cart is empty</p>
-                  <p className="text-[15px] text-center opacity-60 max-w-[160px]">Click a product to add it here</p>
+                  <p className="text-[13.5px] font-medium">Cart is empty</p>
+                  <p className="text-[13.5px] text-center opacity-60 max-w-[160px]">Click a product to add it here</p>
                 </div>
               ) : items.map(item => {
                 const { unitPrice: cartUnitPrice, tier: cartWholesaleTier } = wholesaleUnitPrice(item, wholesaleEnabled);
@@ -1500,12 +1500,12 @@ export default function Checkout() {
                   </div>
                   {/* Name + price */}
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-[15px] font-semibold text-on-surface truncate leading-tight">{item.name}</h4>
+                    <h4 className="text-[13.5px] font-semibold text-on-surface truncate leading-tight">{item.name}</h4>
                     {item.variantLabel && (
                       <p className="text-[12px] text-muted truncate leading-tight">{item.variantLabel}</p>
                     )}
                     <div className="flex items-center gap-[6px] mt-0.5">
-                      <p className="text-[15px] text-on-surface-variant font-mono tabular-nums">
+                      <p className="text-[13.5px] text-on-surface-variant font-mono tabular-nums">
                         {fmt(cartUnitPrice)}{bulkLine && item.bulkUnitName ? ` / ${item.bulkUnitName}` : ''}
                       </p>
                       {cartWholesaleTier && (
@@ -1540,7 +1540,7 @@ export default function Checkout() {
                         </span>
                       )}
                       {atMax && (
-                        <span className="text-[14px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
+                        <span className="text-[13px] font-bold text-amber-600 bg-amber-50 px-[5px] py-[1px] rounded-full">Max</span>
                       )}
                     </div>
                     {bulkLine && item.bulkIsPack && (
@@ -1553,7 +1553,7 @@ export default function Checkout() {
                   <div className="flex items-center gap-1 bg-surface-container rounded-lg p-1 flex-shrink-0">
                     <button
                       onClick={() => item.quantity > 1 ? updateQty(item._id, round2(item.quantity - 1)) : removeItem(item._id)}
-                      className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[15px] font-bold leading-none">
+                      className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[13.5px] font-bold leading-none">
                       −
                     </button>
                     {bulkLine && !item.bulkIsPack ? (
@@ -1566,10 +1566,10 @@ export default function Checkout() {
                         value={qtyDrafts[item._id] ?? item.quantity}
                         onChange={e => handleQtyInput(item, e.target.value)}
                         onBlur={() => clearQtyDraft(item._id)}
-                        className="w-12 bg-surface text-center text-[14px] font-bold tabular-nums text-on-surface rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
+                        className="w-12 bg-surface text-center text-[13px] font-bold tabular-nums text-on-surface rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
                       />
                     ) : (
-                      <span className="min-w-6 px-1 text-center text-[15px] font-bold tabular-nums text-on-surface leading-none">
+                      <span className="min-w-6 px-1 text-center text-[13.5px] font-bold tabular-nums text-on-surface leading-none">
                         {item.quantity}
                         {bulkLine && item.bulkUnitName && (
                           <span className="block text-[11px] font-medium text-muted leading-tight">{item.bulkUnitName}</span>
@@ -1580,12 +1580,12 @@ export default function Checkout() {
                       onClick={() => updateQty(item._id, item.quantity + 1)}
                       disabled={atMax}
                       title={atMax ? `Max stock: ${formatBulkQuantity(maxQty)}${item.bulkUnitName ? ` ${item.bulkUnitName}` : ''}` : ''}
-                      className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[15px] font-bold leading-none disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:hover:text-primary">
+                      className="w-6 h-6 flex items-center justify-center rounded-md bg-surface text-primary hover:bg-primary hover:text-on-primary transition-all text-[13.5px] font-bold leading-none disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:hover:text-primary">
                       +
                     </button>
                   </div>
                   {/* Line total */}
-                  <p className="text-[15px] font-mono tabular-nums font-bold text-primary w-20 text-right flex-shrink-0">
+                  <p className="text-[13.5px] font-mono tabular-nums font-bold text-primary w-20 text-right flex-shrink-0">
                     {fmt(round2(cartUnitPrice * item.quantity))}
                   </p>
                 </div>
@@ -1604,37 +1604,37 @@ export default function Checkout() {
                     onChange={e => setDiscount(Number(e.target.value))}
                     disabled={settings?.allowDiscounts === false}
                     placeholder={settings?.allowDiscounts === false ? 'Discounts disabled' : 'Discount (KES)'}
-                    className="input pl-9 text-[15px] tabular-nums h-9 disabled:opacity-50" />
+                    className="input pl-9 text-[13.5px] tabular-nums h-9 disabled:opacity-50" />
                 </div>
               </div>
 
               {/* Totals — compact, fixed rows */}
               <div className="px-4 pb-2 space-y-[5px]">
                 {settings?.vatEnabled !== false && (
-                  <div className="flex justify-between text-[15px] text-on-surface-variant">
+                  <div className="flex justify-between text-[13.5px] text-on-surface-variant">
                     <span>VAT ({vatRate}%)</span>
                     <span className="font-mono tabular-nums font-medium">{fmt(vatAmount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-[15px] text-on-surface-variant">
+                <div className="flex justify-between text-[13.5px] text-on-surface-variant">
                   <span>Subtotal</span>
                   <span className="font-mono tabular-nums font-medium">{fmt(subtotal)}</span>
                 </div>
                 {discount > 0 && (
-                  <div className="flex justify-between text-[15px] text-tertiary">
+                  <div className="flex justify-between text-[13.5px] text-tertiary">
                     <span>Discount</span>
                     <span className="font-mono tabular-nums font-medium">− {fmt(discount)}</span>
                   </div>
                 )}
                 {maxPointsToRedeem > 0 && (
-                  <div className="flex justify-between text-[15px] text-purple-600 font-bold">
+                  <div className="flex justify-between text-[13.5px] text-purple-600 font-bold">
                     <span>Points Redeemed</span>
                     <span className="font-mono tabular-nums font-medium">− {fmt(maxPointsToRedeem)}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center pt-[6px] border-t border-outline-variant">
-                  <span className="font-bold text-on-surface text-[16px]">Grand Total</span>
-                  <span className="font-mono tabular-nums text-primary text-[17px] font-bold">{fmt(finalGrandTotal)}</span>
+                  <span className="font-bold text-on-surface text-[14px]">Grand Total</span>
+                  <span className="font-mono tabular-nums text-primary text-[15px] font-bold">{fmt(finalGrandTotal)}</span>
                 </div>
               </div>
 
@@ -1656,7 +1656,7 @@ export default function Checkout() {
                   className="w-full flex items-center justify-center gap-2 py-3.5 bg-primary text-on-primary rounded-xl shadow-md hover:brightness-110 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
                 >
                   <span className="material-symbols-outlined text-lg">shopping_cart_checkout</span>
-                  <span className="font-bold uppercase tracking-wider text-[15px]">Proceed to Payment</span>
+                  <span className="font-bold uppercase tracking-wider text-[13.5px]">Proceed to Payment</span>
                 </button>
               </div>
             </div>
@@ -1677,7 +1677,7 @@ export default function Checkout() {
                 <span className="material-symbols-outlined text-primary text-2xl">shopping_cart_checkout</span>
                 <div>
                   <h3 className="text-title-md font-bold text-on-surface">Checkout & Payment</h3>
-                  <p className="text-[15px] text-on-surface-variant">
+                  <p className="text-[13.5px] text-on-surface-variant">
                     {selectedCustomer ? `Customer: ${selectedCustomer.name} · ` : ''}Total Due: <strong className="text-primary font-mono tabular-nums">{fmt(finalGrandTotal)}</strong>
                   </p>
                 </div>
@@ -1702,7 +1702,7 @@ export default function Checkout() {
                       setSaleError('');
                       setActivePaymentMethod(method.id);
                     }}
-                    className={`flex items-center gap-[8px] px-[12px] py-[10px] rounded-xl text-[16px] font-semibold whitespace-nowrap transition-all w-full flex-shrink-0
+                    className={`flex items-center gap-[8px] px-[12px] py-[10px] rounded-xl text-[14px] font-semibold whitespace-nowrap transition-all w-full flex-shrink-0
                       ${activePaymentMethod === method.id
                         ? 'bg-primary text-on-primary shadow-sm'
                         : 'text-on-surface-variant hover:bg-primary hover:text-on-primary'}`}
@@ -1715,7 +1715,7 @@ export default function Checkout() {
                   </button>
                 ))}
                 {enabledMethods.length === 0 && (
-                  <p className="text-[15px] text-on-surface-variant/60 p-[12px] text-center">
+                  <p className="text-[13.5px] text-on-surface-variant/60 p-[12px] text-center">
                     No payment methods enabled. Check Settings → Payment Gateways.
                   </p>
                 )}
@@ -1729,7 +1729,7 @@ export default function Checkout() {
                     <div data-testid="age-verification-card" className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h4 className="text-[15px] font-bold text-ink">Age verification ({MIN_AGE_YEARS}+)</h4>
+                          <h4 className="text-[13.5px] font-bold text-ink">Age verification ({MIN_AGE_YEARS}+)</h4>
                           <p className="mt-0.5 text-[13px] text-muted">
                             Restricted items: {ageRestrictedItemNames}
                           </p>
@@ -1818,7 +1818,7 @@ export default function Checkout() {
                     <div className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h4 className="text-[15px] font-bold text-ink">Prescription details</h4>
+                          <h4 className="text-[13.5px] font-bold text-ink">Prescription details</h4>
                           <p className="mt-0.5 text-[13px] text-muted">
                             Required to dispense: {prescriptionItemNames}
                           </p>
@@ -1880,7 +1880,7 @@ export default function Checkout() {
                     <div data-testid="serial-capture-card" className="mb-3 rounded-xl border border-line bg-surface-low p-4 space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h4 className="text-[15px] font-bold text-ink">Serial / IMEI numbers</h4>
+                          <h4 className="text-[13.5px] font-bold text-ink">Serial / IMEI numbers</h4>
                           <p className="mt-0.5 text-[13px] text-muted">
                             Assign one registered in-stock serial to each unit being sold.
                           </p>
@@ -1896,7 +1896,7 @@ export default function Checkout() {
                           <div key={item._id} data-testid={`serial-item-${item._id}`} className="rounded-lg border border-line bg-surface p-3 space-y-2">
                             <div className="flex items-center justify-between gap-2">
                               <div>
-                                <p className="text-[14px] font-semibold text-ink">{item.name}</p>
+                                <p className="text-[13px] font-semibold text-ink">{item.name}</p>
                                 <p className="text-[12px] text-muted">Qty {item.quantity} · {drafts.length}/{item.quantity} serial(s) added</p>
                               </div>
                               {issue ? (
@@ -2029,7 +2029,7 @@ export default function Checkout() {
                         className="btn-primary flex-1 justify-center"
                       >
                         {completingLoading ? (
-                          <span className="material-symbols-outlined animate-spin text-[15px]">progress_activity</span>
+                          <span className="material-symbols-outlined animate-spin text-[13.5px]">progress_activity</span>
                         ) : (
                           'Complete Split Sale'
                         )}
@@ -2051,7 +2051,7 @@ export default function Checkout() {
                         className="btn-primary flex-1 justify-center"
                       >
                         {completingLoading ? (
-                          <span className="material-symbols-outlined animate-spin text-[15px]">progress_activity</span>
+                          <span className="material-symbols-outlined animate-spin text-[13.5px]">progress_activity</span>
                         ) : (
                           'Complete Sale'
                         )}
@@ -2081,9 +2081,9 @@ export default function Checkout() {
               className="input"
             />
             {variantPicker.loading ? (
-              <p className="py-6 text-center text-[14px] text-muted">Loading variants…</p>
+              <p className="py-6 text-center text-[13px] text-muted">Loading variants…</p>
             ) : pickerVariants.length === 0 ? (
-              <p className="py-6 text-center text-[14px] text-muted">
+              <p className="py-6 text-center text-[13px] text-muted">
                 {variantPicker.variants.length === 0
                   ? 'No variants available for this product.'
                   : 'No variants match your search.'}
@@ -2102,12 +2102,12 @@ export default function Checkout() {
                       className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-semibold text-ink">{variant.label}</span>
+                        <span className="block truncate text-[13px] font-semibold text-ink">{variant.label}</span>
                         <span className="block truncate text-[12px] text-muted">
                           {variant.sku || 'No SKU'} · {outOfStock ? 'Out of stock' : `${Number(variant.stock) || 0} in stock`}
                         </span>
                       </span>
-                      <span className="shrink-0 font-mono text-[14px] font-bold text-primary">{fmt(variant.price)}</span>
+                      <span className="shrink-0 font-mono text-[13px] font-bold text-primary">{fmt(variant.price)}</span>
                     </button>
                   );
                 })}
@@ -2143,7 +2143,7 @@ export default function Checkout() {
                       className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-semibold text-ink">
+                        <span className="block truncate text-[13px] font-semibold text-ink">
                           {unit.isBase ? `${baseUnit} (base unit)` : unit.name}
                         </span>
                         <span className="block truncate text-[12px] text-muted">
@@ -2156,7 +2156,7 @@ export default function Checkout() {
                             : `${formatBulkQuantity(maxQty)} ${unit.isBase ? baseUnit : unit.name} available`}
                         </span>
                       </span>
-                      <span className="shrink-0 font-mono text-[14px] font-bold text-primary">
+                      <span className="shrink-0 font-mono text-[13px] font-bold text-primary">
                         {fmt(unit.price)}{unit.isBase ? '' : ` / ${unit.name}`}
                       </span>
                     </button>
@@ -2227,7 +2227,7 @@ export default function Checkout() {
                 <span className="material-symbols-outlined text-primary text-2xl">bookmark_manager</span>
                 <div>
                   <h3 className="text-title-md font-bold text-on-surface">Held Sales ({heldSales.length})</h3>
-                  <p className="text-[15px] text-on-surface-variant">Parked sales queue</p>
+                  <p className="text-[13.5px] text-on-surface-variant">Parked sales queue</p>
                 </div>
               </div>
               <button onClick={() => setShowHeldSalesDrawer(false)} className="text-outline hover:text-primary p-sm">
@@ -2246,8 +2246,8 @@ export default function Checkout() {
                   <div key={sale.id} className="p-md bg-surface-container-low border border-outline-variant rounded-xl flex flex-col gap-sm hover:border-primary/50 transition-all">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h4 className="text-[15px] font-bold text-on-surface">{sale.customerName}</h4>
-                        <p className="text-[14px] text-on-surface-variant">{new Date(sale.createdAt).toLocaleString('en-KE')}</p>
+                        <h4 className="text-[13.5px] font-bold text-on-surface">{sale.customerName}</h4>
+                        <p className="text-[13px] text-on-surface-variant">{new Date(sale.createdAt).toLocaleString('en-KE')}</p>
                       </div>
                       <div className="flex gap-xs">
                         <button 
@@ -2259,8 +2259,8 @@ export default function Checkout() {
                             setShowHeldSalesDrawer(false);
                             toast.success('Sale resumed');
                           }}
-                          className="px-3 py-1.5 bg-primary text-on-primary rounded-lg text-[15px] font-bold flex items-center gap-xs hover:bg-primary-hover active:scale-95 transition-all">
-                          <span className="material-symbols-outlined text-[15px]">play_arrow</span> Resume
+                          className="px-3 py-1.5 bg-primary text-on-primary rounded-lg text-[13.5px] font-bold flex items-center gap-xs hover:bg-primary-hover active:scale-95 transition-all">
+                          <span className="material-symbols-outlined text-[13.5px]">play_arrow</span> Resume
                         </button>
                         <button 
                           onClick={() => {
@@ -2271,16 +2271,16 @@ export default function Checkout() {
                           }}
                           className="p-1.5 bg-error-container/10 text-error hover:bg-error-container/20 rounded-lg flex items-center justify-center active:scale-95 transition-all"
                           title="Delete held sale">
-                          <span className="material-symbols-outlined text-[15px]">delete</span>
+                          <span className="material-symbols-outlined text-[13.5px]">delete</span>
                         </button>
                       </div>
                     </div>
                     
                     <div className="border-t border-outline-variant/30 pt-xs">
-                      <p className="text-[14px] font-medium text-on-surface-variant">Items:</p>
+                      <p className="text-[13px] font-medium text-on-surface-variant">Items:</p>
                       <div className="max-h-24 overflow-y-auto space-y-1 mt-1 pr-1">
                         {sale.items.map(item => (
-                          <div key={item._id} className="flex justify-between text-[14px] font-mono tabular-nums text-on-surface-variant">
+                          <div key={item._id} className="flex justify-between text-[13px] font-mono tabular-nums text-on-surface-variant">
                             <span className="truncate max-w-[200px]">
                               {item.name} x{formatBulkQuantity(item.quantity)}{item.bulkUnitName ? ` ${item.bulkUnitName}` : ''}
                             </span>
@@ -2325,10 +2325,10 @@ export default function Checkout() {
                   <span className="material-symbols-outlined icon-fill" style={{ fontSize: '20px' }}>barcode_scanner</span>
                 </div>
                 <div>
-                  <h3 className="text-[16px] font-extrabold text-on-surface">Barcode Scanner Simulator</h3>
+                  <h3 className="text-[14px] font-extrabold text-on-surface">Barcode Scanner Simulator</h3>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <p className="text-[14px] font-medium text-emerald-600">Web Audio Synthesizer Beep Active</p>
+                    <p className="text-[13px] font-medium text-emerald-600">Web Audio Synthesizer Beep Active</p>
                   </div>
                 </div>
               </div>
@@ -2344,7 +2344,7 @@ export default function Checkout() {
 
             {/* Manual input simulation */}
             <div className="space-y-3 flex-shrink-0">
-              <label className="text-[15px] font-bold text-on-surface-variant uppercase tracking-wider block">
+              <label className="text-[13.5px] font-bold text-on-surface-variant uppercase tracking-wider block">
                 Simulate Laser Scanner
               </label>
               <form
@@ -2363,7 +2363,7 @@ export default function Checkout() {
                     value={simulatedBarcode}
                     onChange={(e) => setSimulatedBarcode(e.target.value)}
                     placeholder="Enter or paste barcode / SKU..."
-                    className="input pl-10 text-[15px] font-mono"
+                    className="input pl-10 text-[13.5px] font-mono"
                     autoFocus
                   />
                 </div>
@@ -2378,7 +2378,7 @@ export default function Checkout() {
 
               {/* Quick test buttons */}
               <div className="flex items-center gap-2 flex-wrap pt-1">
-                <span className="text-[14px] font-semibold text-on-surface-variant/70">Test Sounds:</span>
+                <span className="text-[13px] font-semibold text-on-surface-variant/70">Test Sounds:</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -2390,7 +2390,7 @@ export default function Checkout() {
                       toast.success('Two-tone success beep played!');
                     }
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[14px] font-bold bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>check_circle</span>
                   Valid Scan Sound
@@ -2398,7 +2398,7 @@ export default function Checkout() {
                 <button
                   type="button"
                   onClick={() => executeBarcodeScan('INVALID-CODE-999')}
-                  className="px-2.5 py-1 rounded-lg text-[14px] font-bold bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition-colors flex items-center gap-1"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>error</span>
                   Invalid Scan Sound
@@ -2414,7 +2414,7 @@ export default function Checkout() {
                       toast.error('Out of stock error buzz played!');
                     }
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[14px] font-bold bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors flex items-center gap-1"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>inventory_2</span>
                   Out-of-Stock Sound
@@ -2424,11 +2424,11 @@ export default function Checkout() {
 
             {/* Quick scan from current inventory */}
             <div className="flex-1 overflow-y-auto space-y-2 pt-2 border-t border-line/60 pr-1">
-              <p className="text-[14px] font-extrabold uppercase tracking-wider text-on-surface-variant/60 mb-2">
+              <p className="text-[13px] font-extrabold uppercase tracking-wider text-on-surface-variant/60 mb-2">
                 Click any product below to simulate immediate scan:
               </p>
               {products.length === 0 ? (
-                <div className="text-center py-8 text-on-surface-variant/40 text-[15px]">No products loaded</div>
+                <div className="text-center py-8 text-on-surface-variant/40 text-[13.5px]">No products loaded</div>
               ) : (
                 products.map((p) => (
                   <div
@@ -2441,17 +2441,17 @@ export default function Checkout() {
                         <span className="material-symbols-outlined text-outline" style={{ fontSize: '18px' }}>inventory_2</span>
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[15px] font-bold text-on-surface truncate group-hover:text-primary transition-colors">{p.name}</p>
-                        <p className="text-[14px] font-mono text-on-surface-variant/70 mt-0.5 truncate">
+                        <p className="text-[13.5px] font-bold text-on-surface truncate group-hover:text-primary transition-colors">{p.name}</p>
+                        <p className="text-[13px] font-mono text-on-surface-variant/70 mt-0.5 truncate">
                           Barcode: {p.barcode || p.sku || 'No code'} · Stock: {p.stock}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono tabular-nums text-[15px] font-bold text-primary">{fmt(p.price)}</span>
+                      <span className="font-mono tabular-nums text-[13.5px] font-bold text-primary">{fmt(p.price)}</span>
                       <button
                         type="button"
-                        className="px-2.5 py-1 rounded-lg text-[14px] font-bold bg-primary text-on-primary shadow-sm flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-primary text-on-primary shadow-sm flex items-center gap-1"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>barcode_scanner</span>
                         Scan
@@ -2467,7 +2467,7 @@ export default function Checkout() {
               <button
                 type="button"
                 onClick={() => { setShowScannerModal(false); setSimulatedBarcode(''); }}
-                className="btn-secondary px-5 py-2 text-[15px] font-bold"
+                className="btn-secondary px-5 py-2 text-[13.5px] font-bold"
               >
                 Done
               </button>

@@ -130,8 +130,8 @@ export default function Liquor() {
               <Wine className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-[20px] font-extrabold text-on-surface">Age-restricted sales</h1>
-              <p className="text-[15px] text-on-surface-variant/70 mt-0.5">
+              <h1 className="text-[18px] font-extrabold text-on-surface">Age-restricted sales</h1>
+              <p className="text-[13.5px] text-on-surface-variant/70 mt-0.5">
                 Restricted products require a customer with date of birth and national ID at checkout. Every verified sale is logged.
               </p>
             </div>
@@ -159,8 +159,8 @@ export default function Liquor() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-[17px] font-bold text-on-surface">Restricted products</h2>
-                <p className="text-[14px] text-muted">Mark products that can only be sold to verified customers aged {MIN_AGE_YEARS}+.</p>
+                <h2 className="text-[15px] font-bold text-on-surface">Restricted products</h2>
+                <p className="text-[13px] text-muted">Mark products that can only be sold to verified customers aged {MIN_AGE_YEARS}+.</p>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -188,7 +188,7 @@ export default function Liquor() {
               </div>
             ) : products.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[15px]">No products match this view.</p>
+                <p className="text-[13.5px]">No products match this view.</p>
               </div>
             ) : (
               <div className="divide-y divide-line/70">
@@ -198,24 +198,24 @@ export default function Liquor() {
                     <div key={product._id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-[15px] font-bold text-on-surface truncate">{product.name}</p>
+                          <p className="text-[13.5px] font-bold text-on-surface truncate">{product.name}</p>
                           {restricted && (
                             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-bold text-amber-800 ring-1 ring-inset ring-amber-500/20">
                               18+ restricted
                             </span>
                           )}
                         </div>
-                        <p className="text-[14px] text-muted font-mono mt-0.5">
+                        <p className="text-[13px] text-muted font-mono mt-0.5">
                           {[product.sku, product.category].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                       <div className="flex items-center gap-3 flex-shrink-0">
-                        <span className="text-[14px] text-muted tabular-nums">{fmt(product.price)}</span>
+                        <span className="text-[13px] text-muted tabular-nums">{fmt(product.price)}</span>
                         <button
                           type="button"
                           onClick={() => toggleRestriction(product)}
                           disabled={!canEdit || togglingId === product._id}
-                          className={restricted ? 'btn-secondary min-h-9 px-3 text-[14px]' : 'btn-primary min-h-9 px-3 text-[14px]'}
+                          className={restricted ? 'btn-secondary min-h-9 px-3 text-[13px]' : 'btn-primary min-h-9 px-3 text-[13px]'}
                           title={canEdit ? undefined : 'Requires product edit permission'}
                         >
                           {togglingId === product._id ? 'Saving…' : restricted ? 'Remove 18+' : 'Mark 18+'}
@@ -236,8 +236,8 @@ export default function Liquor() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-[17px] font-bold text-on-surface">Verification log</h2>
-                <p className="text-[14px] text-muted">Audit trail of verified age-restricted checkouts.</p>
+                <h2 className="text-[15px] font-bold text-on-surface">Verification log</h2>
+                <p className="text-[13px] text-muted">Audit trail of verified age-restricted checkouts.</p>
               </div>
               <input
                 aria-label="Search verifications"
@@ -254,11 +254,11 @@ export default function Liquor() {
               </div>
             ) : verifications.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[15px]">No age verification records yet.</p>
+                <p className="text-[13.5px]">No age verification records yet.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-[14px]">
+                <table className="w-full text-left text-[13px]">
                   <thead className="bg-surface-container-low text-muted uppercase text-[12px] tracking-wide">
                     <tr>
                       <th className="px-4 py-2.5 font-bold">Receipt</th>
@@ -302,14 +302,14 @@ export default function Liquor() {
             )}
 
             {pages > 1 && (
-              <div className="p-3 border-t border-line/70 flex items-center justify-between text-[14px] text-muted tabular-nums">
+              <div className="p-3 border-t border-line/70 flex items-center justify-between text-[13px] text-muted tabular-nums">
                 <span>Page {page} of {pages} · {total} verifications</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1}
-                    className="btn-secondary min-h-9 px-3 text-[14px]"
+                    className="btn-secondary min-h-9 px-3 text-[13px]"
                   >
                     Previous
                   </button>
@@ -317,7 +317,7 @@ export default function Liquor() {
                     type="button"
                     onClick={() => setPage((p) => Math.min(pages, p + 1))}
                     disabled={page >= pages}
-                    className="btn-secondary min-h-9 px-3 text-[14px]"
+                    className="btn-secondary min-h-9 px-3 text-[13px]"
                   >
                     Next
                   </button>

@@ -18,7 +18,7 @@ function SectionCard({ title, hint, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-        <h2 className="text-[16px] font-bold text-ink">{title}</h2>
+        <h2 className="text-[14px] font-bold text-ink">{title}</h2>
         {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
       </div>
       {children}
@@ -268,8 +268,8 @@ export default function Wholesale() {
     <PageLayout title="Wholesale Pricing" subtitle="Quantity price tiers and trade credit accounts">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Wholesale Pricing &amp; Credit</h1>
-          <p className="mt-1 text-[14px] text-muted">
+          <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Wholesale Pricing &amp; Credit</h1>
+          <p className="mt-1 text-[13px] text-muted">
             Set bulk price breaks per product and manage credit limits, balances and payments for trade customers.
           </p>
         </div>
@@ -329,7 +329,7 @@ export default function Wholesale() {
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-lg px-4 py-2 text-[14px] font-semibold transition-colors ${
+            className={`rounded-lg px-4 py-2 text-[13px] font-semibold transition-colors ${
               activeTab === tab.id ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
             }`}
           >
@@ -350,7 +350,7 @@ export default function Wholesale() {
             />
           </div>
           {loading ? (
-            <div className="p-8 text-center text-[14px] text-muted">Loading wholesale pricing…</div>
+            <div className="p-8 text-center text-[13px] text-muted">Loading wholesale pricing…</div>
           ) : filteredProducts.length === 0 ? (
             <EmptyState
               icon="local_offer"
@@ -359,7 +359,7 @@ export default function Wholesale() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-[14px]">
+              <table className="w-full min-w-[820px] text-left text-[13px]">
                 <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                   <tr>
                     <th className="px-5 py-2.5 font-bold">Product</th>
@@ -421,7 +421,7 @@ export default function Wholesale() {
             />
           </div>
           {loading ? (
-            <div className="p-8 text-center text-[14px] text-muted">Loading credit accounts…</div>
+            <div className="p-8 text-center text-[13px] text-muted">Loading credit accounts…</div>
           ) : filteredAccounts.length === 0 ? (
             <EmptyState
               icon="account_balance_wallet"
@@ -430,7 +430,7 @@ export default function Wholesale() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left text-[14px]">
+              <table className="w-full min-w-[900px] text-left text-[13px]">
                 <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                   <tr>
                     <th className="px-5 py-2.5 font-bold">Account</th>
@@ -506,7 +506,7 @@ export default function Wholesale() {
       >
         {tierProduct && (
           <form onSubmit={handleSaveTiers} noValidate className="space-y-4">
-            <p className="text-[14px] text-muted">
+            <p className="text-[13px] text-muted">
               Base price {formatKes(tierProduct.price)}. Each tier price replaces the unit price when the item quantity reaches its minimum.
             </p>
             <div className="space-y-2">
@@ -617,7 +617,7 @@ export default function Wholesale() {
       >
         {editAccountTarget && (
           <form onSubmit={handleEditAccount} noValidate className="space-y-4">
-            <label className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+            <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
               <input
                 type="checkbox"
                 checked={Boolean(editAccountForm.isWholesale)}
@@ -654,7 +654,7 @@ export default function Wholesale() {
       >
         {paymentTarget && (
           <form onSubmit={handleRecordPayment} noValidate className="space-y-4">
-            <p className="text-[14px] text-muted">
+            <p className="text-[13px] text-muted">
               Outstanding balance: <span className="font-mono font-semibold text-ink">{formatKes(paymentTarget.creditBalance)}</span>
             </p>
             <div>

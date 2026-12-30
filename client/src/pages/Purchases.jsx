@@ -241,9 +241,9 @@ export default function Purchases() {
           <div className="card p-5 sm:p-6">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
               <div>
-                <p className="text-[14px] uppercase tracking-[0.14em] text-on-surface-variant/55 font-bold">Purchase workspace</p>
-                <h2 className="text-[22px] font-extrabold text-on-surface mt-1">Supplier receiving and stock intake</h2>
-                <p className="text-[16px] text-on-surface-variant/65 mt-1.5 max-w-2xl">
+                <p className="text-[13px] uppercase tracking-[0.14em] text-on-surface-variant/55 font-bold">Purchase workspace</p>
+                <h2 className="text-[20px] font-extrabold text-on-surface mt-1">Supplier receiving and stock intake</h2>
+                <p className="text-[14px] text-on-surface-variant/65 mt-1.5 max-w-2xl">
                   Capture supplier details, line items, partial receipts, payment terms, and supporting documents in one flow.
                 </p>
               </div>
@@ -262,7 +262,7 @@ export default function Purchases() {
                     <span className="material-symbols-outlined text-primary">local_shipping</span>
                     <div>
                       <h3 className="font-bold text-on-surface">Supplier and document info</h3>
-                      <p className="text-[15px] text-on-surface-variant">Header details for the purchase order and receiving note.</p>
+                      <p className="text-[13.5px] text-on-surface-variant">Header details for the purchase order and receiving note.</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
@@ -274,7 +274,7 @@ export default function Purchases() {
                           <option key={supplier._id} value={supplier._id}>{supplier.name}</option>
                         ))}
                       </select>
-                      {selectedSupplier && <p className="text-[15px] text-on-surface-variant mt-unit">{selectedSupplier.phone || selectedSupplier.email || 'No contact details saved.'}</p>}
+                      {selectedSupplier && <p className="text-[13.5px] text-on-surface-variant mt-unit">{selectedSupplier.phone || selectedSupplier.email || 'No contact details saved.'}</p>}
                     </div>
                     <div>
                       <label className="label">Supplier Invoice #</label>
@@ -304,10 +304,10 @@ export default function Purchases() {
                     <span className="material-symbols-outlined text-primary">payments</span>
                     <div>
                       <h3 className="font-bold text-on-surface">Totals and payment</h3>
-                      <p className="text-[15px] text-on-surface-variant">Keep your supplier balance and stock cost accurate.</p>
+                      <p className="text-[13.5px] text-on-surface-variant">Keep your supplier balance and stock cost accurate.</p>
                     </div>
                   </div>
-                  <div className="space-y-sm text-[15px]">
+                  <div className="space-y-sm text-[13.5px]">
                     <div className="flex justify-between"><span className="text-on-surface-variant">Subtotal</span><span className="font-mono tabular-nums">{fmt(subtotal)}</span></div>
                     <div className="flex justify-between"><span className="text-on-surface-variant">Tax</span><span className="font-mono tabular-nums">{fmt(taxAmount)}</span></div>
                     <div className="flex justify-between"><span className="text-on-surface-variant">Shipping</span><span className="font-mono tabular-nums">{fmt(shippingCost)}</span></div>
@@ -350,7 +350,7 @@ export default function Purchases() {
                       <input type="date" className="input" value={form.dueDate} onChange={(e) => updateField('dueDate', e.target.value)} />
                     </div>
                   </div>
-                  <div className="rounded-xl bg-surface-container-low p-md text-[15px] space-y-xs">
+                  <div className="rounded-xl bg-surface-container-low p-md text-[13.5px] space-y-xs">
                     <div className="flex justify-between"><span>Balance Due</span><span className="font-mono tabular-nums font-bold">{fmt(balanceDue)}</span></div>
                     <div className="flex justify-between"><span>Warehouse</span><span className="font-medium">{form.warehouse || 'Not set'}</span></div>
                   </div>
@@ -363,7 +363,7 @@ export default function Purchases() {
                     <span className="material-symbols-outlined text-primary">receipt_long</span>
                     <div>
                       <h3 className="font-bold text-on-surface">Item entry</h3>
-                      <p className="text-[15px] text-on-surface-variant">Scan or search products, then capture ordered and received quantities.</p>
+                      <p className="text-[13.5px] text-on-surface-variant">Scan or search products, then capture ordered and received quantities.</p>
                     </div>
                   </div>
                   <button type="button" onClick={addLine} className="btn-secondary">
@@ -479,7 +479,7 @@ export default function Purchases() {
                         onChange={(e) => uploadAttachment(e.target.files?.[0])}
                         disabled={attachmentBusy}
                       />
-                      <p className="text-[15px] text-on-surface-variant mt-unit">Invoice photo, delivery note, or supplier receipt.</p>
+                      <p className="text-[13.5px] text-on-surface-variant mt-unit">Invoice photo, delivery note, or supplier receipt.</p>
                     </div>
                   </div>
                   {form.attachments.length > 0 && (
@@ -487,7 +487,7 @@ export default function Purchases() {
                       {form.attachments.map((attachment, index) => (
                         <a key={`${attachment.url}-${index}`} href={attachment.url} target="_blank" rel="noreferrer" className="rounded-xl border border-black/[0.06] p-sm flex items-center gap-sm hover:bg-black/[0.02]">
                           <span className="material-symbols-outlined text-primary">attach_file</span>
-                          <span className="text-[15px] truncate">{attachment.name}</span>
+                          <span className="text-[13.5px] truncate">{attachment.name}</span>
                         </a>
                       ))}
                     </div>
@@ -535,7 +535,7 @@ export default function Purchases() {
               </div>
 
               <div className="flex flex-col md:flex-row md:items-center md:justify-end gap-sm">
-                <div className="text-[15px] text-on-surface-variant md:mr-auto">
+                <div className="text-[13.5px] text-on-surface-variant md:mr-auto">
                   Balance due after this payment: <span className="font-mono tabular-nums font-bold text-on-surface">{fmt(balanceDue)}</span>
                 </div>
                 <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">
@@ -551,8 +551,8 @@ export default function Purchases() {
           <div className="card overflow-hidden">
             <div className="px-5 py-4 border-b border-line/70 flex items-center justify-between">
               <div>
-                <h3 className="text-[16px] font-bold text-on-surface">Recent purchases</h3>
-                <p className="text-[15px] text-on-surface-variant/55 mt-0.5">Supplier, date, status, and total cost overview.</p>
+                <h3 className="text-[14px] font-bold text-on-surface">Recent purchases</h3>
+                <p className="text-[13.5px] text-on-surface-variant/55 mt-0.5">Supplier, date, status, and total cost overview.</p>
               </div>
             </div>
             <div className="table-sticky overflow-auto max-h-[70vh]">
@@ -573,8 +573,8 @@ export default function Purchases() {
                     <SkeletonRows count={5} cols={7} />
                   ) : purchases.length ? purchases.map((purchase) => (
                     <tr key={purchase._id} className="table-row">
-                      <td className="px-lg py-md text-[15px] text-on-surface-variant">{purchase.purchaseDate ? new Date(purchase.purchaseDate).toLocaleDateString('en-KE') : '—'}</td>
-                      <td className="px-lg py-md font-mono tabular-nums text-[15px] text-primary font-semibold">{purchase.referenceNumber || purchase.supplierInvoiceNumber || '—'}</td>
+                      <td className="px-lg py-md text-[13.5px] text-on-surface-variant">{purchase.purchaseDate ? new Date(purchase.purchaseDate).toLocaleDateString('en-KE') : '—'}</td>
+                      <td className="px-lg py-md font-mono tabular-nums text-[13.5px] text-primary font-semibold">{purchase.referenceNumber || purchase.supplierInvoiceNumber || '—'}</td>
                       <td className="px-lg py-md font-semibold">{purchase.supplier?.name || '—'}</td>
                       <td className="px-lg py-md">
                         <span className="badge badge-green">{purchase.status || 'received'}</span>

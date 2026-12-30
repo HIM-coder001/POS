@@ -66,8 +66,8 @@ export default function KitchenDisplay() {
     <PageLayout title="Kitchen" subtitle={`${activeCount} ticket${activeCount === 1 ? '' : 's'} in the kitchen`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[20px] font-extrabold text-on-surface">Kitchen Display</h1>
-          <p className="mt-0.5 text-[15px] text-on-surface-variant/70">
+          <h1 className="text-[18px] font-extrabold text-on-surface">Kitchen Display</h1>
+          <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
             New tickets appear as the floor sends them. Refreshes every 15 seconds.
           </p>
         </div>
@@ -104,7 +104,7 @@ export default function KitchenDisplay() {
             <section key={column.key} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-surface-container-low/60 p-3">
               <div className="flex items-start justify-between gap-2 px-1">
                 <div>
-                  <h2 className="text-[16px] font-extrabold text-ink">{column.label}</h2>
+                  <h2 className="text-[14px] font-extrabold text-ink">{column.label}</h2>
                   <p className="text-[13px] text-muted">{column.hint}</p>
                 </div>
                 <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-surface px-2 font-mono text-[13px] font-bold text-ink">
@@ -113,7 +113,7 @@ export default function KitchenDisplay() {
               </div>
 
               {column.orders.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-[13.5px] text-muted">
+                <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-[12.5px] text-muted">
                   No tickets here.
                 </p>
               ) : column.orders.map((order) => {
@@ -122,8 +122,8 @@ export default function KitchenDisplay() {
                   <article key={order._id} className={`card border-l-4 ${column.accent} p-4`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="font-mono text-[17px] font-extrabold text-ink">{order.orderNumber}</h3>
-                        <p className="mt-0.5 text-[14px] font-semibold text-on-surface-variant">
+                        <h3 className="font-mono text-[15px] font-extrabold text-ink">{order.orderNumber}</h3>
+                        <p className="mt-0.5 text-[13px] font-semibold text-on-surface-variant">
                           {order.orderType === 'dine_in' ? `Table ${order.tableName || '—'}` : 'Takeaway'}
                         </p>
                       </div>
@@ -134,7 +134,7 @@ export default function KitchenDisplay() {
 
                     <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
                       {(order.items || []).map((item, index) => (
-                        <li key={item._id || index} className="flex gap-2 text-[15px] leading-snug">
+                        <li key={item._id || index} className="flex gap-2 text-[13.5px] leading-snug">
                           <span className="flex-shrink-0 font-mono font-extrabold text-primary">{item.quantity}×</span>
                           <span className="min-w-0">
                             <span className="font-semibold text-ink">{item.name}</span>
@@ -147,7 +147,7 @@ export default function KitchenDisplay() {
                     </ul>
 
                     {order.notes ? (
-                      <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13.5px] font-medium text-amber-800">
+                      <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] font-medium text-amber-800">
                         Order note: {order.notes}
                       </p>
                     ) : null}
@@ -163,7 +163,7 @@ export default function KitchenDisplay() {
                           {busy ? 'Updating…' : column.actionLabel}
                         </button>
                       ) : (
-                        <p className="rounded-xl bg-tint px-3 py-2.5 text-center text-[13.5px] font-bold text-primary">
+                        <p className="rounded-xl bg-tint px-3 py-2.5 text-center text-[12.5px] font-bold text-primary">
                           Ready — waiting for service
                         </p>
                       )}

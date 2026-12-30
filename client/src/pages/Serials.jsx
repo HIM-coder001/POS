@@ -40,7 +40,7 @@ function SectionCard({ title, hint, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-        <h2 className="text-[16px] font-bold text-ink">{title}</h2>
+        <h2 className="text-[14px] font-bold text-ink">{title}</h2>
         {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
       </div>
       {children}
@@ -219,8 +219,8 @@ export default function Serials() {
     <PageLayout title="Serials & Warranty" subtitle="Serial / IMEI registry, warranty status and device history">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Serials &amp; Warranty</h1>
-          <p className="mt-1 text-[14px] text-muted">Register device serials, track stock and sold units, and check warranty cover.</p>
+          <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Serials &amp; Warranty</h1>
+          <p className="mt-1 text-[13px] text-muted">Register device serials, track stock and sold units, and check warranty cover.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={loadSerials} className="btn-secondary" disabled={loading}>
@@ -307,7 +307,7 @@ export default function Serials() {
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-[14px] text-muted">Loading serial registry…</div>
+          <div className="p-8 text-center text-[13px] text-muted">Loading serial registry…</div>
         ) : filteredSerials.length === 0 ? (
           <EmptyState
             icon="qr_code_2"
@@ -318,7 +318,7 @@ export default function Serials() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-[14px]">
+            <table className="w-full min-w-[860px] text-left text-[13px]">
               <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-5 py-2.5 font-bold">Serial</th>
@@ -489,11 +489,11 @@ export default function Serials() {
       <Modal open={Boolean(detailTarget)} onClose={() => setDetailTarget(null)} title={detailTarget ? `Serial ${detailTarget.serial}` : 'Serial unit'}>
         {detailTarget && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-line bg-surface-low px-4 py-3 text-[14px]">
+            <div className="rounded-xl border border-line bg-surface-low px-4 py-3 text-[13px]">
               <p className="font-bold text-ink">{detailTarget.productName || 'Product'}</p>
               <p className="mt-0.5 font-mono text-[13px] text-muted">{detailTarget.serial}{detailTarget.sku ? ` · ${detailTarget.sku}` : ''}</p>
             </div>
-            <dl className="grid grid-cols-2 gap-3 text-[14px]">
+            <dl className="grid grid-cols-2 gap-3 text-[13px]">
               <div>
                 <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Status</dt>
                 <dd className="mt-1">
@@ -557,7 +557,7 @@ export default function Serials() {
       <Modal open={Boolean(writeOffTarget)} onClose={() => setWriteOffTarget(null)} title="Write off serial unit">
         {writeOffTarget && (
           <form onSubmit={handleWriteOff} className="space-y-4">
-            <div className="rounded-xl border border-line bg-surface-low px-4 py-3 text-[14px]">
+            <div className="rounded-xl border border-line bg-surface-low px-4 py-3 text-[13px]">
               <p className="font-bold text-ink">{writeOffTarget.productName || 'Product'}</p>
               <p className="mt-0.5 font-mono text-[13px] text-muted">{writeOffTarget.serial}</p>
               <p className="mt-1 text-[13px] text-muted">Writing off removes this unit from sellable stock.</p>

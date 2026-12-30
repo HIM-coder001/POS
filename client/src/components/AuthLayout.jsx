@@ -8,8 +8,8 @@ export default function AuthLayout({ label, title, description, items = [], chil
 
         <div className="max-w-[330px] py-10">
           <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em] text-white/55">{label}</p>
-          <p className="mt-3 text-[30px] font-bold leading-[1.15] tracking-[-0.03em]">{title}</p>
-          <p className="mt-3.5 text-[15px] leading-7 text-white/70">{description}</p>
+          <p className="mt-3 text-[27px] font-bold leading-[1.15] tracking-[-0.03em]">{title}</p>
+          <p className="mt-3.5 text-[13.5px] leading-7 text-white/70">{description}</p>
 
           {items.length > 0 && (
             <ul className="mt-8 grid gap-4 border-t border-white/15 pt-6">
@@ -19,8 +19,8 @@ export default function AuthLayout({ label, title, description, items = [], chil
                     <Icon className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-[14px] font-semibold text-white">{itemTitle}</p>
-                    {text && <p className="mt-0.5 text-[13.5px] leading-6 text-white/65">{text}</p>}
+                    <p className="text-[13px] font-semibold text-white">{itemTitle}</p>
+                    {text && <p className="mt-0.5 text-[12.5px] leading-6 text-white/65">{text}</p>}
                   </div>
                 </li>
               ))}

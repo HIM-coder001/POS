@@ -1,5 +1,13 @@
 const mongoose = require('mongoose');
 
+const paymentAccountSchema = new mongoose.Schema({
+  id:        { type: String, default: '' },
+  name:      { type: String, required: true, trim: true },
+  type:      { type: String, enum: ['cash', 'mpesa', 'card', 'bank'], default: 'cash' },
+  number:    { type: String, default: '' },
+  isDefault: { type: Boolean, default: false },
+}, { _id: false });
+
 const businessSettingSchema = new mongoose.Schema({
   businessId:     { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   branch:         { type: String, required: true },
@@ -56,6 +64,7 @@ const businessSettingSchema = new mongoose.Schema({
   gatewayCash:     { type: Boolean, default: true  },
   gatewayCard:     { type: Boolean, default: true  },
   gatewaySplit:    { type: Boolean, default: true  },
+  paymentAccounts: { type: [paymentAccountSchema], default: undefined },
 
   // Subscription
   subscriptionPlan:         { type: String,  enum: ['starter', 'professional', 'enterprise'], default: null },

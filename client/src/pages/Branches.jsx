@@ -156,8 +156,8 @@ export default function Branches() {
                 <Building2 className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-[20px] font-extrabold text-on-surface">Multi-branch network</h1>
-                <p className="text-[15px] text-on-surface-variant/70 mt-0.5">
+                <h1 className="text-[18px] font-extrabold text-on-surface">Multi-branch network</h1>
+                <p className="text-[13.5px] text-on-surface-variant/70 mt-0.5">
                   Each branch keeps its own sales, stock, staff and paired devices under one business subscription.
                 </p>
               </div>
@@ -168,7 +168,7 @@ export default function Branches() {
               onClick={openAdd}
               disabled={addDisabled}
               title={!isAdmin ? 'Only admins can create branches' : atLimit ? 'Plan branch limit reached' : undefined}
-              className="btn-primary min-h-10 px-4 text-[14px] flex-shrink-0"
+              className="btn-primary min-h-10 px-4 text-[13px] flex-shrink-0"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Branch
@@ -188,7 +188,7 @@ export default function Branches() {
             </div>
             <div className="card p-4" data-testid="branches-kpi-current">
               <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Current branch</p>
-              <p className="text-[15px] font-extrabold text-on-surface mt-2 break-words">{meta.currentBranch || '—'}</p>
+              <p className="text-[13.5px] font-extrabold text-on-surface mt-2 break-words">{meta.currentBranch || '—'}</p>
             </div>
             <div className="card p-4" data-testid="branches-kpi-managed">
               <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Branches visible</p>
@@ -198,13 +198,13 @@ export default function Branches() {
           </div>
 
           {!canManage && (
-            <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[14px] text-muted">
+            <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">
               You can view branches. Managing them requires the branch management permission.
             </div>
           )}
 
           {isAdmin && atLimit && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
               Your {meta.plan || 'current'} plan allows {formatBranchLimit(meta.limit)} active branches. Disable a branch or upgrade the plan before adding another.
             </div>
           )}
@@ -212,14 +212,14 @@ export default function Branches() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-[17px] font-bold text-on-surface">Branch directory</h2>
-                <p className="text-[14px] text-muted">Branch names are permanent once created; location and phone can be updated.</p>
+                <h2 className="text-[15px] font-bold text-on-surface">Branch directory</h2>
+                <p className="text-[13px] text-muted">Branch names are permanent once created; location and phone can be updated.</p>
               </div>
               <button
                 type="button"
                 onClick={fetchBranches}
                 disabled={loading}
-                className="btn-secondary min-h-9 px-3 text-[14px]"
+                className="btn-secondary min-h-9 px-3 text-[13px]"
                 aria-label="Refresh branches"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -233,7 +233,7 @@ export default function Branches() {
               </div>
             ) : branches.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[15px]">No branches found.</p>
+                <p className="text-[13.5px]">No branches found.</p>
               </div>
             ) : (
               <div className="divide-y divide-line/70">
@@ -249,7 +249,7 @@ export default function Branches() {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-[15px] font-bold text-on-surface truncate">{branch.name}</p>
+                          <p className="text-[13.5px] font-bold text-on-surface truncate">{branch.name}</p>
                           {branch.isMain && (
                             <span className="badge badge-blue">Main</span>
                           )}
@@ -264,7 +264,7 @@ export default function Branches() {
                             </span>
                           )}
                         </div>
-                        <p className="text-[14px] text-muted mt-1 flex items-center gap-1.5">
+                        <p className="text-[13px] text-muted mt-1 flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                           {[branch.location, branch.phone].filter(Boolean).join(' · ') || 'No location or phone recorded'}
                         </p>
@@ -279,7 +279,7 @@ export default function Branches() {
                             type="button"
                             onClick={() => switchBranch(branch)}
                             disabled={switchingId === branch._id}
-                            className="btn-primary min-h-9 px-3 text-[14px]"
+                            className="btn-primary min-h-9 px-3 text-[13px]"
                             aria-label={`Switch to ${branch.name}`}
                           >
                             {switchingId === branch._id ? 'Switching…' : 'Switch here'}
@@ -295,7 +295,7 @@ export default function Branches() {
                           type="button"
                           onClick={() => openEdit(branch)}
                           disabled={!canManage}
-                          className="btn-secondary min-h-9 px-3 text-[14px]"
+                          className="btn-secondary min-h-9 px-3 text-[13px]"
                           aria-label={`Edit ${branch.name}`}
                         >
                           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
@@ -306,7 +306,7 @@ export default function Branches() {
                             type="button"
                             onClick={() => toggleBranch(branch)}
                             disabled={!canManage || togglingId === branch._id}
-                            className="btn-secondary min-h-9 px-3 text-[14px] text-error"
+                            className="btn-secondary min-h-9 px-3 text-[13px] text-error"
                             aria-label={`Disable ${branch.name}`}
                           >
                             <Power className="w-3.5 h-3.5" aria-hidden="true" />
@@ -318,7 +318,7 @@ export default function Branches() {
                             type="button"
                             onClick={() => toggleBranch(branch)}
                             disabled={!canManage || togglingId === branch._id}
-                            className="btn-secondary min-h-9 px-3 text-[14px]"
+                            className="btn-secondary min-h-9 px-3 text-[13px]"
                             aria-label={`Enable ${branch.name}`}
                           >
                             <Power className="w-3.5 h-3.5" aria-hidden="true" />
@@ -342,7 +342,7 @@ export default function Branches() {
         >
           <div role="dialog" aria-modal="true" aria-label={editBranch ? 'Edit branch' : 'Add branch'} className="modal-panel max-w-md w-full p-[24px]">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[16px] font-bold text-on-surface">{editBranch ? 'Edit Branch' : 'Add Branch'}</h3>
+              <h3 className="text-[14px] font-bold text-on-surface">{editBranch ? 'Edit Branch' : 'Add Branch'}</h3>
               <button type="button" onClick={() => setModalOpen(false)} className="btn-icon" aria-label="Close branch modal">
                 <span className="material-symbols-outlined">close</span>
               </button>

@@ -59,8 +59,8 @@ export default function SuppliersSection() {
         <div className="px-[24px] py-[16px] border-b border-black/[0.05] flex items-center gap-[10px]">
           <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>local_shipping</span>
           <div>
-            <h2 className="text-[16px] font-bold text-on-surface">Suppliers</h2>
-            <p className="text-[15px] text-on-surface-variant/60 mt-[1px]">Manage your product suppliers and vendors.</p>
+            <h2 className="text-[14px] font-bold text-on-surface">Suppliers</h2>
+            <p className="text-[13.5px] text-on-surface-variant/60 mt-[1px]">Manage your product suppliers and vendors.</p>
           </div>
         </div>
         <div className="p-[24px]">
@@ -73,13 +73,13 @@ export default function SuppliersSection() {
                   <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>local_shipping</span>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[14.5px] font-semibold text-on-surface truncate">{s.name}</p>
+                  <p className="text-[13px] font-semibold text-on-surface truncate">{s.name}</p>
                   <div className="flex items-center gap-[10px] mt-[2px] flex-wrap">
-                    {s.phone && <span className="text-[14px] text-on-surface-variant/60">{s.phone}</span>}
-                    {s.email && <span className="text-[14px] text-on-surface-variant/60">{s.email}</span>}
+                    {s.phone && <span className="text-[13px] text-on-surface-variant/60">{s.phone}</span>}
+                    {s.email && <span className="text-[13px] text-on-surface-variant/60">{s.email}</span>}
                   </div>
                 </div>
-                <span className="text-[14px] font-bold px-[8px] py-[3px] rounded-full flex-shrink-0 text-emerald-600 bg-emerald-50">
+                <span className="text-[13px] font-bold px-[8px] py-[3px] rounded-full flex-shrink-0 text-emerald-600 bg-emerald-50">
                   {s.reliabilityScore}% reliable
                 </span>
                 <div className="flex gap-[6px] ">
@@ -89,7 +89,7 @@ export default function SuppliersSection() {
               </div>
             ))}
             {!loading && !suppliers.length && (
-              <p className="text-[16px] text-on-surface-variant/50 text-center py-[24px]">No suppliers yet. Add your first supplier.</p>
+              <p className="text-[14px] text-on-surface-variant/50 text-center py-[24px]">No suppliers yet. Add your first supplier.</p>
             )}
             <button onClick={openAdd} className="btn-secondary w-full justify-center py-[10px] border-dashed">
               <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>add</span>Add Supplier
@@ -102,7 +102,7 @@ export default function SuppliersSection() {
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
           <div className="modal-panel max-w-md w-full p-[24px]">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[16px] font-bold text-on-surface">{editItem ? 'Edit Supplier' : 'Add Supplier'}</h3>
+              <h3 className="text-[14px] font-bold text-on-surface">{editItem ? 'Edit Supplier' : 'Add Supplier'}</h3>
               <button onClick={() => setShowModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
             </div>
             <form onSubmit={handleSave} className="space-y-[14px]">
@@ -123,7 +123,7 @@ export default function SuppliersSection() {
                 <input type="range" min="0" max="100" value={form.reliabilityScore}
                   onChange={(e) => sf('reliabilityScore', Number(e.target.value))}
                   className="w-full accent-primary" />
-                <div className="flex justify-between text-[14px] text-on-surface-variant/50 mt-[2px]">
+                <div className="flex justify-between text-[13px] text-on-surface-variant/50 mt-[2px]">
                   <span>Poor</span><span>Average</span><span>Excellent</span>
                 </div>
               </div>

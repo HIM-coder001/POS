@@ -29,29 +29,29 @@ export default function ReceiptPaper({
     <div
       id={printable ? 'print-receipt-container' : undefined}
       data-testid="receipt-container"
-      className={`bg-white p-lg text-black rounded-lg border border-dashed border-outline font-mono tabular-nums text-[15px] flex flex-col gap-sm print:border-0 print:p-0 ${className}`}
+      className={`bg-white p-4 text-black rounded-lg border border-dashed border-outline font-mono tabular-nums text-[12.5px] leading-[1.45] flex flex-col gap-sm print:border-0 print:p-0 ${className}`}
       style={{
         fontFamily: safeSettings.receiptFontType || 'Arial',
-        fontSize: { small: '10pt', medium: '12pt', large: '14pt' }[safeSettings.receiptFontSize] || '12pt',
+        fontSize: { small: '8.5pt', medium: '10pt', large: '11.5pt' }[safeSettings.receiptFontSize] || '10pt',
       }}
     >
       <div className="text-center space-y-unit">
         {showLogo ? (
-          <img src={safeSettings.logoUrl} alt={`${businessName} logo`} className="w-14 h-14 object-contain mx-auto" />
+          <img src={safeSettings.logoUrl} alt={`${businessName} logo`} className="w-12 h-12 object-contain mx-auto" />
         ) : null}
-        <h2 className="text-lg font-black tracking-tight uppercase">{businessName}</h2>
-        <p className="text-[14px] text-gray-500 uppercase">{sale.branch}</p>
+        <h2 className="text-[15px] font-black tracking-tight uppercase leading-tight">{businessName}</h2>
+        <p className="text-[13px] text-gray-500 uppercase">{sale.branch}</p>
         {safeSettings.receiptPhone && (
-          <p className="text-[14px] text-gray-500" data-testid="receipt-phone">Tel: {safeSettings.receiptPhone}</p>
+          <p className="text-[13px] text-gray-500" data-testid="receipt-phone">Tel: {safeSettings.receiptPhone}</p>
         )}
         {safeSettings.receiptAddress && (
-          <p className="text-[14px] text-gray-500" data-testid="receipt-address">{safeSettings.receiptAddress}</p>
+          <p className="text-[13px] text-gray-500" data-testid="receipt-address">{safeSettings.receiptAddress}</p>
         )}
       </div>
 
       <div className="border-t border-dashed border-black/30 my-xs" />
 
-      <div className="space-y-unit text-[14px]">
+      <div className="space-y-unit text-[13px]">
         <div className="flex justify-between">
           <span>Receipt:</span>
           <span className="font-bold">{sale.receiptNumber}</span>
@@ -88,7 +88,7 @@ export default function ReceiptPaper({
 
       <div className="border-t border-dashed border-black/30 my-xs" />
 
-      <table className="w-full text-left text-[14px]">
+      <table className="w-full text-left text-[13px]">
         <thead>
           <tr className="border-b border-dashed border-black/30">
             <th className="pb-unit font-bold">Item</th>
@@ -122,7 +122,7 @@ export default function ReceiptPaper({
       {serialItems.length > 0 && (
         <>
           <div className="border-t border-dashed border-black/30 my-xs" />
-          <div className="text-[14px] space-y-unit" data-testid="receipt-serials">
+          <div className="text-[13px] space-y-unit" data-testid="receipt-serials">
             <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Serial Numbers</p>
             {serialItems.map((item) => item.serials.map((serial) => (
               <div key={`${item._id || item.name}-${serial.serial}`} className="flex justify-between gap-2">
@@ -143,7 +143,7 @@ export default function ReceiptPaper({
 
       <div className="border-t border-dashed border-black/30 my-xs" />
 
-      <div className="space-y-unit text-[14px] font-mono">
+      <div className="space-y-unit text-[13px] font-mono">
         {safeSettings.receiptShowTaxBreakdown && (
           <>
             <div className="flex justify-between" data-testid="receipt-subtotal">
@@ -162,7 +162,7 @@ export default function ReceiptPaper({
             <span>- {fmt(sale.discount)}</span>
           </div>
         )}
-        <div className="flex justify-between text-[15px] font-black border-t border-dashed border-black/30 pt-unit mt-unit">
+        <div className="flex justify-between text-[13.5px] font-black border-t border-dashed border-black/30 pt-unit mt-unit">
           <span>GRAND TOTAL:</span>
           <span>{fmt(sale.grandTotal)}</span>
         </div>
@@ -170,7 +170,7 @@ export default function ReceiptPaper({
 
       <div className="border-t border-dashed border-black/30 my-xs" />
 
-      <div className="space-y-unit text-[14px]">
+      <div className="space-y-unit text-[13px]">
         <div className="flex justify-between">
           <span>Payment Method:</span>
           <span className="font-bold uppercase">{sale.paymentMethod}</span>
@@ -178,7 +178,7 @@ export default function ReceiptPaper({
         {sale.paymentMethod === 'split' && sale.splitPayments?.length > 0 && (
           <div className="pl-md py-xs space-y-unit border-l border-dashed border-black/30">
             {sale.splitPayments.map((payment, index) => (
-              <div key={index} className="flex justify-between text-[14px]">
+              <div key={index} className="flex justify-between text-[13px]">
                 <span className="capitalize">{payment.method}:</span>
                 <span>{fmt(payment.amount)} {payment.ref ? `(Ref: ${payment.ref})` : ''}</span>
               </div>
@@ -188,7 +188,7 @@ export default function ReceiptPaper({
         {sale.mpesaRef && (
           <div className="flex justify-between">
             <span>M-Pesa Ref:</span>
-            <span className="font-mono text-[14px]">{sale.mpesaRef}</span>
+            <span className="font-mono text-[13px]">{sale.mpesaRef}</span>
           </div>
         )}
       </div>
@@ -198,7 +198,7 @@ export default function ReceiptPaper({
           <div className="border-t border-dashed border-black/30 my-xs" />
           <div className="border-t border-dashed border-red-300 pt-1 text-red-600 font-bold text-center" data-testid="receipt-refunded">
             *** REFUNDED ***
-            {sale.refundReason && <p className="font-normal text-[14px]">{sale.refundReason}</p>}
+            {sale.refundReason && <p className="font-normal text-[13px]">{sale.refundReason}</p>}
           </div>
         </>
       )}
@@ -206,7 +206,7 @@ export default function ReceiptPaper({
       {sale.creditSale && (
         <>
           <div className="border-t border-dashed border-black/30 my-xs" />
-          <div className="text-[14px] space-y-unit" data-testid="receipt-credit-sale">
+          <div className="text-[13px] space-y-unit" data-testid="receipt-credit-sale">
             <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Credit Account</p>
             <div className="flex justify-between">
               <span>Account:</span>
@@ -239,7 +239,7 @@ export default function ReceiptPaper({
       {sale.prescription && (
         <>
           <div className="border-t border-dashed border-black/30 my-xs" />
-          <div className="text-[14px] space-y-unit" data-testid="receipt-prescription">
+          <div className="text-[13px] space-y-unit" data-testid="receipt-prescription">
             <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Prescription</p>
             <div className="flex justify-between">
               <span>Patient:</span>
@@ -265,7 +265,7 @@ export default function ReceiptPaper({
       {sale.ageVerification && (
         <>
           <div className="border-t border-dashed border-black/30 my-xs" />
-          <div className="text-[14px] space-y-unit" data-testid="receipt-age-verification">
+          <div className="text-[13px] space-y-unit" data-testid="receipt-age-verification">
             <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Age Verification</p>
             <div className="flex justify-between">
               <span>Customer:</span>
@@ -314,7 +314,7 @@ export default function ReceiptPaper({
       {showLoyalty && (
         <>
           <div className="border-t border-dashed border-black/30 my-xs" />
-          <div className="text-[14px] space-y-unit bg-gray-50 p-sm rounded border border-gray-200 print:bg-transparent print:border-black">
+          <div className="text-[13px] space-y-unit bg-gray-50 p-sm rounded border border-gray-200 print:bg-transparent print:border-black">
             <p className="font-bold text-center uppercase tracking-wider text-[12.5px] text-gray-600 print:text-black">Loyalty Club Summary</p>
             <div className="flex justify-between">
               <span>Tier:</span>
@@ -333,7 +333,7 @@ export default function ReceiptPaper({
           <div className="border-t border-dashed border-black/30 my-xs" />
           <div className="text-center py-sm space-y-xs">
             {headerText && (
-              <p className="text-[14px] font-bold uppercase tracking-wider">{headerText}</p>
+              <p className="text-[13px] font-bold uppercase tracking-wider">{headerText}</p>
             )}
             {footerText && (
               <p className="text-[13px] text-gray-600 print:text-black whitespace-pre-line">{footerText}</p>

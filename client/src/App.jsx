@@ -64,18 +64,36 @@ export default function App() {
       <CartProvider>
           <Toaster
             position="top-right"
+            gutter={8}
+            containerStyle={{ top: 16, right: 16, left: 16, alignItems: 'flex-end' }}
             toastOptions={{
               duration: 3000,
               style: {
                 background: 'var(--color-surface)',
                 color: 'var(--color-ink)',
                 border: '1px solid var(--color-line)',
-                borderRadius: '12px',
-                fontSize: '14px',
+                borderRadius: '10px',
+                boxShadow: '0 12px 32px -14px rgba(16, 24, 40, 0.28), 0 2px 6px rgba(16, 24, 40, 0.06)',
+                padding: '10px 12px',
+                fontSize: '13px',
+                lineHeight: 1.4,
+                fontWeight: 500,
                 fontFamily: 'Inter, sans-serif',
+                maxWidth: 'min(360px, calc(100vw - 32px))',
               },
-              success: { iconTheme: { primary: '#087F5B', secondary: '#FFFFFF' } },
-              error: { iconTheme: { primary: '#BA1A1A', secondary: '#FFFFFF' } },
+              success: {
+                duration: 2800,
+                style: { borderLeft: '3px solid var(--color-primary)' },
+                iconTheme: { primary: 'var(--color-primary)', secondary: 'var(--color-surface)' },
+              },
+              error: {
+                duration: 4000,
+                style: { borderLeft: '3px solid var(--color-error)' },
+                iconTheme: { primary: 'var(--color-error)', secondary: 'var(--color-surface)' },
+              },
+              loading: {
+                iconTheme: { primary: 'var(--color-muted)', secondary: 'var(--color-surface)' },
+              },
             }}
           />
           <Suspense fallback={<AppFallback />}>

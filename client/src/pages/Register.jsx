@@ -72,17 +72,17 @@ export default function Register() {
     >
       <Link
         to="/"
-        className="mb-5 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-muted transition-colors hover:text-ink"
+        className="mb-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to home
       </Link>
 
       <div className="mb-6">
-        <h2 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
+        <h2 className="text-[23px] font-bold leading-tight tracking-[-0.025em] text-ink">
           Create your workspace
         </h2>
-        <p className="mt-1.5 text-[15px] text-muted">
+        <p className="mt-1.5 text-[13.5px] text-muted">
           Already have an account?{' '}
           <Link to="/login" className="font-semibold text-primary hover:underline">
             Sign in
@@ -92,7 +92,7 @@ export default function Register() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="reg-business" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
+          <label htmlFor="reg-business" className="mb-1.5 block text-[13px] font-semibold text-ink">
             Business name
           </label>
           <div className="relative">
@@ -111,7 +111,7 @@ export default function Register() {
         </div>
 
         <div>
-          <label htmlFor="reg-name" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
+          <label htmlFor="reg-name" className="mb-1.5 block text-[13px] font-semibold text-ink">
             Your full name
           </label>
           <div className="relative">
@@ -129,7 +129,7 @@ export default function Register() {
         </div>
 
         <div>
-          <label htmlFor="reg-email" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
+          <label htmlFor="reg-email" className="mb-1.5 block text-[13px] font-semibold text-ink">
             Email address
           </label>
           <div className="relative">
@@ -148,7 +148,7 @@ export default function Register() {
         </div>
 
         <div>
-          <label htmlFor="reg-password" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
+          <label htmlFor="reg-password" className="mb-1.5 block text-[13px] font-semibold text-ink">
             Password <span className="font-normal text-muted">(min. 8 characters)</span>
           </label>
           <div className="relative">
@@ -175,7 +175,7 @@ export default function Register() {
         </div>
 
         <div>
-          <label htmlFor="reg-confirm" className="mb-1.5 block text-[14.5px] font-semibold text-ink">
+          <label htmlFor="reg-confirm" className="mb-1.5 block text-[13px] font-semibold text-ink">
             Confirm password
           </label>
           <div className="relative">
@@ -202,7 +202,7 @@ export default function Register() {
         </div>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[14.5px] text-red-700 animate-scale-in">
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-700 animate-scale-in">
             <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-600" />
             {error}
           </div>
@@ -212,7 +212,7 @@ export default function Register() {
           type="submit"
           disabled={loading}
           aria-busy={loading}
-          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[15px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+          className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[13.5px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
         >
           {loading ? (
             <>
@@ -227,7 +227,7 @@ export default function Register() {
         </button>
       </form>
 
-      <p className="mt-5 text-center text-[13.5px] leading-5 text-muted">
+      <p className="mt-5 text-center text-[12.5px] leading-5 text-muted">
         By creating an account you agree to our Terms of Service and Privacy Policy.
       </p>
     </AuthLayout>

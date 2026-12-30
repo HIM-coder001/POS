@@ -149,4 +149,50 @@ describe('Property 6: Receipt settings round-trip persistence', () => {
       jest.clearAllMocks();
     }
   });
+
+  it('normalizes payment accounts, generating ids and exactly one default', async () => {
+    const existing = { _id: 'settingsId', paymentAccounts: [] };
+    BusinessSetting.findOne.mockResolvedValue(existing);
+    BusinessSetting.findByIdAndUpdate.mockImplementation((_id, body) =>
+      Promise.resolve({ ...existing, ...body })
+    );
+
+    const res = await request(app)
+      .put('/api/settings')
+      .send({
+        paymentAccounts: [
+          { name: 'Main M-Pesa Till', type: 'mpesa', number: '123456' },
+          { name: 'Cash Drawer', type: 'cash', isDefault: true },
+          { name: 'Second Drawer', type: 'cash', isDefault: true },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    const saved = BusinessSetting.findByIdAndUpdate.mock.calls[0][1].paymentAccounts;
+    expect(saved).toEqual([
+      { id: 'acct-1', name: 'Main M-Pesa Till', type: 'mpesa', number: '123456', isDefault: false },
+      { id: 'acct-2', name: 'Cash Drawer', type: 'cash', number: '', isDefault: true },
+      { id: 'acct-3', name: 'Second Drawer', type: 'cash', number: '', isDefault: false },
+    ]);
+
+    jest.clearAllMocks();
+    BusinessSetting.findOne.mockResolvedValue({ ...existing, paymentAccounts: saved });
+    BusinessSetting.findByIdAndUpdate.mockImplementation((_id, body) =>
+      Promise.resolve({ _id: 'settingsId', ...body })
+    );
+
+    const secondRes = await request(app)
+      .put('/api/settings')
+      .send({
+        paymentAccounts: [
+          { name: 'Till A', type: 'mpesa', number: '111' },
+          { name: 'Till B', type: 'mpesa', number: '222' },
+        ],
+      });
+
+    expect(secondRes.status).toBe(200);
+    const secondSaved = BusinessSetting.findByIdAndUpdate.mock.calls[0][1].paymentAccounts;
+    expect(secondSaved[0].isDefault).toBe(true);
+    expect(secondSaved[1].isDefault).toBe(false);
+  });
 });

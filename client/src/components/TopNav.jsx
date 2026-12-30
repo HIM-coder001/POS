@@ -561,11 +561,11 @@ export default function TopNav({
 
           {/* Title */}
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[21px] font-extrabold leading-tight tracking-tight text-ink sm:text-[24px]">
+            <h2 className="truncate text-[19px] font-extrabold leading-tight tracking-tight text-ink sm:text-[21px]">
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-1 truncate text-[14px] font-medium text-muted">{subtitle}</p>
+              <p className="mt-1 truncate text-[13px] font-medium text-muted">{subtitle}</p>
             )}
           </div>
 
@@ -576,7 +576,7 @@ export default function TopNav({
             <button
               type="button"
               onClick={openSearch}
-              className="group hidden h-11 w-[220px] items-center gap-2.5 rounded-2xl border border-line bg-surface-low/80 pl-3.5 pr-2 text-[14.5px] text-muted shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-primary/40 hover:bg-surface hover:text-ink hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[300px]"
+              className="group hidden h-11 w-[220px] items-center gap-2.5 rounded-2xl border border-line bg-surface-low/80 pl-3.5 pr-2 text-[13px] text-muted shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-primary/40 hover:bg-surface hover:text-ink hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:flex lg:w-[300px]"
               aria-label={`Search products, customers and pages (${shortcutLabel})`}
               aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
             >
@@ -601,7 +601,7 @@ export default function TopNav({
             <button
               type="button"
               onClick={() => navigate('/checkout')}
-              className="hidden h-11 items-center gap-2 rounded-xl border border-primary bg-primary px-4 text-[14.5px] font-bold text-on-primary shadow-sm transition-all duration-150 hover:border-primary-dark hover:bg-primary-dark hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 sm:inline-flex"
+              className="hidden h-11 items-center gap-2 rounded-xl border border-primary bg-primary px-4 text-[13px] font-bold text-on-primary shadow-sm transition-all duration-150 hover:border-primary-dark hover:bg-primary-dark hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 sm:inline-flex"
             >
               <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
               New Sale
@@ -639,7 +639,7 @@ export default function TopNav({
                   className="absolute right-[-72px] top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface animate-scale-in sm:right-0"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                    <span className="text-[14px] font-bold text-ink">Notifications</span>
+                    <span className="text-[13px] font-bold text-ink">Notifications</span>
                     {lowStockTotal > 0 || hasStockData ? (
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums ${
                         lowStockTotal > 0 ? 'bg-amber-50 text-amber-800' : 'bg-surface-low text-muted'
@@ -677,7 +677,7 @@ export default function TopNav({
                           >
                             <span className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${outOfStock ? 'bg-red-500' : 'bg-accent'}`} />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13.5px] font-semibold text-ink">{product.name}</span>
+                              <span className="block truncate text-[12.5px] font-semibold text-ink">{product.name}</span>
                               <span className="mt-0.5 block text-[12px] text-muted tabular-nums">
                                 {outOfStock ? 'Out of stock' : `${product.stock} left`} · reorder at {product.reorderLevel ?? 0}
                               </span>
@@ -696,7 +696,7 @@ export default function TopNav({
                       <span className="material-symbols-outlined text-primary/70" style={{ fontSize: 26 }}>
                         {lowStockTotal === 0 && (hasStockData || selfLoaded) ? 'check_circle' : 'notifications_none'}
                       </span>
-                      <p className="text-[13.5px] font-semibold text-ink">
+                      <p className="text-[12.5px] font-semibold text-ink">
                         {lowStockTotal === 0 && (hasStockData || selfLoaded) ? 'All stock levels look healthy.' : 'Nothing new right now.'}
                       </p>
                     </div>
@@ -755,7 +755,7 @@ export default function TopNav({
                 aria-haspopup="menu"
                 aria-expanded={showProfileMenu}
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-[14.5px] font-extrabold text-on-primary">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-[13px] font-extrabold text-on-primary">
                   {user?.name?.[0]?.toUpperCase() || 'U'}
                 </span>
                 <ChevronDown className="hidden h-3.5 w-3.5 text-muted sm:block" aria-hidden="true" />
@@ -767,7 +767,7 @@ export default function TopNav({
                   className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 animate-scale-in"
                 >
                   <div className="mb-1 border-b border-line px-2.5 py-2">
-                    <p className="truncate text-[13.5px] font-bold text-ink">{user?.name || 'Account'}</p>
+                    <p className="truncate text-[12.5px] font-bold text-ink">{user?.name || 'Account'}</p>
                     {user?.email && <p className="mt-0.5 truncate text-[12px] text-muted">{user.email}</p>}
                     <span className="mt-1.5 inline-flex rounded bg-tint px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wider text-primary">
                       {roleLabel}
@@ -777,7 +777,7 @@ export default function TopNav({
                     type="button"
                     role="menuitem"
                     onClick={() => { setShowProfileMenu(false); navigate('/profile'); }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
                   >
                     <UserRound className="h-4 w-4 text-muted" aria-hidden="true" />
                     Profile
@@ -787,7 +787,7 @@ export default function TopNav({
                       type="button"
                       role="menuitem"
                       onClick={() => { setShowProfileMenu(false); navigate('/settings'); }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-low focus-visible:bg-surface-low focus-visible:outline-none"
                     >
                       <SettingsIcon className="h-4 w-4 text-muted" aria-hidden="true" />
                       Settings
@@ -798,7 +798,7 @@ export default function TopNav({
                     type="button"
                     role="menuitem"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-semibold text-red-700 transition-colors duration-150 hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-red-700 transition-colors duration-150 hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     Sign out
@@ -839,7 +839,7 @@ export default function TopNav({
                 aria-controls="global-search-listbox"
                 aria-autocomplete="list"
                 aria-activedescendant={flatItems[safeActiveIndex] ? `option-${flatItems[safeActiveIndex].key}` : undefined}
-                className="h-11 min-w-0 flex-1 bg-transparent text-[16.5px] font-medium text-ink outline-none placeholder:text-muted/60"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[15px] font-medium text-ink outline-none placeholder:text-muted/60"
               />
               {liveLoading && trimmedQuery.length >= 2 && (
                 <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-primary" aria-hidden="true" />
@@ -873,7 +873,7 @@ export default function TopNav({
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-tint">
                       <Search className="h-5 w-5 text-primary" aria-hidden="true" />
                     </div>
-                    <p className="mt-3 text-[15.5px] font-bold text-ink">No matches for “{trimmedQuery}”</p>
+                    <p className="mt-3 text-[14px] font-bold text-ink">No matches for “{trimmedQuery}”</p>
                     <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-muted">
                       Check the spelling or try one of these searches.
                     </p>
@@ -952,7 +952,7 @@ export default function TopNav({
                           >
                             <ResultGlyph item={item} active={active} />
                             <span className="min-w-0 flex-1">
-                              <span className={`block truncate text-[14.5px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
+                              <span className={`block truncate text-[13px] font-bold ${active ? 'text-primary' : 'text-ink'}`}>
                                 <HighlightMatch text={titleText} query={item.type === 'recent' ? '' : trimmedQuery} />
                               </span>
                               {subText && (

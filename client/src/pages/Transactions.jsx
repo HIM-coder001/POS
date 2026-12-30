@@ -134,12 +134,12 @@ export default function Transactions() {
       {/* Filters */}
       <div className="card p-4 grid grid-cols-1 sm:grid-cols-[1fr_220px_auto] gap-3 items-end">
         <div className="min-w-0">
-          <label htmlFor="transactions-search" className="block text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Search</label>
+          <label htmlFor="transactions-search" className="block text-[13px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Search</label>
           <SearchInput id="transactions-search" value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Receipt number or customer name" />
         </div>
         <div>
-          <label htmlFor="transactions-date-filter" className="block text-[14px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Date</label>
+          <label htmlFor="transactions-date-filter" className="block text-[13px] font-semibold text-on-surface-variant/60 uppercase tracking-wider mb-1.5">Date</label>
           <input id="transactions-date-filter" type="date" value={date}
             onChange={e => { setDate(e.target.value); resetPagination(); }} className="input h-11" />
         </div>
@@ -174,11 +174,11 @@ export default function Transactions() {
                 const ss = STATUS_STYLE[sale.status] || STATUS_STYLE.completed;
                 return (
                   <tr key={sale._id} className={`table-row ${sale.status === 'refunded' ? 'opacity-60' : ''}`}>
-                    <td className="px-4 py-3 font-mono tabular-nums text-[15px] text-primary font-semibold">{sale.receiptNumber}</td>
-                    <td className="px-4 py-3 text-[16px] font-medium text-on-surface">{sale.customerName || sale.customer?.name || 'Walk-in'}</td>
-                    <td className="px-4 py-3 text-[16px] text-on-surface-variant">{sale.cashierName || sale.cashier?.name || '—'}</td>
+                    <td className="px-4 py-3 font-mono tabular-nums text-[13.5px] text-primary font-semibold">{sale.receiptNumber}</td>
+                    <td className="px-4 py-3 text-[14px] font-medium text-on-surface">{sale.customerName || sale.customer?.name || 'Walk-in'}</td>
+                    <td className="px-4 py-3 text-[14px] text-on-surface-variant">{sale.cashierName || sale.cashier?.name || '—'}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-[4px] px-2 py-1 rounded-full text-[14px] font-semibold ${ps.bg} ${ps.text}`}>
+                      <span className={`inline-flex items-center gap-[4px] px-2 py-1 rounded-full text-[13px] font-semibold ${ps.bg} ${ps.text}`}>
                         <span className="material-symbols-outlined icon-fill" style={{ fontSize: '14px' }}>{ps.icon}</span>
                         {ps.label}
                       </span>
@@ -187,17 +187,17 @@ export default function Transactions() {
                     <td className="px-4 py-3">
                       <StatusBadge tone={ss.tone}>{ss.label}</StatusBadge>
                     </td>
-                    <td className="px-4 py-3 text-[15px] tabular-nums text-on-surface-variant/70">
+                    <td className="px-4 py-3 text-[13.5px] tabular-nums text-on-surface-variant/70">
                       {new Date(sale.createdAt).toLocaleString('en-KE')}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-[6px] justify-end">
-                        <button onClick={() => setSelectedSale(sale)} className="btn-ghost text-[15px] py-[5px] px-2">
+                        <button onClick={() => setSelectedSale(sale)} className="btn-ghost text-[13.5px] py-[5px] px-2">
                           View <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>receipt</span>
                         </button>
                         {canRefund && sale.status === 'completed' && (
                           <button onClick={() => { setRefundModal(sale); setRefundReason(''); }}
-                            className="btn-ghost text-[15px] py-[5px] px-2 text-error hover:bg-red-50">
+                            className="btn-ghost text-[13.5px] py-[5px] px-2 text-error hover:bg-red-50">
                             Refund <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>undo</span>
                           </button>
                         )}
@@ -226,13 +226,13 @@ export default function Transactions() {
           style={{ background: 'var(--color-surface)' }}>
           <div className="flex justify-between items-center mb-5 border-b border-line/60 pb-4">
             <div>
-              <h3 className="text-[17px] font-bold text-on-surface tabular-nums">Receipt — {selectedSale.receiptNumber}</h3>
+              <h3 className="text-[15px] font-bold text-on-surface tabular-nums">Receipt — {selectedSale.receiptNumber}</h3>
               {selectedSale.status === 'refunded' && (
                 <span className="badge badge-red mt-[4px]">Refunded</span>
               )}
             </div>
             <div className="flex gap-2">
-              <button onClick={() => window.print()} className="btn-ghost text-[16px] py-2 px-4">
+              <button onClick={() => window.print()} className="btn-ghost text-[14px] py-2 px-4">
                 <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>print</span>Print
               </button>
               <button onClick={() => setSelectedSale(null)} className="btn-icon">
@@ -253,7 +253,7 @@ export default function Transactions() {
           <div className="flex justify-between items-start">
             <div>
               <h3 className="text-title-md font-bold text-on-surface">Process Refund</h3>
-              <p className="text-[15px] text-on-surface-variant/60 mt-[2px] tabular-nums">{refundModal.receiptNumber} · {fmt(refundModal.grandTotal)}</p>
+              <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px] tabular-nums">{refundModal.receiptNumber} · {fmt(refundModal.grandTotal)}</p>
             </div>
             <button onClick={() => setRefundModal(null)} className="btn-icon">
               <span className="material-symbols-outlined">close</span>
@@ -262,7 +262,7 @@ export default function Transactions() {
 
           <div className="bg-amber-50 border border-amber-200/60 rounded-xl p-4 flex items-start gap-2">
             <span className="material-symbols-outlined icon-fill text-amber-500 flex-shrink-0 mt-[1px]" style={{fontSize:'16px'}}>warning</span>
-            <div className="text-[15px] text-amber-800">
+            <div className="text-[13.5px] text-amber-800">
               <p className="font-bold mb-[2px]">This action cannot be undone.</p>
               <p>Stock will be restored for all <span className="tabular-nums">{refundModal.items?.length}</span> item(s). Loyalty points earned will be deducted.</p>
             </div>
@@ -282,7 +282,7 @@ export default function Transactions() {
           <div className="flex gap-2 pt-2">
             <button onClick={() => setRefundModal(null)} className="btn-secondary flex-1 justify-center">Cancel</button>
             <button onClick={handleRefund} disabled={refunding || !refundReason.trim()}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-[16px] bg-error text-white hover:brightness-110 active:scale-[0.97] transition-all disabled:opacity-40">
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-[14px] bg-error text-white hover:brightness-110 active:scale-[0.97] transition-all disabled:opacity-40">
               {refunding
                 ? <><span className="material-symbols-outlined animate-spin" style={{fontSize:'16px'}}>progress_activity</span>Processing…</>
                 : <><span className="material-symbols-outlined" style={{fontSize:'16px'}}>undo</span>Confirm Refund</>}
