@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import TopNav from '../components/TopNav';
+import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { ErrorBanner, Pagination } from '../components/ui';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
@@ -82,6 +83,8 @@ export default function Products() {
   const exportingRef = useRef(false);
   const requestIdRef = useRef(0);
   const [showModal, setShowModal] = useState(false);
+  const [showScannerModal, setShowScannerModal] = useState(false);
+  const [scannerTarget, setScannerTarget] = useState('form');
   const [editProduct, setEditProduct] = useState(null);
   const [selected, setSelected] = useState([]);
   const [form, setForm] = useState({
@@ -102,13 +105,6 @@ export default function Products() {
   const [csvProducts, setCsvProducts] = useState([]);
   const [barcodeProduct, setBarcodeProduct] = useState(null);
   const barcodeCanvasRef = useRef(null);
-  const barcodeInputRef = useRef(null);
-  const cameraVideoRef = useRef(null);
-  const cameraStreamRef = useRef(null);
-  const scannerRef = useRef(null);
-  const [cameraScannerAvailable, setCameraScannerAvailable] = useState(false);
-  const [cameraScannerActive, setCameraScannerActive] = useState(false);
-  const [scannerCode, setScannerCode] = useState('');
   const stagedImageIdsRef = useRef([]);
 
   const currentCursor = cursors[cursorPos] || null;
@@ -337,76 +333,64 @@ export default function Products() {
     finally { setLoading(false); }
   };
 
-  const openAdd = () => {
+  const openAdd = (initialBarcode = '') => {
+    const barcode = typeof initialBarcode === 'string' ? initialBarcode.trim() : '';
     setEditProduct(null);
     stagedImageIdsRef.current = [];
-    setForm({ name: '', sku: '', category: defaultCategory, price: '', costPrice: '', stock: '', reorderLevel: '10', barcode: '', unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload', bulkUnits: [] });
+    setForm({ name: '', sku: '', category: defaultCategory, price: '', costPrice: '', stock: '', reorderLevel: '10', barcode, unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload', bulkUnits: [] });
     setShowModal(true);
   };
 
-  const stopCameraScanner = () => {
-    if (scannerRef.current) {
-      cancelAnimationFrame(scannerRef.current);
-      scannerRef.current = null;
-    }
-    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
-    cameraStreamRef.current = null;
-    setCameraScannerActive(false);
-  };
-
-  const openBarcodeScanner = () => {
-    setScannerCode('');
-    setCameraScannerAvailable(typeof window !== 'undefined' && 'BarcodeDetector' in window);
-    setCameraScannerActive(false);
+  const openBarcodeScanner = (target = 'form') => {
+    setScannerTarget(target);
     setShowScannerModal(true);
   };
 
-  const [showScannerModal, setShowScannerModal] = useState(false);
-
-  const applyScannedBarcode = (value) => {
-    const code = String(value || '').trim();
-    if (!code) return toast.error('Scan or enter a barcode first.');
-    setForm(current => ({ ...current, barcode: code }));
+  const closeBarcodeScanner = useCallback(() => {
     setShowScannerModal(false);
-    stopCameraScanner();
-    toast.success('Barcode added to product');
+  }, []);
+
+  const offerAddWithBarcode = (code) => {
+    if (!canEdit) {
+      setSearch(code);
+      toast.error('No product matched, and you do not have permission to add products.');
+      return;
+    }
+    openAdd(code);
+    toast.success('No product matched — add it with this barcode.');
   };
 
-  const startCameraScanner = async () => {
-    if (!cameraScannerAvailable) return;
+  const handleScannedBarcode = async (rawCode) => {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
+    setShowScannerModal(false);
+
+    if (scannerTarget === 'form') {
+      setForm(current => ({ ...current, barcode: code }));
+      toast.success('Barcode added to product');
+      return;
+    }
+
     try {
-      const detector = new window.BarcodeDetector();
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
-      cameraStreamRef.current = stream;
-      setCameraScannerActive(true);
-      if (cameraVideoRef.current) {
-        cameraVideoRef.current.srcObject = stream;
-        await cameraVideoRef.current.play();
+      const { data } = await api.get(`/products/scan/${encodeURIComponent(code)}`);
+      const product = data?.product;
+      if (!product) {
+        offerAddWithBarcode(code);
+        return;
       }
-      const scanFrame = async () => {
-        if (!cameraStreamRef.current || !cameraVideoRef.current) return;
-        try {
-          const codes = await detector.detect(cameraVideoRef.current);
-          if (codes.length) {
-            applyScannedBarcode(codes[0].rawValue);
-            return;
-          }
-        } catch {
-          // Continue scanning after an unreadable frame.
-        }
-        scannerRef.current = requestAnimationFrame(scanFrame);
-      };
-      scannerRef.current = requestAnimationFrame(scanFrame);
-    } catch {
-      stopCameraScanner();
-      toast.error('Camera access failed. Use a USB scanner or enter the barcode below.');
+      setActiveTab('products');
+      setCategory('');
+      setStatusFilter('');
+      setSearch(product.barcode || product.sku || product.name || code);
+      toast.success(`Found ${product.name}`);
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        offerAddWithBarcode(code);
+      } else {
+        toast.error(getApiErrorMessage(err, 'Barcode lookup failed'));
+      }
     }
   };
-
-  useEffect(() => () => {
-    if (scannerRef.current) cancelAnimationFrame(scannerRef.current);
-    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
-  }, []);
 
   const openEdit = (p) => {
     setEditProduct(p);
@@ -617,11 +601,11 @@ export default function Products() {
               <p className="text-body-sm text-on-surface-variant">Manage your catalog, prices, and stock.</p>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-sm xl:justify-end">
-              {canEdit && <button type="button" onClick={openAdd} aria-label="Add a new product" className="inline-flex items-center justify-center gap-sm min-h-12 px-xl rounded-xl bg-primary text-on-primary text-body-sm font-bold shadow-md hover:shadow-lg hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 transition-all whitespace-nowrap cursor-pointer order-first sm:order-last w-full sm:w-auto" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
+              {canEdit && <button type="button" onClick={() => openAdd()} aria-label="Add a new product" className="inline-flex items-center justify-center gap-sm min-h-12 px-xl rounded-xl bg-primary text-on-primary text-body-sm font-bold shadow-md hover:shadow-lg hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 transition-all whitespace-nowrap cursor-pointer order-first sm:order-last w-full sm:w-auto" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
                 <span className="material-symbols-outlined text-xl" aria-hidden="true">add</span><span>Add Product</span>
               </button>}
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-sm">
-                <button className="btn-secondary justify-center min-h-10 px-md" onClick={openBarcodeScanner}>
+                <button className="btn-secondary justify-center min-h-10 px-md" onClick={() => openBarcodeScanner('catalog')} title="Scan a barcode to find or add a product">
                   <span className="material-symbols-outlined text-lg">barcode_scanner</span><span>Scan</span>
                 </button>
                 <button className="btn-secondary justify-center min-h-10 px-md" onClick={handleDownloadTemplate}>
@@ -1028,8 +1012,9 @@ export default function Products() {
                   <label className="label">Barcode</label>
                   <div className="flex gap-xs">
                     <input value={form.barcode} onChange={e => setForm(p => ({ ...p, barcode: e.target.value }))}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }}
                       className="input font-mono tabular-nums min-w-0" placeholder="Scan or enter barcode" />
-                    <button type="button" onClick={() => { openBarcodeScanner(); }} className="btn-secondary shrink-0" aria-label="Scan barcode">
+                    <button type="button" onClick={() => openBarcodeScanner('form')} className="btn-secondary shrink-0" aria-label="Scan barcode">
                       <span className="material-symbols-outlined text-lg">barcode_scanner</span>
                     </button>
                   </div>
@@ -1217,33 +1202,14 @@ export default function Products() {
       )}
 
       {showScannerModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-md" onMouseDown={event => { if (event.target === event.currentTarget) { setShowScannerModal(false); stopCameraScanner(); } }}>
-          <div className="bg-surface-container-lowest rounded-2xl shadow-overlay w-full max-w-lg p-xl animate-fade-in">
-            <div className="flex items-center justify-between gap-md mb-md">
-              <div>
-                <h3 className="text-title-md font-bold text-on-surface">Scan product barcode</h3>
-                <p className="text-body-sm text-on-surface-variant mt-xs">Use a USB scanner or your device camera.</p>
-              </div>
-              <button type="button" onClick={() => { setShowScannerModal(false); stopCameraScanner(); }} className="text-outline hover:text-primary" aria-label="Close scanner">
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            {cameraScannerActive && <video ref={cameraVideoRef} className="w-full rounded-xl bg-black aspect-video object-cover mb-md" muted playsInline />}
-            <label className="label" htmlFor="barcode-scanner-input">Scanner input</label>
-            <form onSubmit={event => { event.preventDefault(); applyScannedBarcode(scannerCode); }} className="flex gap-sm mt-xs">
-              <input ref={barcodeInputRef} id="barcode-scanner-input" autoFocus autoComplete="off" value={scannerCode}
-                onChange={event => setScannerCode(event.target.value)} className="input font-mono tabular-nums flex-1 min-w-0"
-                placeholder="Click here, then scan with USB scanner" />
-              <button type="submit" className="btn-primary">Use</button>
-            </form>
-            <div className="flex flex-wrap gap-sm mt-md">
-              {cameraScannerAvailable && !cameraScannerActive && <button type="button" onClick={startCameraScanner} className="btn-secondary"><span className="material-symbols-outlined text-lg">photo_camera</span>Use camera</button>}
-              {cameraScannerActive && <button type="button" onClick={stopCameraScanner} className="btn-secondary">Stop camera</button>}
-              <button type="button" onClick={() => { setShowScannerModal(false); stopCameraScanner(); }} className="btn-secondary">Cancel</button>
-            </div>
-            {!cameraScannerAvailable && <p className="text-[13px] text-on-surface-variant mt-md">Camera barcode detection is unavailable in this browser. A USB barcode scanner works here like a keyboard.</p>}
-          </div>
-        </div>
+        <BarcodeScannerModal
+          title={scannerTarget === 'form' ? 'Scan product barcode' : 'Scan to find a product'}
+          subtitle={scannerTarget === 'form'
+            ? 'Use a USB scanner or your device camera.'
+            : 'Scan a barcode to search your catalog, or add it as a new product.'}
+          onClose={closeBarcodeScanner}
+          onDetected={handleScannedBarcode}
+        />
       )}
 
       {/* Bulk Import Modal */}
