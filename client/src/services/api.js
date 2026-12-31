@@ -13,6 +13,7 @@ const NO_REFRESH_PATHS = [
   '/auth/verify-otp',
   '/auth/resend-otp',
   '/auth/signup',
+  '/auth/verify-signup',
   '/auth/refresh',
   '/auth/logout',
   '/auth/forgot-password',

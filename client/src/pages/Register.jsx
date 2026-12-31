@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff,
-  LoaderCircle, LockKeyhole, Mail, UserRound, Building2,
+  ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Eye, EyeOff,
+  LoaderCircle, LockKeyhole, Mail, MailCheck, RefreshCw, UserRound, Building2,
   ScanLine, Smartphone, Package, UsersRound,
 } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
@@ -31,8 +31,28 @@ export default function Register() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [step, setStep] = useState('form');
+  const [otpData, setOtpData] = useState(null);
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [countdown, setCountdown] = useState(60);
+  const inputRefs = useRef([]);
+  const canResend = countdown <= 0;
 
   const set = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
+
+  useEffect(() => {
+    if (step !== 'verify') return undefined;
+    inputRefs.current[0]?.focus();
+    return undefined;
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== 'verify' || countdown <= 0) return undefined;
+    const timer = setTimeout(() => setCountdown((current) => Math.max(0, current - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [step, countdown]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -53,14 +73,190 @@ export default function Register() {
         password: form.password,
         businessName: form.businessName.trim(),
       });
-      completeLogin(data);
-      navigate('/onboarding', { replace: true });
+      if (data?.token) {
+        completeLogin(data);
+        navigate('/onboarding', { replace: true });
+        return;
+      }
+      setOtpData({
+        email: data.email || form.email.trim(),
+        name: data.name || form.name.trim(),
+        devOtp: data.devOtp,
+      });
+      setOtp(['', '', '', '', '', '']);
+      setOtpError('');
+      setCountdown(60);
+      setStep('verify');
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleVerify = async (codeOverride) => {
+    const code = codeOverride ?? otp.join('');
+    if (code.length < 6) {
+      setOtpError('Enter all 6 digits');
+      return;
+    }
+    setOtpError('');
+    setOtpLoading(true);
+    try {
+      const { data } = await api.post('/auth/verify-signup', {
+        email: otpData.email,
+        otp: code,
+      });
+      completeLogin(data);
+      navigate('/onboarding', { replace: true });
+    } catch (err) {
+      setOtpError(err.response?.data?.message || 'Incorrect code. Please try again.');
+      setOtp(['', '', '', '', '', '']);
+      inputRefs.current[0]?.focus();
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleOtpChange = (index, value) => {
+    if (!/^\d*$/.test(value)) return;
+    const next = [...otp];
+    next[index] = value.slice(-1);
+    setOtp(next);
+    if (next.every((digit) => digit !== '') && !otpLoading) {
+      void handleVerify(next.join(''));
+    }
+    if (value && index < 5) inputRefs.current[index + 1]?.focus();
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e) => {
+    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (text.length === 6) {
+      setOtp(text.split(''));
+      inputRefs.current[5]?.focus();
+      if (!otpLoading) void handleVerify(text);
+    }
+  };
+
+  const handleResend = async () => {
+    try {
+      const { data } = await api.post('/auth/resend-otp', { email: otpData.email });
+      setOtpData((previous) => ({ ...previous, devOtp: data.devOtp }));
+      setCountdown(60);
+      setOtp(['', '', '', '', '', '']);
+      setOtpError('');
+      inputRefs.current[0]?.focus();
+    } catch (err) {
+      setOtpError(err.response?.data?.message || 'Failed to resend verification code.');
+    }
+  };
+
+  if (step === 'verify') {
+    return (
+      <AuthLayout
+        label="Verify your email"
+        title="Confirm the email address for your workspace."
+        description="We sent a 6-digit code to your inbox. Verify it to finish creating your workspace and continue to setup."
+        items={INCLUDED.map(({ icon, text }) => ({ icon, title: text }))}
+        cardClassName="max-w-[460px]"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setStep('form');
+            setOtpError('');
+            setError('');
+          }}
+          className="mb-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted transition-colors hover:text-ink"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to sign up
+        </button>
+
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-tint text-primary">
+            <MailCheck className="h-6 w-6" />
+          </div>
+          <h2 className="text-[21px] font-bold tracking-[-0.02em] text-ink">Verify your email</h2>
+          <p className="mt-1 text-[13.5px] text-muted">
+            Code sent to <span className="font-semibold text-ink">{otpData?.email}</span>
+          </p>
+          {otpData?.devOtp && (
+            <span className="mt-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-mono text-[13px] font-bold text-amber-700">
+              Dev: {otpData.devOtp}
+            </span>
+          )}
+        </div>
+
+        <div className="mb-5 flex justify-center gap-1.5 sm:gap-2" onPaste={handleOtpPaste}>
+          {otp.map((digit, index) => (
+            <input
+              key={index}
+              ref={(el) => { inputRefs.current[index] = el; }}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={1}
+              value={digit}
+              aria-label={`Digit ${index + 1}`}
+              onChange={(e) => handleOtpChange(index, e.target.value)}
+              onKeyDown={(e) => handleOtpKeyDown(index, e)}
+              className={`h-14 w-11 rounded-xl border-2 text-center font-mono text-[20px] font-bold text-ink outline-none transition-colors focus:border-primary sm:h-[58px] sm:w-[50px] ${
+                otpError ? 'border-error bg-surface' : digit ? 'border-primary bg-tint' : 'border-line bg-surface'
+              }`}
+            />
+          ))}
+        </div>
+
+        {otpError && (
+          <div role="alert" className="mb-3.5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-700 animate-scale-in">
+            <CircleAlert className="h-4 w-4 flex-shrink-0 text-red-600" />
+            {otpError}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => handleVerify()}
+          disabled={otpLoading || otp.join('').length < 6}
+          aria-busy={otpLoading}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[13.5px] font-semibold text-on-primary transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {otpLoading ? (
+            <>
+              <LoaderCircle className="h-[18px] w-[18px] animate-spin" />
+              Verifying…
+            </>
+          ) : (
+            <>
+              Verify &amp; Create Workspace <BadgeCheck className="h-[18px] w-[18px]" />
+            </>
+          )}
+        </button>
+
+        <div className="mt-3.5 flex items-center justify-between gap-3">
+          <p className="text-[12.5px] text-muted">{canResend ? '' : `Expires in ${countdown}s`}</p>
+          <button
+            type="button"
+            onClick={canResend ? handleResend : undefined}
+            disabled={!canResend}
+            className={`inline-flex items-center gap-1 text-[13px] font-semibold ${
+              canResend ? 'text-primary hover:underline' : 'cursor-not-allowed text-muted/60'
+            }`}
+          >
+            <RefreshCw className="h-[14px] w-[14px]" />
+            {canResend ? 'Resend code' : `Resend in ${countdown}s`}
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout

@@ -153,12 +153,13 @@ const ensureMailTransport = async () => {
   }
 };
 
-const sendOTP = async (email, otp, name) => {
+const sendOTP = async (email, otp, name, purpose = 'login') => {
+  const isSignup = purpose === 'signup';
   await ensureMailTransport();
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM || process.env.EMAIL_USER,
     to:      email,
-    subject: 'Duka POS — Your Login Code',
+    subject: isSignup ? 'Duka POS — Verify Your Email' : 'Duka POS — Your Login Code',
     html: `
       <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;padding:32px;background:#f8f9fa;border-radius:16px;">
         <div style="text-align:center;margin-bottom:24px;">
@@ -169,7 +170,7 @@ const sendOTP = async (email, otp, name) => {
         </div>
         <div style="background:white;border-radius:12px;padding:28px;box-shadow:0 1px 3px rgba(0,0,0,0.07);">
           <p style="color:#444651;margin-top:0;">Hi <strong>${name}</strong>,</p>
-          <p style="color:#444651;">Your login verification code is:</p>
+          <p style="color:#444651;">${isSignup ? 'Your email verification code is:' : 'Your login verification code is:'}</p>
           <div style="text-align:center;margin:24px 0;">
             <span style="font-size:40px;font-weight:900;letter-spacing:12px;color:#087F5B;font-family:monospace;">${otp}</span>
           </div>
@@ -235,7 +236,7 @@ router.post(
       const deviceToken = readCookie(req, TRUSTED_DEVICE_COOKIE);
       const now = new Date();
       user.trustedDevices = (user.trustedDevices || []).filter(device => device.expiresAt > now);
-      const trustedDevice = deviceToken && user.trustedDevices.find(device =>
+      const trustedDevice = user.emailVerified !== false && deviceToken && user.trustedDevices.find(device =>
         device.tokenHash === hashOtp(deviceToken) && device.expiresAt > now
       );
       if (trustedDevice) {
@@ -253,7 +254,7 @@ router.post(
       await user.save();
 
       try {
-        await sendOTP(email, otp, user.name);
+        await sendOTP(email, otp, user.name, user.emailVerified === false ? 'signup' : 'login');
       } catch (mailErr) {
         user.otpHash = undefined;
         user.otpAttempts = 0;
@@ -399,6 +400,7 @@ router.post(
       user.otpHash     = undefined;
       user.otpAttempts = 0;
       user.otpExpires  = undefined;
+      user.emailVerified = true;
       if (rememberDevice) {
         const token = crypto.randomBytes(32).toString('base64url');
         const now = new Date();
@@ -444,7 +446,7 @@ router.post(
       await user.save();
 
       try {
-        await sendOTP(email, otp, user.name);
+        await sendOTP(email, otp, user.name, user.emailVerified === false ? 'signup' : 'login');
       } catch (mailErr) {
         user.otpHash = undefined;
         user.otpAttempts = 0;
@@ -456,7 +458,10 @@ router.post(
         });
       }
 
-      res.json({ message: 'New code sent', ...(!isProduction() && { devOtp: otp }) });
+      res.json({
+        message: user.emailVerified === false ? 'Verification code sent' : 'New code sent',
+        ...(!isProduction() && { devOtp: otp }),
+      });
     } catch (error) {
       logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
       res.status(500).json({ message: 'Internal Server Error' });
@@ -484,7 +489,7 @@ router.get('/me', protect, async (req, res) => {
   res.json(req.user);
 });
 
-// ── POST /api/auth/signup — public: creates the first admin for a new workspace ──
+// ── POST /api/auth/signup — public: starts a new workspace signup and emails a code ──
 router.post(
   '/signup',
   authLimiter,
@@ -504,6 +509,7 @@ router.post(
 
       const businessId = new mongoose.Types.ObjectId();
       const branch = businessName ? `${businessName} Main Branch` : 'Main Branch';
+      const otp = generateOtp();
 
       const user = await User.create({
         businessId,
@@ -513,7 +519,25 @@ router.post(
         role: 'admin',
         branch,
         setupComplete: false,
+        emailVerified: false,
+        otpHash: hashOtp(otp),
+        otpAttempts: 0,
+        otpExpires: new Date(Date.now() + 10 * 60 * 1000),
       });
+
+      try {
+        await sendOTP(email, otp, name, 'signup');
+      } catch (mailErr) {
+        try {
+          await User.deleteOne({ _id: user._id });
+        } catch (cleanupErr) {
+          logger.warn(`Unverified signup cleanup failed for ${email}: ${cleanupErr.message}`);
+        }
+        logger.error(`Verification email send failed for ${email}: ${mailErr.message}`);
+        return res.status(503).json({
+          message: 'Unable to send verification email right now. Please try again.',
+        });
+      }
 
       try {
         await BusinessSetting.create({
@@ -525,20 +549,70 @@ router.post(
         logger.warn(`Default settings creation failed during signup: ${err.message}`);
       }
 
-      await issueRefreshSession(user, undefined, req, res);
       res.status(201).json({
-        _id:          user._id,
-        name:         user.name,
-        email:        user.email,
-        role:         user.role,
-        branch:       user.branch,
-        setupComplete: false,
-        permissions:  resolvePermissions(user.role, user.permissions),
-        token:        generateToken(user._id),
+        verificationRequired: true,
+        email,
+        name: user.name,
+        message: !isProduction()
+          ? 'Verification code generated (dev mode)'
+          : `Verification code sent to ${email}`,
+        ...(!isProduction() && { devOtp: otp }),
       });
     } catch (error) {
       logger.error(`Signup error: ${error.message}`);
       res.status(500).json({ message: 'Server error during signup.' });
+    }
+  }
+);
+
+// ── POST /api/auth/verify-signup — confirm signup email and issue session ─────
+router.post(
+  '/verify-signup',
+  authLimiter,
+  [
+    body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
+    body('otp').isLength({ min: 6, max: 6 }).isNumeric().withMessage('OTP must be 6 digits'),
+  ],
+  validate,
+  async (req, res) => {
+    try {
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const { otp } = req.body;
+
+      const user = await User.findOne({ email });
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      if (user.emailVerified === true) {
+        return res.status(400).json({ message: 'Email is already verified. Please sign in.' });
+      }
+      if (!user.isActive) {
+        return res.status(403).json({ message: 'Account is deactivated. Contact admin.' });
+      }
+      if (!user.otpHash || !user.otpExpires) {
+        return res.status(400).json({ message: 'No verification code requested. Please sign up again.' });
+      }
+      if (new Date() > user.otpExpires) {
+        return res.status(400).json({ message: 'Code has expired. Request a new one.' });
+      }
+      if (user.otpAttempts >= 5) {
+        return res.status(429).json({ message: 'Too many incorrect codes. Request a new one.' });
+      }
+      if (user.otpHash !== hashOtp(String(otp).trim())) {
+        user.otpAttempts += 1;
+        await user.save();
+        return res.status(401).json({ message: 'Incorrect code. Please try again.' });
+      }
+
+      user.otpHash = undefined;
+      user.otpAttempts = 0;
+      user.otpExpires = undefined;
+      user.emailVerified = true;
+      await user.save();
+      await issueRefreshSession(user, undefined, req, res);
+
+      res.json(loginPayload(user));
+    } catch (error) {
+      logger.error(`Signup verification error: ${error.message}`);
+      res.status(500).json({ message: 'Server error during verification' });
     }
   }
 );

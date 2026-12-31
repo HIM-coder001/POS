@@ -31,6 +31,11 @@ jest.mock('../models/RefreshSession', () => ({
   updateMany: jest.fn().mockResolvedValue({ acknowledged: true }),
 }));
 
+jest.mock('../models/BusinessSetting', () => ({
+  create: jest.fn().mockResolvedValue({}),
+  findOne: jest.fn(),
+}));
+
 const crypto = require('crypto');
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
 
@@ -53,6 +58,7 @@ nodemailer.createTransport.mockReturnValue({
 
 const authRouter = require('../routes/auth');
 const User = require('../models/User');
+const BusinessSetting = require('../models/BusinessSetting');
 
 function buildApp() {
   const app = express();
@@ -61,7 +67,7 @@ function buildApp() {
   return app;
 }
 
-function buildUser() {
+function buildUser(overrides = {}) {
   return {
     _id: 'user-1',
     name: 'Jane Admin',
@@ -70,11 +76,15 @@ function buildUser() {
     branch: 'Main',
     avatar: '',
     isActive: true,
+    emailVerified: true,
     otp: undefined,
+    otpHash: undefined,
+    otpAttempts: 0,
     otpExpires: undefined,
     trustedDevices: [],
     matchPassword: jest.fn().mockResolvedValue(true),
     save: jest.fn().mockResolvedValue(true),
+    ...overrides,
   };
 }
 
@@ -89,6 +99,7 @@ describe('auth OTP email delivery', () => {
       sendMail: sendMailMock,
       verify: verifyMock,
     });
+    User.deleteOne.mockResolvedValue({ deletedCount: 1 });
   });
 
   it('sends OTP email during login', async () => {
@@ -225,6 +236,141 @@ describe('auth OTP email delivery', () => {
 
     const res = await request(app)
       .post('/api/auth/verify-otp')
+      .send({ email: user.email, otp: '123456' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/expired/i);
+  });
+});
+
+describe('signup email verification', () => {
+  const app = buildApp();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    sendMailMock.mockReset();
+    verifyMock.mockReset();
+    nodemailer.createTransport.mockReturnValue({
+      sendMail: sendMailMock,
+      verify: verifyMock,
+    });
+    User.deleteOne.mockResolvedValue({ deletedCount: 1 });
+    BusinessSetting.create.mockResolvedValue({});
+  });
+
+  it('creates an unverified user, sends a verification email, and issues no session', async () => {
+    const created = buildUser({
+      _id: 'new-user',
+      emailVerified: false,
+      otpHash: undefined,
+      otpExpires: undefined,
+    });
+    User.findOne.mockResolvedValue(null);
+    User.create.mockImplementation(async (doc) => {
+      Object.assign(created, doc);
+      return created;
+    });
+    sendMailMock.mockResolvedValue({ messageId: 'signup-msg' });
+
+    const res = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        name: 'Grace Wanjiru',
+        email: 'grace@example.com',
+        password: 'password123',
+        businessName: 'Mama Pima Store',
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.verificationRequired).toBe(true);
+    expect(res.body.email).toBe('grace@example.com');
+    expect(res.body.token).toBeUndefined();
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(res.body.devOtp).toMatch(/^\d{6}$/);
+    expect(User.create).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'grace@example.com',
+      emailVerified: false,
+      role: 'admin',
+      otpAttempts: 0,
+    }));
+    expect(created.otpHash).toBe(hashOtp(res.body.devOtp));
+    expect(BusinessSetting.create).toHaveBeenCalledTimes(1);
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0][0].to).toBe('grace@example.com');
+    expect(sendMailMock.mock.calls[0][0].subject).toContain('Verify Your Email');
+  });
+
+  it('cleans up the signup user when the verification email fails', async () => {
+    const created = buildUser({ _id: 'new-user', emailVerified: false });
+    User.findOne.mockResolvedValue(null);
+    User.create.mockResolvedValue(created);
+    sendMailMock.mockRejectedValue(new Error('SMTP down'));
+
+    const res = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        name: 'Grace Wanjiru',
+        email: 'grace@example.com',
+        password: 'password123',
+        businessName: 'Mama Pima Store',
+      });
+
+    expect(res.status).toBe(503);
+    expect(res.body.message).toMatch(/Unable to send verification email/i);
+    expect(User.deleteOne).toHaveBeenCalledWith({ _id: 'new-user' });
+    expect(BusinessSetting.create).not.toHaveBeenCalled();
+  });
+
+  it('verifies a valid signup OTP, marks email verified, and returns a session', async () => {
+    const user = buildUser({
+      emailVerified: false,
+      otpHash: hashOtp('123456'),
+      otpExpires: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    User.findOne.mockResolvedValue(user);
+
+    const res = await request(app)
+      .post('/api/auth/verify-signup')
+      .send({ email: user.email, otp: '123456' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.token).toBeTruthy();
+    expect(user.emailVerified).toBe(true);
+    expect(user.otpHash).toBeUndefined();
+    expect(user.otpExpires).toBeUndefined();
+    expect(user.save).toHaveBeenCalled();
+    expect(res.headers['set-cookie']?.[0]).toContain('duka_refresh_token=');
+  });
+
+  it('rejects an incorrect signup OTP and increments attempts', async () => {
+    const user = buildUser({
+      emailVerified: false,
+      otpHash: hashOtp('123456'),
+      otpExpires: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    User.findOne.mockResolvedValue(user);
+
+    const res = await request(app)
+      .post('/api/auth/verify-signup')
+      .send({ email: user.email, otp: '654321' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toMatch(/Incorrect code/i);
+    expect(user.otpAttempts).toBe(1);
+    expect(user.emailVerified).toBe(false);
+    expect(user.save).toHaveBeenCalled();
+  });
+
+  it('rejects an expired signup OTP', async () => {
+    const user = buildUser({
+      emailVerified: false,
+      otpHash: hashOtp('123456'),
+      otpExpires: new Date(Date.now() - 60 * 1000),
+    });
+    User.findOne.mockResolvedValue(user);
+
+    const res = await request(app)
+      .post('/api/auth/verify-signup')
       .send({ email: user.email, otp: '123456' });
 
     expect(res.status).toBe(400);

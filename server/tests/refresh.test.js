@@ -40,6 +40,7 @@ jest.mock('../models/User', () => ({
   findById: jest.fn(),
   find: jest.fn(),
   create: jest.fn(),
+  deleteOne: jest.fn().mockResolvedValue({ deletedCount: 1 }),
   countDocuments: jest.fn().mockResolvedValue(0),
 }));
 
@@ -61,6 +62,9 @@ jest.mock('../models/BusinessSetting', () => ({
 process.env.JWT_SECRET = 'refresh-test-jwt-secret';
 process.env.JWT_EXPIRE = '15m';
 process.env.NODE_ENV = 'test';
+process.env.EMAIL_USER = 'test@example.com';
+process.env.EMAIL_PASS = 'password';
+process.env.EMAIL_FROM = 'Duka POS <test@example.com>';
 
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
@@ -102,6 +106,7 @@ function buildUser(overrides = {}) {
     branch: 'Main',
     avatar: '',
     isActive: true,
+    emailVerified: true,
     setupComplete: true,
     otpHash: sha256('123456'),
     otpExpires: new Date(Date.now() + 10 * 60 * 1000),
@@ -206,10 +211,14 @@ describe('refresh cookie issuance on full authentication', () => {
     expect(RefreshSession.create.mock.calls[0][0].tokenHash).toBe(sha256(token));
   });
 
-  it('sets refresh cookie on /signup when an access token is returned', async () => {
+  it('requires email verification on /signup without issuing a session', async () => {
     const app = buildApp();
     User.findOne.mockResolvedValueOnce(null);
-    const created = buildUser({ businessId: undefined, _id: 'new-admin' });
+    const created = buildUser({
+      businessId: undefined,
+      _id: 'new-admin',
+      emailVerified: false,
+    });
     User.create.mockResolvedValueOnce(created);
 
     const res = await request(app)
@@ -217,10 +226,41 @@ describe('refresh cookie issuance on full authentication', () => {
       .send({ name: 'Jane', email: 'jane@example.com', password: 'password123', businessName: 'Duka' });
 
     expect(res.status).toBe(201);
+    expect(res.body.verificationRequired).toBe(true);
+    expect(res.body.token).toBeUndefined();
+    expect(res.body.refreshToken).toBeUndefined();
+    expect(extractCookie(res, 'duka_refresh_token').token).toBeUndefined();
+    expect(RefreshSession.create).not.toHaveBeenCalled();
+    expect(User.create).toHaveBeenCalledWith(expect.objectContaining({
+      emailVerified: false,
+      otpAttempts: 0,
+    }));
+  });
+
+  it('sets refresh cookie on /verify-signup when a valid signup code is confirmed', async () => {
+    const app = buildApp();
+    const user = buildUser({
+      businessId: undefined,
+      _id: 'new-admin',
+      emailVerified: false,
+      otpHash: sha256('123456'),
+      otpExpires: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    User.findOne.mockResolvedValueOnce(user);
+
+    const res = await request(app)
+      .post('/api/auth/verify-signup')
+      .send({ email: user.email, otp: '123456' });
+
+    expect(res.status).toBe(200);
     expect(res.body.token).toBeTruthy();
     expect(res.body.refreshToken).toBeUndefined();
+    expect(user.emailVerified).toBe(true);
+    expect(user.otpHash).toBeUndefined();
+    expect(user.save).toHaveBeenCalled();
     const { token } = extractCookie(res, 'duka_refresh_token');
     expect(token).toBeTruthy();
+    expect(RefreshSession.create).toHaveBeenCalledTimes(1);
     expect(RefreshSession.create.mock.calls[0][0].businessId).toBeNull();
   });
 

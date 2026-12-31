@@ -12,8 +12,9 @@ const userSchema = new mongoose.Schema({
   branch: { type: String, default: 'Nairobi Main Branch' },
   avatar: { type: String, default: '' },
   isActive: { type: Boolean, default: true },
+  emailVerified: { type: Boolean, default: true },
   setupComplete: { type: Boolean, default: false },
-  // OTP for 2FA login
+  // OTP for 2FA login / signup email verification
   otpHash:       { type: String },
   otpExpires:    { type: Date },
   otpAttempts:   { type: Number, default: 0 },

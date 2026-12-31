@@ -224,23 +224,80 @@ describe('Register page', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it('creates the workspace and continues to onboarding', async () => {
-    const created = { _id: 'u2', name: 'Grace Wanjiru', email: 'grace@duka.co.ke', role: 'admin', setupComplete: false };
-    api.post.mockResolvedValue({ data: created });
+  it('creates the unverified workspace, verifies the email, then continues to onboarding', async () => {
+    const verified = { _id: 'u2', name: 'Grace Wanjiru', email: 'grace@duka.co.ke', role: 'admin', setupComplete: false, token: 'jwt' };
+    api.post.mockImplementation((url) => {
+      if (url === '/auth/signup') {
+        return Promise.resolve({
+          data: {
+            verificationRequired: true,
+            email: 'grace@duka.co.ke',
+            name: 'Grace Wanjiru',
+            devOtp: '123456',
+          },
+        });
+      }
+      if (url === '/auth/verify-signup') return Promise.resolve({ data: verified });
+      return Promise.reject(new Error(`Unexpected POST ${url}`));
+    });
     renderAuthPages('/register');
 
     fillRegister({ password: 'password123', confirm: 'password123' });
     fireEvent.click(screen.getByRole('button', { name: /Create workspace/ }));
 
+    await screen.findByRole('heading', { name: 'Verify your email' });
+    expect(api.post).toHaveBeenCalledWith('/auth/signup', {
+      name: 'Grace Wanjiru',
+      email: 'grace@duka.co.ke',
+      password: 'password123',
+      businessName: 'Mama Pima Store',
+    });
+    expect(authMock.completeLogin).not.toHaveBeenCalled();
+    expect(screen.getByText('Dev: 123456')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Resend in \d+s/ }).disabled).toBe(true);
+
+    const digits = '123456';
+    for (let index = 0; index < digits.length; index += 1) {
+      fireEvent.change(screen.getByLabelText(`Digit ${index + 1}`), { target: { value: digits[index] } });
+    }
+
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/auth/signup', {
-        name: 'Grace Wanjiru',
+      expect(api.post).toHaveBeenCalledWith('/auth/verify-signup', {
         email: 'grace@duka.co.ke',
-        password: 'password123',
-        businessName: 'Mama Pima Store',
+        otp: '123456',
       });
       expect(screen.getByTestId('onboarding')).toBeTruthy();
     });
-    expect(authMock.completeLogin).toHaveBeenCalledWith(created);
+    expect(authMock.completeLogin).toHaveBeenCalledWith(verified);
+  });
+
+  it('shows an error and clears the code when signup verification fails', async () => {
+    api.post.mockImplementation((url) => {
+      if (url === '/auth/signup') {
+        return Promise.resolve({
+          data: { verificationRequired: true, email: 'grace@duka.co.ke', name: 'Grace Wanjiru' },
+        });
+      }
+      if (url === '/auth/verify-signup') {
+        return Promise.reject({ response: { data: { message: 'Incorrect code. Please try again.' } } });
+      }
+      return Promise.reject(new Error(`Unexpected POST ${url}`));
+    });
+    renderAuthPages('/register');
+
+    fillRegister({ password: 'password123', confirm: 'password123' });
+    fireEvent.click(screen.getByRole('button', { name: /Create workspace/ }));
+    await screen.findByRole('heading', { name: 'Verify your email' });
+
+    const digits = '123456';
+    for (let index = 0; index < digits.length; index += 1) {
+      fireEvent.change(screen.getByLabelText(`Digit ${index + 1}`), { target: { value: digits[index] } });
+    }
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Incorrect code. Please try again.');
+    });
+    expect(screen.getByLabelText('Digit 1').value).toBe('');
+    expect(authMock.completeLogin).not.toHaveBeenCalled();
   });
 });
