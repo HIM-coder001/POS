@@ -152,7 +152,7 @@ describe('ThemeProvider root tokens', () => {
     });
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/dashboard']}>
         <ThemeProvider>
           <ThemeStateProbe />
         </ThemeProvider>
@@ -161,13 +161,13 @@ describe('ThemeProvider root tokens', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('theme-state').textContent).toBe('#16A34A|Emerald Green');
+      expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#16A34A');
     });
-    expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#16A34A');
   });
 
   it('keeps a selected brand colour in localStorage across remounts', async () => {
     const { unmount } = render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/dashboard']}>
         <ThemeProvider>
           <ThemeProbe />
         </ThemeProvider>
@@ -178,10 +178,11 @@ describe('ThemeProvider root tokens', () => {
     await waitFor(() => {
       expect(localStorage.getItem('duka_brand_color')).toBe('#0F172A');
     });
+    expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#0F172A');
     unmount();
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/dashboard']}>
         <ThemeProvider>
           <ThemeProbe />
         </ThemeProvider>
@@ -190,10 +191,29 @@ describe('ThemeProvider root tokens', () => {
     expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#0F172A');
   });
 
+  it('applies default Duka tokens on public pages even when a custom brand is stored', () => {
+    localStorage.setItem('duka_brand_color', '#0F172A');
+    localStorage.setItem('duka_theme_mode', 'dark');
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const rootStyle = document.documentElement.style;
+    expect(rootStyle.getPropertyValue('--color-primary')).toBe('#087F5B');
+    expect(rootStyle.getPropertyValue('--color-tint')).toBe('#D1FAE5');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('duka_brand_color')).toBe('#0F172A');
+  });
+
   it('writes brand tokens to the document root and updates derived tokens', () => {
     localStorage.clear();
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/dashboard']}>
         <ThemeProvider>
           <ThemeProbe />
         </ThemeProvider>

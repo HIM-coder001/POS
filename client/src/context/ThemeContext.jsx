@@ -218,16 +218,17 @@ export const ThemeProvider = ({ children }) => {
   const [brandColorName, setBrandColorName] = useState('Duka Emerald');
   const [mode, setMode] = useState(() => localStorage.getItem(MODE_STORAGE_KEY) || 'light');
   const resolvedMode = isPublicRoute ? 'light' : mode;
+  const effectiveBrandColor = isPublicRoute ? DUKA_PALETTE.primary : brandColor;
 
-  // Keep theme tokens on the document root so every authenticated page and shared
-  // component receives the branding color selected in Settings. Public marketing
-  // / auth / setup screens always use the light tokens for reliable contrast.
+  // Keep theme tokens on the document root. Custom branding only applies to the
+  // authenticated app (dashboard/sidebar pages); landing, auth and setup screens
+  // always use the default Duka light palette for reliable contrast.
   useEffect(() => {
     const rootStyle = document.documentElement.style;
-    for (const [property, value] of Object.entries(getBrandThemeStyle(brandColor, resolvedMode))) {
+    for (const [property, value] of Object.entries(getBrandThemeStyle(effectiveBrandColor, resolvedMode))) {
       rootStyle.setProperty(property, value);
     }
-  }, [brandColor, resolvedMode]);
+  }, [effectiveBrandColor, resolvedMode]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, brandColor);
