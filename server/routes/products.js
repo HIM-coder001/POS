@@ -16,10 +16,11 @@ const { cursorCondition, decodeCursor, encodeCursor, escapeRegex } = require('..
 const { cacheAside, bumpCacheNamespace } = require('../services/cache');
 const { wholesaleTiersInput } = require('../validators/wholesale');
 const { bulkUnitsInput } = require('../validators/bulkUnits');
+const { lookupProductByBarcode } = require('../services/productLookup');
 const logger = require('../utils/logger');
 
 const PRODUCT_FIELDS = [
-  'name', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
+  'name', 'brand', 'category', 'price', 'costPrice', 'image', 'imagePublicId', 'unit', 'vatApplicable',
   'requiresPrescription', 'ageRestricted', 'trackSerials', 'warrantyMonths', 'hasVariants', 'wholesaleTiers', 'bulkUnits', 'reorderLevel',
   'supplier', 'barcode', 'sku', 'stock',
 ];
@@ -32,6 +33,7 @@ const pickProductFields = (source) => PRODUCT_FIELDS.reduce((result, field) => {
 const optionalText = (max) => z.string().trim().max(max).optional();
 const productFieldsSchema = {
   name: z.string().trim().min(1, 'Name is required').max(200),
+  brand: optionalText(100),
   category: z.string().trim().min(1, 'Category is required').max(100),
   price: requiredNumber({ min: 0, message: 'Price must be non-negative' }),
   costPrice: optionalNumber({ min: 0, message: 'Cost price must be non-negative' }),
@@ -230,6 +232,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
           sku: product.sku,
           barcode: product.barcode,
           name: product.name,
+          brand: product.brand || '',
           category: product.category,
           price: product.price,
           costPrice: product.costPrice,
@@ -288,6 +291,7 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
         sku: variant.sku || parent.sku,
         barcode: variant.barcode || '',
         name: parent.name,
+        brand: parent.brand || '',
         category: parent.category,
         price: variant.price,
         costPrice: Number(variant.costPrice) || Number(parent.costPrice) || 0,
@@ -322,6 +326,33 @@ router.get('/scan/:code', protect, requireModule('products'), requireAnyPermissi
   } catch (error) {
     logger.error('Unhandled route error', { error: error.message, path: req.originalUrl });
     res.status(500).json({ message: 'Internal Server Error' });
+  }
+});
+
+// GET /api/products/lookup/:code — external Open Food Facts lookup for new barcodes
+router.get('/lookup/:code', protect, requireModule('products'), requireAnyPermission('products_view', 'products_edit', 'inventory'), async (req, res) => {
+  const code = String(req.params.code || '').trim();
+  if (!/^\d{8,14}$/.test(code)) {
+    return res.status(400).json({ message: 'Barcode must be 8 to 14 digits' });
+  }
+
+  try {
+    const product = await lookupProductByBarcode(code);
+    if (!product) {
+      return res.status(404).json({
+        found: false,
+        barcode: code,
+        message: 'No product details found for this barcode',
+      });
+    }
+    res.json({ found: true, barcode: code, product, source: 'openfoodfacts' });
+  } catch (error) {
+    logger.warn('Product lookup failed', { code, error: error?.message || 'Unknown error', path: req.originalUrl });
+    res.status(502).json({
+      found: false,
+      barcode: code,
+      message: 'Product lookup is unavailable right now. Enter the details manually.',
+    });
   }
 });
 

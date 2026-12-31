@@ -16,6 +16,9 @@ jest.mock('../services/cache', () => ({
   cacheAside: (ns, scope, key, ttl, loader) => loader(),
   bumpCacheNamespace: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../services/productLookup', () => ({
+  lookupProductByBarcode: jest.fn(),
+}));
 
 jest.mock('../models/BusinessSetting', () => ({ findOne: jest.fn() }));
 jest.mock('../models/StockMovement', () => ({
@@ -38,6 +41,7 @@ const Product = require('../models/Product');
 const BusinessSetting = require('../models/BusinessSetting');
 const StockMovement = require('../models/StockMovement');
 const { bumpCacheNamespace } = require('../services/cache');
+const { lookupProductByBarcode } = require('../services/productLookup');
 const { encodeCursor } = require('../utils/pagination');
 const productsRouter = require('../routes/products');
 const inventoryRouter = require('../routes/inventory');
@@ -154,6 +158,19 @@ describe('products routes hardening', () => {
     });
     expect(updateRes.status).toBe(200);
     expect(Product.findOneAndUpdate.mock.calls[0][1].$set.imagePublicId).toBe('duka/507f1f77bcf86cd7994390aa/rice-2');
+  });
+
+  it('persists brand on create and update via schema whitelist', async () => {
+    const createRes = await request(app).post('/api/products').send({
+      name: 'Fresh Milk 500ml', brand: 'Brookside', category: 'Dairy', price: 65,
+    });
+    expect(createRes.status).toBe(201);
+    expect(Product.create.mock.calls[0][0].brand).toBe('Brookside');
+
+    Product.findOneAndUpdate.mockResolvedValueOnce(makeProduct({ brand: 'Brookside Dairy' }));
+    const updateRes = await request(app).put(`/api/products/${PRODUCT_ID}`).send({ brand: 'Brookside Dairy' });
+    expect(updateRes.status).toBe(200);
+    expect(Product.findOneAndUpdate.mock.calls[0][1].$set.brand).toBe('Brookside Dairy');
   });
 
   it('persists requiresPrescription on create and update via schema whitelist', async () => {
@@ -280,6 +297,69 @@ describe('products routes hardening', () => {
     expect(ok.status).toBe(200);
     expect(Product.findOneAndUpdate.mock.calls[1][1].$set).toEqual(expect.objectContaining({ price: 80, sku: 'NEW-SKU' }));
     expect(bumpCacheNamespace).toHaveBeenCalled();
+  });
+});
+
+describe('products external barcode lookup', () => {
+  it('returns normalized Open Food Facts details for a valid barcode', async () => {
+    lookupProductByBarcode.mockResolvedValueOnce({
+      name: 'Fresh Milk 500ml',
+      brand: 'Brookside',
+      category: 'Dairy',
+      image: 'https://images.openfoodfacts.org/front.jpg',
+      unit: 'ml',
+    });
+
+    const res = await request(app).get('/api/products/lookup/5000112637922');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      found: true,
+      barcode: '5000112637922',
+      source: 'openfoodfacts',
+      product: {
+        name: 'Fresh Milk 500ml',
+        brand: 'Brookside',
+        category: 'Dairy',
+        image: 'https://images.openfoodfacts.org/front.jpg',
+        unit: 'ml',
+      },
+    });
+    expect(lookupProductByBarcode).toHaveBeenCalledWith('5000112637922');
+  });
+
+  it('rejects non-GTIN barcodes without calling the external service', async () => {
+    const res = await request(app).get('/api/products/lookup/ABC-123');
+    expect(res.status).toBe(400);
+    expect(lookupProductByBarcode).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when no product details are found', async () => {
+    lookupProductByBarcode.mockResolvedValueOnce(null);
+    const res = await request(app).get('/api/products/lookup/5000112637999');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(expect.objectContaining({ found: false, barcode: '5000112637999' }));
+  });
+
+  it('maps upstream failures to a graceful 502', async () => {
+    lookupProductByBarcode.mockRejectedValueOnce(new Error('upstream unavailable'));
+    const res = await request(app).get('/api/products/lookup/5000112637888');
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual(expect.objectContaining({
+      found: false,
+      message: 'Product lookup is unavailable right now. Enter the details manually.',
+    }));
+  });
+
+  it('includes brand in existing product scan responses', async () => {
+    const product = makeProduct({ barcode: '4001234567890', brand: 'Brookside' });
+    Product.findOne.mockReturnValueOnce({ populate: jest.fn().mockResolvedValue(product) });
+
+    const res = await request(app).get('/api/products/scan/4001234567890');
+
+    expect(res.status).toBe(200);
+    expect(res.body.product.brand).toBe('Brookside');
+    expect(res.body.matchedBy).toBe('barcode');
   });
 });
 
