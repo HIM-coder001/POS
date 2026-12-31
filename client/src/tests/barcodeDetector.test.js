@@ -69,4 +69,20 @@ describe('createBarcodeDetector', () => {
     expect(fallbackMock.create).toHaveBeenCalledWith(BARCODE_FORMATS);
     expect(detector).toBe(fallbackDetector);
   });
+
+  it('bypasses the native detector when skipNative is requested', async () => {
+    class NativeDetector {
+      static async getSupportedFormats() {
+        return ['ean_13'];
+      }
+    }
+    window.BarcodeDetector = NativeDetector;
+    const fallbackDetector = { detect: vi.fn() };
+    fallbackMock.create.mockResolvedValue(fallbackDetector);
+
+    const detector = await createBarcodeDetector({ skipNative: true });
+
+    expect(fallbackMock.create).toHaveBeenCalledWith(BARCODE_FORMATS);
+    expect(detector).toBe(fallbackDetector);
+  });
 });

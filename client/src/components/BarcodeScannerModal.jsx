@@ -4,10 +4,12 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 
 const SCAN_INTERVAL_MS = 220;
 
-function cameraErrorMessage(error) {
+function cameraErrorMessage(error, { auto = false } = {}) {
   const name = error?.name || '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
-    return 'Camera permission was denied. Allow camera access in your browser settings, or enter the barcode manually.';
+    return auto
+      ? 'Camera access was blocked. Tap Try camera again and allow camera access, or enter the barcode manually.'
+      : 'Camera permission was denied. Allow camera access in your browser settings, or enter the barcode manually.';
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
     return 'No usable camera was found on this device. Enter the barcode manually.';
@@ -16,6 +18,29 @@ function cameraErrorMessage(error) {
     return 'The camera is already in use by another app. Close it and try again.';
   }
   return 'Camera scanning failed. Enter the barcode manually or try again.';
+}
+
+function formatErrorDetail(error) {
+  if (!error) return '';
+  const name = error.name && error.name !== 'Error' ? `${error.name}: ` : '';
+  return `${name}${error.message || String(error)}`.trim().slice(0, 200);
+}
+
+async function openCameraStream() {
+  const constraints = {
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+    },
+    audio: false,
+  };
+  try {
+    return await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (error) {
+    if (error?.name !== 'OverconstrainedError') throw error;
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
 }
 
 function playSuccessTone() {
@@ -43,6 +68,7 @@ function playSuccessTone() {
 export default function BarcodeScannerModal({
   title = 'Scan product barcode',
   subtitle = 'Use a USB scanner or your device camera.',
+  playFeedback = true,
   onClose,
   onDetected,
 }) {
@@ -52,6 +78,7 @@ export default function BarcodeScannerModal({
   const [cameraStatus, setCameraStatusState] = useState('idle');
   const cameraStatusRef = useRef('idle');
   const [cameraError, setCameraError] = useState('');
+  const [cameraErrorDetail, setCameraErrorDetail] = useState('');
   const [stream, setStream] = useState(null);
   const [torchAvailable, setTorchAvailable] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
@@ -63,6 +90,8 @@ export default function BarcodeScannerModal({
   const rafRef = useRef(null);
   const startAttemptRef = useRef(0);
   const lastHandledRef = useRef({ code: '', at: 0 });
+  const usingFallbackRef = useRef(false);
+  const decodeErrorCountRef = useRef(0);
   const onCloseRef = useRef(onClose);
   const onDetectedRef = useRef(onDetected);
 
@@ -100,26 +129,47 @@ export default function BarcodeScannerModal({
     startAttemptRef.current += 1;
     releaseStream();
     detectorRef.current = null;
+    usingFallbackRef.current = false;
   }, [releaseStream]);
 
   const stopCamera = useCallback(() => {
     startAttemptRef.current += 1;
     releaseStream();
     detectorRef.current = null;
+    usingFallbackRef.current = false;
+    decodeErrorCountRef.current = 0;
     setStream(null);
     setCameraStatus('idle');
     setCameraError('');
+    setCameraErrorDetail('');
     setTorchAvailable(false);
     setTorchOn(false);
   }, [releaseStream, setCameraStatus]);
 
-  const startCamera = useCallback(async () => {
+  const switchToFallbackDetector = useCallback(async () => {
+    if (usingFallbackRef.current) return null;
+    usingFallbackRef.current = true;
+    try {
+      const fallbackDetector = await createBarcodeDetector({ skipNative: true });
+      detectorRef.current = fallbackDetector;
+      return fallbackDetector;
+    } catch (error) {
+      console.warn('Fallback barcode detector failed', error);
+      return null;
+    }
+  }, []);
+
+  const startCamera = useCallback(async ({ auto = false } = {}) => {
     if (cameraStatusRef.current === 'starting' || cameraStatusRef.current === 'active') return;
     setCameraError('');
+    setCameraErrorDetail('');
     setManualError('');
+    usingFallbackRef.current = false;
+    decodeErrorCountRef.current = 0;
     if (!cameraSupported) {
       setCameraStatus('error');
       setCameraError(cameraUnavailableMessage || 'Camera scanning is unavailable on this device.');
+      setCameraErrorDetail(`isSecureContext=${isSecure}; hasGetUserMedia=${hasCameraApi}`);
       return;
     }
 
@@ -130,18 +180,13 @@ export default function BarcodeScannerModal({
 
     let mediaStream;
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-        audio: false,
-      });
+      mediaStream = await openCameraStream();
     } catch (error) {
       if (attempt !== startAttemptRef.current) return;
+      console.warn('Camera start failed', error);
       setCameraStatus('error');
-      setCameraError(cameraErrorMessage(error));
+      setCameraError(cameraErrorMessage(error, { auto }));
+      setCameraErrorDetail(formatErrorDetail(error));
       return;
     }
 
@@ -154,14 +199,16 @@ export default function BarcodeScannerModal({
     let detector;
     try {
       detector = await createBarcodeDetector();
-    } catch {
+    } catch (error) {
       if (attempt !== startAttemptRef.current) {
         releaseStream();
         return;
       }
+      console.warn('Barcode detector start failed', error);
       releaseStream();
       setCameraStatus('error');
       setCameraError('The barcode scanner could not start. Enter the barcode manually or try again.');
+      setCameraErrorDetail(formatErrorDetail(error));
       return;
     }
 
@@ -177,19 +224,28 @@ export default function BarcodeScannerModal({
     setTorchOn(false);
     setStream(mediaStream);
     setCameraStatus('active');
-  }, [cameraSupported, cameraUnavailableMessage, releaseStream, setCameraStatus]);
+  }, [cameraSupported, cameraUnavailableMessage, hasCameraApi, isSecure, releaseStream, setCameraStatus]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!stream || !video) return undefined;
+    video.muted = true;
     video.srcObject = stream;
     const playPromise = video.play();
-    if (playPromise?.catch) playPromise.catch(() => {});
+    if (playPromise?.catch) {
+      playPromise.catch((error) => {
+        if (streamRef.current !== stream) return;
+        console.warn('Camera preview failed', error);
+        stopCamera();
+        setCameraError('The camera preview could not start. Tap Try camera again or enter the barcode manually.');
+        setCameraErrorDetail(formatErrorDetail(error));
+      });
+    }
     return () => {
       video.pause();
       video.srcObject = null;
     };
-  }, [stream]);
+  }, [stream, stopCamera]);
 
   const handleDetected = useCallback((rawValue) => {
     const code = String(rawValue || '').trim();
@@ -199,15 +255,17 @@ export default function BarcodeScannerModal({
     if (last.code === code && now - last.at < 1500) return;
     lastHandledRef.current = { code, at: now };
 
-    try {
-      navigator.vibrate?.(60);
-    } catch {
-      // Vibration is optional.
+    if (playFeedback) {
+      try {
+        navigator.vibrate?.(60);
+      } catch {
+        // Vibration is optional.
+      }
+      playSuccessTone();
     }
-    playSuccessTone();
     stopCamera();
     onDetectedRef.current?.(code);
-  }, [stopCamera]);
+  }, [playFeedback, stopCamera]);
 
   useEffect(() => {
     if (cameraStatus !== 'active' || !stream) return undefined;
@@ -223,13 +281,32 @@ export default function BarcodeScannerModal({
         try {
           const codes = await detector.detect(video);
           if (cancelled) return;
+          decodeErrorCountRef.current = 0;
           const rawValue = codes?.find((item) => item?.rawValue?.trim())?.rawValue;
           if (rawValue) {
             handleDetected(rawValue);
             return;
           }
-        } catch {
-          // Unreadable frames are normal while the camera is moving.
+        } catch (error) {
+          if (cancelled) return;
+          if (!usingFallbackRef.current) {
+            const fallbackDetector = await switchToFallbackDetector();
+            if (cancelled) return;
+            if (fallbackDetector) {
+              lastScanAt = 0;
+              decodeErrorCountRef.current = 0;
+              rafRef.current = requestAnimationFrame(scanFrame);
+              return;
+            }
+          }
+          decodeErrorCountRef.current += 1;
+          if (decodeErrorCountRef.current >= 6) {
+            console.warn('Camera frames could not be decoded', error);
+            stopCamera();
+            setCameraError('The camera is running, but barcodes could not be decoded. Try again or enter the barcode manually.');
+            setCameraErrorDetail(formatErrorDetail(error));
+            return;
+          }
         }
       }
       if (!cancelled) rafRef.current = requestAnimationFrame(scanFrame);
@@ -243,7 +320,7 @@ export default function BarcodeScannerModal({
         rafRef.current = null;
       }
     };
-  }, [cameraStatus, stream, handleDetected]);
+  }, [cameraStatus, stream, handleDetected, stopCamera, switchToFallbackDetector]);
 
   useEffect(() => {
     if (isCoarsePointer) return undefined;
@@ -255,7 +332,7 @@ export default function BarcodeScannerModal({
     if (!isCoarsePointer || !cameraSupported) return undefined;
     let cancelled = false;
     const timer = setTimeout(() => {
-      if (!cancelled) void startCamera();
+      if (!cancelled) void startCamera({ auto: true });
     }, 0);
     return () => {
       cancelled = true;
@@ -358,9 +435,12 @@ export default function BarcodeScannerModal({
           )}
 
           {cameraError && (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
-              {cameraError}
-            </p>
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+              <p>{cameraError}</p>
+              {import.meta.env.DEV && cameraErrorDetail && (
+                <p className="mt-1 font-mono text-[11px] opacity-80">Details: {cameraErrorDetail}</p>
+              )}
+            </div>
           )}
 
           {!cameraSupported && (
@@ -396,7 +476,7 @@ export default function BarcodeScannerModal({
 
           <div className="flex flex-wrap gap-sm">
             {cameraSupported && (cameraStatus === 'idle' || cameraStatus === 'error') && (
-              <button type="button" onClick={startCamera} className="btn-primary min-h-11 flex-1 justify-center">
+              <button type="button" onClick={() => startCamera()} className="btn-primary min-h-11 flex-1 justify-center">
                 <span className="material-symbols-outlined text-lg">photo_camera</span>
                 {cameraStatus === 'error' ? 'Try camera again' : 'Scan with camera'}
               </button>

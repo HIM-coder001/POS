@@ -26,9 +26,11 @@ async function createNativeDetector() {
   }
 }
 
-export async function createBarcodeDetector() {
-  const nativeDetector = await createNativeDetector();
-  if (nativeDetector) return nativeDetector;
+export async function createBarcodeDetector({ skipNative = false } = {}) {
+  if (!skipNative) {
+    const nativeDetector = await createNativeDetector();
+    if (nativeDetector) return nativeDetector;
+  }
   const { default: createFallback } = await import('./barcodeFallback');
   return createFallback(BARCODE_FORMATS);
 }

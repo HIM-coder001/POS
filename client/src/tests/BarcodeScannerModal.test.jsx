@@ -177,4 +177,40 @@ describe('BarcodeScannerModal', () => {
     expect(detect).toHaveBeenCalled();
     expect(stopTrack).toHaveBeenCalled();
   });
+
+  it('switches to the bundled ZXing fallback when native detection throws', async () => {
+    const track = { stop: vi.fn(), getCapabilities: () => ({}), applyConstraints: vi.fn() };
+    const mediaStream = { getTracks: () => [track], getVideoTracks: () => [track] };
+    setMediaDevices(vi.fn().mockResolvedValue(mediaStream));
+    const nativeDetect = vi.fn().mockRejectedValue(new Error('native detector failed'));
+    const fallbackDetect = vi.fn().mockResolvedValue([{ rawValue: '777888999' }]);
+    detectorMock.create
+      .mockResolvedValueOnce({ detect: nativeDetect })
+      .mockResolvedValueOnce({ detect: fallbackDetect });
+    const onDetected = vi.fn();
+
+    render(<BarcodeScannerModal onClose={vi.fn()} onDetected={onDetected} />);
+    fireEvent.click(screen.getByRole('button', { name: /Scan with camera/i }));
+
+    await waitFor(() => expect(requestAnimationFrame).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stop camera' })).toBeTruthy());
+
+    const first = [...rafCallbacks.entries()].at(-1);
+    rafCallbacks.delete(first[0]);
+    await act(async () => {
+      await first[1](500);
+    });
+
+    await waitFor(() => expect(rafCallbacks.size).toBeGreaterThan(0));
+    const next = [...rafCallbacks.entries()].at(-1);
+    rafCallbacks.delete(next[0]);
+    await act(async () => {
+      await next[1](1000);
+    });
+
+    await waitFor(() => expect(onDetected).toHaveBeenCalledWith('777888999'));
+    expect(detectorMock.create).toHaveBeenLastCalledWith({ skipNative: true });
+    expect(nativeDetect).toHaveBeenCalled();
+    expect(fallbackDetect).toHaveBeenCalled();
+  });
 });
