@@ -247,4 +247,52 @@ describe('Onboarding setup flow', () => {
       expect(screen.getByTestId('plans')).toBeTruthy();
     });
   });
+
+  it('starts the selected trial after signup onboarding and opens plans', async () => {
+    authMock.user = { role: 'admin', branch: '' };
+    api.get.mockResolvedValue({
+      data: {
+        businessType: 'general_retail',
+        enabledModules: defaultModulesFor('general_retail'),
+        currency: 'KES',
+        phone: '',
+        gatewayCash: true,
+        gatewayCard: false,
+        gatewayMpesa: false,
+        gatewaySplit: false,
+        receiptFooter: 'Thank you for shopping with us!',
+        vatEnabled: true,
+        vatRate: 16,
+      },
+    });
+    api.post.mockResolvedValue({ data: {} });
+    renderOnboarding('/onboarding?plan=professional&billing=yearly&trial=1');
+
+    await waitForStep('What do you sell?');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Create your first branch.');
+    fireEvent.change(screen.getByLabelText('Branch name'), { target: { value: 'Main Branch' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Choose how customers pay.');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Add your team after setup.');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep('Make receipts feel like yours.');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitForStep(/General Retail is ready to open\./);
+    fireEvent.click(screen.getByRole('button', { name: /Open my workspace/ }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/settings/subscription/trial', {
+        plan: 'professional',
+        billingCycle: 'yearly',
+      });
+      expect(screen.getByTestId('plans')).toBeTruthy();
+    });
+  });
 });

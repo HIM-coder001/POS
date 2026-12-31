@@ -1,16 +1,20 @@
 ﻿import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BarChart3, Building2, ChevronDown, CreditCard, Hammer,
+  ArrowRight, BarChart3, Building2, Check, ChevronDown, CreditCard, Hammer,
   LayoutDashboard, Menu, Package, Pill, ScanLine, Scissors, ShieldCheck,
   Shirt, ShoppingBag, Store, Truck, Tv, Users, UtensilsCrossed, Wine, X,
 } from 'lucide-react';
 import BrandLockup from '../components/BrandLockup';
 import { INDUSTRIES, MODULES } from '../config/industries';
+import {
+  PLAN_DEFINITIONS, TRIAL_DAYS, formatPlanLimit, getPlanPrice,
+} from '../lib/subscriptions';
 
 const NAV_LINKS = [
   { label: 'Platform', href: '#platform' },
   { label: 'For your business', href: '#businesses' },
+  { label: 'Pricing', href: '#pricing' },
   { label: 'How it works', href: '#workflow' },
   { label: 'FAQ', href: '#faq' },
 ];
@@ -215,6 +219,7 @@ function ProductPreview() {
 export default function LandingExperience() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const [billingCycle, setBillingCycle] = useState('monthly');
 
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink">
@@ -487,6 +492,119 @@ export default function LandingExperience() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section id="pricing" className="scroll-mt-20 border-t border-line bg-surface py-16 sm:py-24">
+          <div className="section-shell">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <SectionHeading
+                title="Simple pricing for every counter."
+                text={`Choose the plan that fits your business and start with a ${TRIAL_DAYS}-day free trial. Pick your plan now and you can change it later.`}
+              />
+              <div
+                role="group"
+                aria-label="Billing cycle"
+                className="inline-flex w-fit items-center gap-1 rounded-xl border border-line bg-surface-low p-1"
+              >
+                {[
+                  { value: 'monthly', label: 'Monthly' },
+                  { value: 'yearly', label: 'Yearly · save 2 months' },
+                ].map((option) => {
+                  const active = billingCycle === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setBillingCycle(option.value)}
+                      className={`rounded-lg px-3.5 py-2 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                        active
+                          ? 'bg-primary text-on-primary'
+                          : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-10 grid items-stretch gap-4 lg:grid-cols-3">
+              {Object.values(PLAN_DEFINITIONS).map((plan) => {
+                const price = getPlanPrice(plan.key, billingCycle);
+                const featured = plan.key === 'professional';
+                return (
+                  <article
+                    key={plan.key}
+                    className={`flex flex-col rounded-2xl border bg-surface p-6 ${
+                      featured ? 'border-primary/45 shadow-card' : 'border-line'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-[15px] font-bold tracking-[-0.015em] text-ink">{plan.name}</h3>
+                      {featured && (
+                        <span className="rounded-full bg-tint px-2.5 py-0.5 text-[11.5px] font-bold text-primary">
+                          Most popular
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-baseline gap-1.5">
+                      <span className="font-mono text-[26px] font-bold tracking-[-0.03em] text-ink tabular-nums">
+                        KES {price.toLocaleString('en-KE')}
+                      </span>
+                      <span className="text-[13px] text-muted">
+                        {billingCycle === 'yearly' ? '/year' : '/month'}
+                      </span>
+                    </div>
+                    <p className="mt-1 min-h-[20px] text-[12px] text-muted">
+                      {billingCycle === 'yearly'
+                        ? `Save KES ${(plan.monthly * 2).toLocaleString('en-KE')} compared with monthly billing.`
+                        : `Billed monthly after your ${TRIAL_DAYS}-day free trial.`}
+                    </p>
+
+                    <dl className="mt-5 grid grid-cols-3 gap-2 border-y border-line py-3.5 text-center">
+                      {[
+                        ['Users', plan.limits.users],
+                        ['Branches', plan.limits.branches],
+                        ['Products', plan.limits.products],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
+                          <dd className="mt-1 text-[13px] font-bold text-ink tabular-nums">{formatPlanLimit(value)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    <ul className="mt-5 flex-1 space-y-2.5">
+                      {plan.features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2 text-[13px] leading-5 text-ink">
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <Link
+                      to={`/register?plan=${plan.key}&billing=${billingCycle}`}
+                      className={`mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                        featured
+                          ? 'bg-primary text-on-primary hover:bg-primary-dark'
+                          : 'border border-line bg-surface text-ink hover:border-primary/40 hover:bg-tint hover:text-primary'
+                      }`}
+                    >
+                      Choose {plan.name} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+
+            <p className="mt-6 text-[12.5px] leading-6 text-muted">
+              All prices are in Kenyan Shillings. Your {TRIAL_DAYS}-day free trial starts after setup, and you can pay before it ends to keep your chosen plan active.
+            </p>
           </div>
         </section>
 

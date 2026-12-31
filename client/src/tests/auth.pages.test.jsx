@@ -251,6 +251,8 @@ describe('Register page', () => {
       email: 'grace@duka.co.ke',
       password: 'password123',
       businessName: 'Mama Pima Store',
+      plan: 'starter',
+      billingCycle: 'monthly',
     });
     expect(authMock.completeLogin).not.toHaveBeenCalled();
     expect(screen.getByText('Dev: 123456')).toBeTruthy();
@@ -269,6 +271,37 @@ describe('Register page', () => {
       expect(screen.getByTestId('onboarding')).toBeTruthy();
     });
     expect(authMock.completeLogin).toHaveBeenCalledWith(verified);
+  });
+
+  it('shows trial end details and submits the plan chosen during signup', async () => {
+    api.post.mockResolvedValue({
+      data: {
+        verificationRequired: true,
+        email: 'grace@duka.co.ke',
+        name: 'Grace Wanjiru',
+        plan: 'professional',
+        billingCycle: 'yearly',
+      },
+    });
+    renderAuthPages('/register?plan=professional&billing=yearly');
+
+    expect(screen.getByTestId('signup-plan-notice').textContent).toContain('Your 7-day free trial ends');
+    expect(screen.getByTestId('signup-plan-notice').textContent).toContain('Professional continues at');
+    expect(screen.getByTestId('signup-plan-notice').textContent).toContain('KES 35,000/year');
+    expect(screen.getByRole('radio', { name: 'Professional plan' }).getAttribute('aria-checked')).toBe('true');
+
+    fillRegister({ password: 'password123', confirm: 'password123' });
+    fireEvent.click(screen.getByRole('button', { name: /Create workspace/ }));
+
+    await screen.findByRole('heading', { name: 'Verify your email' });
+    expect(api.post).toHaveBeenCalledWith('/auth/signup', {
+      name: 'Grace Wanjiru',
+      email: 'grace@duka.co.ke',
+      password: 'password123',
+      businessName: 'Mama Pima Store',
+      plan: 'professional',
+      billingCycle: 'yearly',
+    });
   });
 
   it('shows an error and clears the code when signup verification fails', async () => {

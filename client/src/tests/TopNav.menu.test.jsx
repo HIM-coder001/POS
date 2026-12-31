@@ -17,6 +17,18 @@ vi.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ mode: 'light', toggleMode: vi.fn() }),
 }));
 
+vi.mock('../context/SettingsContext', () => ({
+  useSettings: () => ({
+    settings: {
+      subscriptionStatus: 'trialing',
+      subscriptionPlan: 'professional',
+      subscriptionBillingCycle: 'monthly',
+      subscriptionTrialEndsAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    loaded: true,
+  }),
+}));
+
 vi.mock('../services/api', () => ({
   default: { get: vi.fn().mockResolvedValue({ data: {} }) },
 }));
@@ -68,5 +80,15 @@ describe('TopNav hamburger menu', () => {
     fireEvent.click(toggle);
 
     expect(screen.getByRole('button', { name: 'Close navigation menu' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows trial end details and a plans link at the top of the app', () => {
+    setViewport(true);
+    renderTopNav();
+
+    const notice = screen.getByRole('status', { name: 'Subscription status' });
+    expect(notice.textContent).toContain('Free trial · Professional');
+    expect(notice.textContent).toContain('3 days left');
+    expect(screen.getByRole('link', { name: /Choose a plan/i }).getAttribute('href')).toBe('/plans');
   });
 });

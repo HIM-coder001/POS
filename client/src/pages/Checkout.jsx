@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Sidebar from '../components/Sidebar';
+import SubscriptionNotice from '../components/SubscriptionNotice';
 import ReceiptModal from '../components/checkout/ReceiptModal';
 import PaymentMethodBody from '../components/checkout/PaymentMethodBody';
 import MobilePOSScreen from '../components/checkout/MobilePOSScreen';
@@ -1183,6 +1184,7 @@ export default function Checkout() {
             <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[13px]">{user?.name?.[0]}</div>
           </div>
         </header>
+        <SubscriptionNotice />
 
         <div className="flex-1 flex overflow-hidden px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-4 gap-4">
           {/* LEFT: Products */}

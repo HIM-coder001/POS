@@ -16,6 +16,7 @@ import {
   normalizeEnabledModules, normalizeIndustryKey,
 } from '../config/industries';
 import { getReceiptSample } from '../config/receiptSamples';
+import { PLAN_DEFINITIONS } from '../lib/subscriptions';
 import toast from 'react-hot-toast';
 
 const INDUSTRY_ICONS = {
@@ -237,11 +238,28 @@ export default function Onboarding() {
         await api.put('/auth/profile', { setupComplete: true });
         updateUser({ setupComplete: true, branch: form.branch });
         await refreshSettings();
-        toast.success('Workspace ready. Welcome to Duka.');
         const selectedPlan = searchParams.get('plan');
+        const selectedBilling = searchParams.get('billing') === 'yearly' ? 'yearly' : 'monthly';
+        const startTrialAfterSignup = searchParams.get('trial') === '1';
+        if (
+          startTrialAfterSignup
+          && user?.role === 'admin'
+          && PLAN_DEFINITIONS[selectedPlan]
+        ) {
+          try {
+            await api.post('/settings/subscription/trial', {
+              plan: selectedPlan,
+              billingCycle: selectedBilling,
+            });
+            await refreshSettings();
+          } catch {
+            // The Plans page will still offer the trial or payment option.
+          }
+        }
+        toast.success('Workspace ready. Welcome to Duka.');
         navigate(
           selectedPlan
-            ? `/plans?plan=${encodeURIComponent(selectedPlan)}`
+            ? `/plans?plan=${encodeURIComponent(selectedPlan)}&billing=${selectedBilling}`
             : (user?.role === 'cashier' ? '/checkout' : '/dashboard'),
           { replace: true }
         );

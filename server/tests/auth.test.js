@@ -279,11 +279,15 @@ describe('signup email verification', () => {
         email: 'grace@example.com',
         password: 'password123',
         businessName: 'Mama Pima Store',
+        plan: 'professional',
+        billingCycle: 'yearly',
       });
 
     expect(res.status).toBe(201);
     expect(res.body.verificationRequired).toBe(true);
     expect(res.body.email).toBe('grace@example.com');
+    expect(res.body.plan).toBe('professional');
+    expect(res.body.billingCycle).toBe('yearly');
     expect(res.body.token).toBeUndefined();
     expect(res.headers['set-cookie']).toBeUndefined();
     expect(res.body.devOtp).toMatch(/^\d{6}$/);
@@ -295,6 +299,10 @@ describe('signup email verification', () => {
     }));
     expect(created.otpHash).toBe(hashOtp(res.body.devOtp));
     expect(BusinessSetting.create).toHaveBeenCalledTimes(1);
+    expect(BusinessSetting.create).toHaveBeenCalledWith(expect.objectContaining({
+      subscriptionPlan: 'professional',
+      subscriptionBillingCycle: 'yearly',
+    }));
     expect(sendMailMock).toHaveBeenCalledTimes(1);
     expect(sendMailMock.mock.calls[0][0].to).toBe('grace@example.com');
     expect(sendMailMock.mock.calls[0][0].subject).toContain('Verify Your Email');

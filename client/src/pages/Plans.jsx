@@ -22,7 +22,10 @@ export default function Plans() {
   const { settings, refreshSettings, loaded } = useSettings();
   const isAdmin = user?.role === 'admin';
 
-  const [billingCycle, setBillingCycle] = useState(null);
+  const initialBilling = searchParams.get('billing');
+  const [billingCycle, setBillingCycle] = useState(
+    initialBilling === 'yearly' || initialBilling === 'monthly' ? initialBilling : null
+  );
   const [selectedPlanKey, setSelectedPlanKey] = useState(() => searchParams.get('plan'));
   const [phoneNumber, setPhoneNumber] = useState('');
   const [paymentState, setPaymentState] = useState('idle'); // idle | waiting | success | failed | cancelled | timeout

@@ -16,6 +16,7 @@ const validate = require('../middleware/validate');
 const logger = require('../utils/logger');
 const { isProduction } = require('../config/runtime');
 const { ROLE_KEYS, resolvePermissions } = require('../config/roles');
+const { PLAN_DEFINITIONS } = require('../config/subscriptions');
 const { businessFilter, businessIdOf } = require('../utils/tenant');
 const { ensureBranchRecord } = require('../utils/branches');
 
@@ -498,11 +499,15 @@ router.post(
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
     body('businessName').optional().trim(),
+    body('plan').optional().isIn(Object.keys(PLAN_DEFINITIONS)).withMessage('Invalid plan'),
+    body('billingCycle').optional().isIn(['monthly', 'yearly']).withMessage('Invalid billing cycle'),
   ],
   validate,
   async (req, res) => {
     try {
       const { name, email, password, businessName } = req.body;
+      const selectedPlan = PLAN_DEFINITIONS[req.body.plan] ? req.body.plan : null;
+      const selectedBillingCycle = req.body.billingCycle === 'yearly' ? 'yearly' : 'monthly';
 
       const exists = await User.findOne({ email });
       if (exists) return res.status(400).json({ message: 'An account with that email already exists.' });
@@ -544,6 +549,10 @@ router.post(
           businessId,
           branch,
           ...(businessName ? { name: businessName } : {}),
+          ...(selectedPlan ? {
+            subscriptionPlan: selectedPlan,
+            subscriptionBillingCycle: selectedBillingCycle,
+          } : {}),
         });
       } catch (err) {
         logger.warn(`Default settings creation failed during signup: ${err.message}`);
@@ -553,6 +562,7 @@ router.post(
         verificationRequired: true,
         email,
         name: user.name,
+        ...(selectedPlan ? { plan: selectedPlan, billingCycle: selectedBillingCycle } : {}),
         message: !isProduction()
           ? 'Verification code generated (dev mode)'
           : `Verification code sent to ${email}`,

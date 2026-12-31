@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Eye, EyeOff,
+  ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, CircleAlert, Eye, EyeOff,
   LoaderCircle, LockKeyhole, Mail, MailCheck, RefreshCw, UserRound, Building2,
   ScanLine, Smartphone, Package, UsersRound,
 } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import {
+  PLAN_DEFINITIONS, TRIAL_DAYS, formatPlanLimit, getPlanPrice,
+} from '../lib/subscriptions';
+
+const TRIAL_DAYS_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
 
 const INCLUDED = [
   { icon: ScanLine, text: 'Barcode checkout with receipts' },
@@ -18,7 +23,10 @@ const INCLUDED = [
 
 export default function Register() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { completeLogin } = useAuth();
+  const initialPlan = PLAN_DEFINITIONS[searchParams.get('plan')] ? searchParams.get('plan') : 'starter';
+  const initialBillingCycle = searchParams.get('billing') === 'yearly' ? 'yearly' : 'monthly';
 
   const [form, setForm] = useState({
     businessName: '',
@@ -27,6 +35,13 @@ export default function Register() {
     password: '',
     confirmPassword: '',
   });
+  const [selectedPlanKey, setSelectedPlanKey] = useState(initialPlan);
+  const [billingCycle, setBillingCycle] = useState(initialBillingCycle);
+  const [trialEndLabel] = useState(() => new Date(Date.now() + TRIAL_DAYS_MS).toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }));
   const [showPwd, setShowPwd] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -39,6 +54,10 @@ export default function Register() {
   const [countdown, setCountdown] = useState(60);
   const inputRefs = useRef([]);
   const canResend = countdown <= 0;
+  const selectedPlan = PLAN_DEFINITIONS[selectedPlanKey] || PLAN_DEFINITIONS.starter;
+  const selectedPrice = getPlanPrice(selectedPlan.key, billingCycle);
+  const billingUnit = billingCycle === 'yearly' ? 'year' : 'month';
+  const onboardingUrl = `/onboarding?plan=${encodeURIComponent(selectedPlan.key)}&billing=${billingCycle}&trial=1`;
 
   const set = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
 
@@ -72,16 +91,20 @@ export default function Register() {
         email: form.email.trim(),
         password: form.password,
         businessName: form.businessName.trim(),
+        plan: selectedPlan.key,
+        billingCycle,
       });
       if (data?.token) {
         completeLogin(data);
-        navigate('/onboarding', { replace: true });
+        navigate(onboardingUrl, { replace: true });
         return;
       }
       setOtpData({
         email: data.email || form.email.trim(),
         name: data.name || form.name.trim(),
         devOtp: data.devOtp,
+        plan: data.plan || selectedPlan.key,
+        billingCycle: data.billingCycle || billingCycle,
       });
       setOtp(['', '', '', '', '', '']);
       setOtpError('');
@@ -108,7 +131,9 @@ export default function Register() {
         otp: code,
       });
       completeLogin(data);
-      navigate('/onboarding', { replace: true });
+      const planKey = PLAN_DEFINITIONS[otpData?.plan] ? otpData.plan : selectedPlan.key;
+      const cycle = otpData?.billingCycle === 'yearly' ? 'yearly' : billingCycle;
+      navigate(`/onboarding?plan=${encodeURIComponent(planKey)}&billing=${cycle}&trial=1`, { replace: true });
     } catch (err) {
       setOtpError(err.response?.data?.message || 'Incorrect code. Please try again.');
       setOtp(['', '', '', '', '', '']);
@@ -264,7 +289,7 @@ export default function Register() {
       title="Set up your business in a short guided flow."
       description="Choose your business type, first branch, payment methods and receipt details. You can refine everything later in Settings."
       items={INCLUDED.map(({ icon, text }) => ({ icon, title: text }))}
-      cardClassName="max-w-[460px]"
+      cardClassName="max-w-[560px]"
     >
       <Link
         to="/"
@@ -274,7 +299,7 @@ export default function Register() {
         Back to home
       </Link>
 
-      <div className="mb-6">
+      <div className="mb-5">
         <h2 className="text-[23px] font-bold leading-tight tracking-[-0.025em] text-ink">
           Create your workspace
         </h2>
@@ -284,6 +309,102 @@ export default function Register() {
             Sign in
           </Link>
         </p>
+      </div>
+
+      <div
+        role="status"
+        data-testid="signup-plan-notice"
+        className="mb-5 flex items-start gap-2.5 rounded-xl border border-primary/20 bg-tint/70 p-3.5"
+      >
+        <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <div>
+          <p className="text-[12.5px] font-bold text-ink">
+            Your {TRIAL_DAYS}-day free trial ends {trialEndLabel}
+          </p>
+          <p className="mt-0.5 text-[12px] leading-5 text-muted">
+            You won&apos;t be charged today. After the trial, {selectedPlan.name} continues at{' '}
+            KES {selectedPrice.toLocaleString('en-KE')}/{billingUnit} unless you change or cancel your plan.
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-5 rounded-xl border border-line bg-surface-low/50 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p id="signup-plan-label" className="text-[13px] font-semibold text-ink">
+            Choose your plan
+          </p>
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5"
+          >
+            {[
+              { value: 'monthly', label: 'Monthly' },
+              { value: 'yearly', label: 'Yearly' },
+            ].map((option) => {
+              const active = billingCycle === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setBillingCycle(option.value)}
+                  className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                    active ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-labelledby="signup-plan-label"
+          className="mt-3 grid gap-2 sm:grid-cols-3"
+        >
+          {Object.values(PLAN_DEFINITIONS).map((plan) => {
+            const active = plan.key === selectedPlan.key;
+            const price = getPlanPrice(plan.key, billingCycle);
+            return (
+              <button
+                key={plan.key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={`${plan.name} plan`}
+                onClick={() => setSelectedPlanKey(plan.key)}
+                className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  active
+                    ? 'border-primary bg-surface ring-1 ring-primary/25'
+                    : 'border-line bg-surface hover:border-primary/35'
+                }`}
+              >
+                <span className="flex items-center justify-between gap-1">
+                  <span className="text-[12.5px] font-bold text-ink">{plan.name}</span>
+                  {active && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                </span>
+                <span className="mt-1.5 block font-mono text-[13px] font-bold text-ink tabular-nums">
+                  KES {price.toLocaleString('en-KE')}
+                  <span className="font-sans text-[11px] font-normal text-muted">
+                    /{billingCycle === 'yearly' ? 'yr' : 'mo'}
+                  </span>
+                </span>
+                <span className="mt-1 block text-[11px] leading-4 text-muted">
+                  {formatPlanLimit(plan.limits.users)} users · {formatPlanLimit(plan.limits.branches)} branch{plan.limits.branches === 1 ? '' : 'es'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {billingCycle === 'yearly' && (
+          <p className="mt-2.5 text-[11.5px] text-primary">
+            Yearly billing saves KES {(selectedPlan.monthly * 2).toLocaleString('en-KE')} on {selectedPlan.name}.
+          </p>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">

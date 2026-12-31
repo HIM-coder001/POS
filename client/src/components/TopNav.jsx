@@ -11,6 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
 import { cloudinaryThumb } from '../lib/image';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import SubscriptionNotice from './SubscriptionNotice';
 import {
   setMobileSidebarOpen, toggleSidebarCollapsed, useSidebarState,
 } from './sidebarStore';
@@ -836,6 +837,7 @@ export default function TopNav({
             </div>
           </div>
         </div>
+        <SubscriptionNotice />
       </header>
 
       {/* Global command + live search */}

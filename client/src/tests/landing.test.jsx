@@ -59,6 +59,24 @@ describe('LandingExperience page', () => {
     expect(second.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('shows pricing plans and links each plan to signup with billing details', () => {
+    renderLanding();
+
+    expect(screen.getByRole('heading', { name: 'Simple pricing for every counter.' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Choose Starter/i }).getAttribute('href')).toBe(
+      '/register?plan=starter&billing=monthly'
+    );
+    expect(screen.getByRole('link', { name: /Choose Enterprise/i }).getAttribute('href')).toBe(
+      '/register?plan=enterprise&billing=monthly'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Yearly/i }));
+    expect(screen.getByRole('link', { name: /Choose Professional/i }).getAttribute('href')).toBe(
+      '/register?plan=professional&billing=yearly'
+    );
+    expect(screen.getByText(/KES 35,000/)).toBeTruthy();
+  });
+
   it('opens and closes the mobile navigation menu', () => {
     renderLanding();
 
