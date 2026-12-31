@@ -130,8 +130,8 @@ export default function Liquor() {
               <Wine className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-[18px] font-extrabold text-on-surface">Age-restricted sales</h1>
-              <p className="text-[13.5px] text-on-surface-variant/70 mt-0.5">
+              <h1 className="text-[16px] font-extrabold text-on-surface">Age-restricted sales</h1>
+              <p className="text-[13px] text-on-surface-variant/70 mt-0.5">
                 Restricted products require a customer with date of birth and national ID at checkout. Every verified sale is logged.
               </p>
             </div>
@@ -159,7 +159,7 @@ export default function Liquor() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-bold text-on-surface">Restricted products</h2>
+                <h2 className="text-[14px] font-bold text-on-surface">Restricted products</h2>
                 <p className="text-[13px] text-muted">Mark products that can only be sold to verified customers aged {MIN_AGE_YEARS}+.</p>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -188,7 +188,7 @@ export default function Liquor() {
               </div>
             ) : products.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[13.5px]">No products match this view.</p>
+                <p className="text-[13px]">No products match this view.</p>
               </div>
             ) : (
               <div className="divide-y divide-line/70">
@@ -198,7 +198,7 @@ export default function Liquor() {
                     <div key={product._id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-[13.5px] font-bold text-on-surface truncate">{product.name}</p>
+                          <p className="text-[13px] font-bold text-on-surface truncate">{product.name}</p>
                           {restricted && (
                             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-bold text-amber-800 ring-1 ring-inset ring-amber-500/20">
                               18+ restricted
@@ -236,7 +236,7 @@ export default function Liquor() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-bold text-on-surface">Verification log</h2>
+                <h2 className="text-[14px] font-bold text-on-surface">Verification log</h2>
                 <p className="text-[13px] text-muted">Audit trail of verified age-restricted checkouts.</p>
               </div>
               <input
@@ -254,7 +254,7 @@ export default function Liquor() {
               </div>
             ) : verifications.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[13.5px]">No age verification records yet.</p>
+                <p className="text-[13px]">No age verification records yet.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">

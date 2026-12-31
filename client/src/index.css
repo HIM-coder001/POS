@@ -66,7 +66,7 @@
 
   body {
     @apply m-0;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.5;
     background: var(--color-canvas);
     color: var(--color-ink);
@@ -198,11 +198,11 @@
   .btn-icon:hover:not(:disabled) { color: var(--color-primary); }
 
   .table-head {
-    @apply text-left text-[11.5px] font-bold uppercase tracking-[0.08em] text-on-surface-variant;
+    @apply text-left text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant;
     background-color: var(--color-surface-low);
   }
   .table-row { @apply transition-colors hover:bg-surface-container-low/70; }
-  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-bold leading-none; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-none; }
   .badge-green { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70; }
   .badge-amber { @apply bg-amber-50 text-amber-800 ring-1 ring-amber-200/70; }
   .badge-red { @apply bg-rose-50 text-rose-700 ring-1 ring-rose-200/70; }
@@ -236,7 +236,7 @@
   }
 
   .section-title {
-    @apply text-[15px] font-bold text-on-surface;
+    @apply text-[14px] font-bold text-on-surface;
   }
 
   /* ── Divider ─────────────────────────────────────────────────────── */

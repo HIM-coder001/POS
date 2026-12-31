@@ -59,8 +59,8 @@ export default function SuppliersSection() {
         <div className="px-[24px] py-[16px] border-b border-black/[0.05] flex items-center gap-[10px]">
           <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>local_shipping</span>
           <div>
-            <h2 className="text-[14px] font-bold text-on-surface">Suppliers</h2>
-            <p className="text-[13.5px] text-on-surface-variant/60 mt-[1px]">Manage your product suppliers and vendors.</p>
+            <h2 className="text-[13px] font-bold text-on-surface">Suppliers</h2>
+            <p className="text-[13px] text-on-surface-variant/60 mt-[1px]">Manage your product suppliers and vendors.</p>
           </div>
         </div>
         <div className="p-[24px]">
@@ -89,7 +89,7 @@ export default function SuppliersSection() {
               </div>
             ))}
             {!loading && !suppliers.length && (
-              <p className="text-[14px] text-on-surface-variant/50 text-center py-[24px]">No suppliers yet. Add your first supplier.</p>
+              <p className="text-[13px] text-on-surface-variant/50 text-center py-[24px]">No suppliers yet. Add your first supplier.</p>
             )}
             <button onClick={openAdd} className="btn-secondary w-full justify-center py-[10px] border-dashed">
               <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>add</span>Add Supplier
@@ -102,7 +102,7 @@ export default function SuppliersSection() {
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
           <div className="modal-panel max-w-md w-full p-[24px]">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[14px] font-bold text-on-surface">{editItem ? 'Edit Supplier' : 'Add Supplier'}</h3>
+              <h3 className="text-[13px] font-bold text-on-surface">{editItem ? 'Edit Supplier' : 'Add Supplier'}</h3>
               <button onClick={() => setShowModal(false)} className="btn-icon"><span className="material-symbols-outlined">close</span></button>
             </div>
             <form onSubmit={handleSave} className="space-y-[14px]">

@@ -40,7 +40,7 @@ function SectionCard({ title, hint, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-        <h2 className="text-[14px] font-bold text-ink">{title}</h2>
+        <h2 className="text-[13px] font-bold text-ink">{title}</h2>
         {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
       </div>
       {children}
@@ -208,7 +208,7 @@ export default function Serials() {
     return (
       <div className="flex flex-col items-start gap-1">
         {unit.warrantyStatus ? <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge> : null}
-        <span className="text-[12.5px] text-muted">
+        <span className="text-[12px] text-muted">
           {formatSerialDate(unit.warrantyEnd)} · {warrantyLabel(unit.warrantyDaysLeft)}
         </span>
       </div>
@@ -219,7 +219,7 @@ export default function Serials() {
     <PageLayout title="Serials & Warranty" subtitle="Serial / IMEI registry, warranty status and device history">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Serials &amp; Warranty</h1>
+          <h1 className="text-[17px] font-extrabold tracking-tight text-ink">Serials &amp; Warranty</h1>
           <p className="mt-1 text-[13px] text-muted">Register device serials, track stock and sold units, and check warranty cover.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export default function Serials() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-[13px]">
-              <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+              <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-5 py-2.5 font-bold">Serial</th>
                   <th className="px-5 py-2.5 font-bold">Product</th>
@@ -337,7 +337,7 @@ export default function Serials() {
                       <td className="px-5 py-3 font-mono text-[13px] font-semibold text-ink">{unit.serial}</td>
                       <td className="px-5 py-3">
                         <div className="font-semibold text-ink">{unit.productName || 'Product'}</div>
-                        <div className="text-[12.5px] text-muted">{unit.sku || 'No SKU'}</div>
+                        <div className="text-[12px] text-muted">{unit.sku || 'No SKU'}</div>
                       </td>
                       <td className="px-5 py-3">
                         <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
@@ -347,7 +347,7 @@ export default function Serials() {
                         {unit.receiptNumber ? (
                           <>
                             <div className="font-mono text-[13px] text-ink">{unit.receiptNumber}</div>
-                            <div className="text-[12.5px] text-muted">{unit.customerName || 'Walk-in'}</div>
+                            <div className="text-[12px] text-muted">{unit.customerName || 'Walk-in'}</div>
                           </>
                         ) : (
                           <span className="text-[13px] text-muted">Not sold</span>
@@ -495,7 +495,7 @@ export default function Serials() {
             </div>
             <dl className="grid grid-cols-2 gap-3 text-[13px]">
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Status</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Status</dt>
                 <dd className="mt-1">
                   <StatusBadge tone={(SERIAL_STATUS_META[detailTarget.status] || SERIAL_STATUS_META.in_stock).tone}>
                     {(SERIAL_STATUS_META[detailTarget.status] || SERIAL_STATUS_META.in_stock).label}
@@ -503,31 +503,31 @@ export default function Serials() {
                 </dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Warranty</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Warranty</dt>
                 <dd className="mt-1">{renderWarranty(detailTarget)}</dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Unit cost</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Unit cost</dt>
                 <dd className="mt-1 font-mono tabular-nums text-ink">{formatKes(detailTarget.costPrice || 0)}</dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Warranty term</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Warranty term</dt>
                 <dd className="mt-1 text-ink">{Number(detailTarget.warrantyMonths) > 0 ? `${detailTarget.warrantyMonths} months` : 'None'}</dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Received</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Received</dt>
                 <dd className="mt-1 text-ink">{formatSerialDate(detailTarget.receivedAt)}{detailTarget.receivedByName ? ` · ${detailTarget.receivedByName}` : ''}</dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Purchase reference</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Purchase reference</dt>
                 <dd className="mt-1 text-ink">{detailTarget.purchaseReference || '—'}</dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Receipt</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Receipt</dt>
                 <dd className="mt-1 font-mono text-[13px] text-ink">{detailTarget.receiptNumber || '—'}</dd>
               </div>
               <div>
-                <dt className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Customer</dt>
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Customer</dt>
                 <dd className="mt-1 text-ink">{detailTarget.customerName || '—'}</dd>
               </div>
             </dl>

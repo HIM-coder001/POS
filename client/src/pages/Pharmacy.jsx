@@ -37,7 +37,7 @@ function SectionCard({ title, hint, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-        <h2 className="text-[14px] font-bold text-ink">{title}</h2>
+        <h2 className="text-[13px] font-bold text-ink">{title}</h2>
         {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
       </div>
       {children}
@@ -244,7 +244,7 @@ export default function Pharmacy() {
     <PageLayout title="Pharmacy" subtitle="Batches, expiry tracking, alerts and prescription medicines">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Pharmacy &amp; Dispensing</h1>
+          <h1 className="text-[17px] font-extrabold tracking-tight text-ink">Pharmacy &amp; Dispensing</h1>
           <p className="mt-1 text-[13px] text-muted">Track medicine batches, expiry risk and prescription-only products.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -339,7 +339,7 @@ export default function Pharmacy() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-[13px]">
-                  <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+                  <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                     <tr>
                       <th className="px-5 py-2.5 font-bold">Medicine</th>
                       <th className="px-5 py-2.5 font-bold">Batch</th>
@@ -357,7 +357,7 @@ export default function Pharmacy() {
                         <td className="px-5 py-3">
                           <div className="flex flex-col gap-1">
                             <StatusBadge tone="danger">Expired</StatusBadge>
-                            <span className="text-[12.5px] text-muted">{expiryLabel(batch.daysUntilExpiry)}</span>
+                            <span className="text-[12px] text-muted">{expiryLabel(batch.daysUntilExpiry)}</span>
                           </div>
                         </td>
                         <td className="px-5 py-3 text-right font-mono font-bold tabular-nums text-ink">{batch.quantity}</td>
@@ -375,7 +375,7 @@ export default function Pharmacy() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-[13px]">
-                  <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+                  <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                     <tr>
                       <th className="px-5 py-2.5 font-bold">Medicine</th>
                       <th className="px-5 py-2.5 font-bold">Batch</th>
@@ -393,7 +393,7 @@ export default function Pharmacy() {
                         <td className="px-5 py-3">
                           <div className="flex flex-col gap-1">
                             <StatusBadge tone="warning">Expiring soon</StatusBadge>
-                            <span className="text-[12.5px] text-muted">{expiryLabel(batch.daysUntilExpiry)}</span>
+                            <span className="text-[12px] text-muted">{expiryLabel(batch.daysUntilExpiry)}</span>
                           </div>
                         </td>
                         <td className="px-5 py-3 text-right font-mono font-bold tabular-nums text-ink">{batch.quantity}</td>
@@ -412,7 +412,7 @@ export default function Pharmacy() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[360px] text-left text-[13px]">
-                    <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+                    <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                       <tr>
                         <th className="px-5 py-2.5 font-bold">Medicine</th>
                         <th className="px-5 py-2.5 text-right font-bold">Stock</th>
@@ -439,7 +439,7 @@ export default function Pharmacy() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[320px] text-left text-[13px]">
-                    <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+                    <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                       <tr>
                         <th className="px-5 py-2.5 font-bold">Medicine</th>
                         <th className="px-5 py-2.5 text-right font-bold">Stock</th>
@@ -489,7 +489,7 @@ export default function Pharmacy() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-[13px]">
-                <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+                <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                   <tr>
                     <th className="px-5 py-2.5 font-bold">Medicine</th>
                     <th className="px-5 py-2.5 font-bold">Batch</th>
@@ -509,7 +509,7 @@ export default function Pharmacy() {
                         <td className="px-5 py-3 font-mono text-[13px] text-muted">{batch.batchNumber}</td>
                         <td className="px-5 py-3">
                           <div className="text-ink">{formatPharmacyDate(batch.expiryDate)}</div>
-                          <div className="text-[12.5px] text-muted">{expiryLabel(batch.daysUntilExpiry)}</div>
+                          <div className="text-[12px] text-muted">{expiryLabel(batch.daysUntilExpiry)}</div>
                         </td>
                         <td className="px-5 py-3">
                           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
@@ -567,7 +567,7 @@ export default function Pharmacy() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-[13px]">
-                <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+                <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                   <tr>
                     <th className="px-5 py-2.5 font-bold">Medicine</th>
                     <th className="px-5 py-2.5 font-bold">Stock</th>
@@ -581,14 +581,14 @@ export default function Pharmacy() {
                     <tr key={medicine._id}>
                       <td className="px-5 py-3">
                         <div className="font-semibold text-ink">{medicine.name}</div>
-                        <div className="text-[12.5px] text-muted">
+                        <div className="text-[12px] text-muted">
                           {[medicine.sku, medicine.category].filter(Boolean).join(' · ') || 'No SKU'}
                         </div>
                       </td>
                       <td className="px-5 py-3">
                         <div className="flex flex-col items-start gap-1">
                           <StockBadge stock={medicine.stock} reorderLevel={medicine.reorderLevel ?? 10} />
-                          <span className="font-mono text-[12.5px] tabular-nums text-muted">{medicine.stock} units</span>
+                          <span className="font-mono text-[12px] tabular-nums text-muted">{medicine.stock} units</span>
                         </div>
                       </td>
                       <td className="px-5 py-3 text-muted">
@@ -596,12 +596,12 @@ export default function Pharmacy() {
                           <>
                             <div>{medicine.batchCount} lot{medicine.batchCount === 1 ? '' : 's'} · {medicine.batchQuantity} units</div>
                             {medicine.expiringSoonQuantity > 0 && (
-                              <div className="text-[12.5px] font-semibold text-amber-700">
+                              <div className="text-[12px] font-semibold text-amber-700">
                                 {medicine.expiringSoonQuantity} expiring soon
                               </div>
                             )}
                             {medicine.expiredQuantity > 0 && (
-                              <div className="text-[12.5px] font-semibold text-red-700">
+                              <div className="text-[12px] font-semibold text-red-700">
                                 {medicine.expiredQuantity} expired
                               </div>
                             )}
@@ -625,7 +625,7 @@ export default function Pharmacy() {
                               type="button"
                               onClick={() => togglePrescription(medicine)}
                               disabled={rxSavingId === medicine._id}
-                              className="btn-secondary px-2.5 py-1 text-[12.5px] disabled:opacity-50"
+                              className="btn-secondary px-2.5 py-1 text-[12px] disabled:opacity-50"
                             >
                               {medicine.requiresPrescription ? 'Remove Rx' : 'Require Rx'}
                             </button>

@@ -251,7 +251,7 @@ export default function AppointmentSettleModal({ appointment, onClose, onSettled
           </ul>
           <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
             <span className="text-[13px] font-bold text-ink">Amount due</span>
-            <span className="font-mono text-[18px] font-extrabold tabular-nums text-primary">{formatKes(appointment.total)}</span>
+            <span className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(appointment.total)}</span>
           </div>
         </div>
 
@@ -325,7 +325,7 @@ export default function AppointmentSettleModal({ appointment, onClose, onSettled
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={mpesaMeta.tone}>{mpesaMeta.label}</StatusBadge>
                 {mpesaStatus === 'waiting' ? (
-                  <span className="text-[12.5px] text-muted">Check the customer’s phone · {mpesaCountdown}s</span>
+                  <span className="text-[12px] text-muted">Check the customer’s phone · {mpesaCountdown}s</span>
                 ) : null}
               </div>
             ) : null}

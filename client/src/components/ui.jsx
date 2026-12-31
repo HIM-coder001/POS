@@ -64,7 +64,7 @@ export function KpiCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-muted">
             {tone === 'warning' && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-accent" />}
             <span className="truncate">{label}</span>
           </p>
@@ -75,7 +75,7 @@ export function KpiCard({
               <div className="h-3.5 w-24 rounded bg-surface-container" />
             </div>
           ) : (
-            <p className="mt-2.5 truncate text-[27px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[30px]">
+            <p className="mt-2.5 truncate text-[22px] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-[24px]">
               {value}
             </p>
           )}
@@ -93,21 +93,21 @@ export function KpiCard({
           {children ?? (
             showTrend ? (
               trend == null ? (
-                <p className="text-[12.5px] text-muted">No prior data</p>
+                <p className="text-[12px] text-muted">No prior data</p>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[13px] font-bold tabular-nums ${
+                  <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums ${
                     trend > 0 ? TREND_UP : trend < 0 ? TREND_DOWN : TREND_FLAT
                   }`}>
                     {trend > 0 && <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
                     {trend < 0 && <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}
                     {formatTrend(trend)}
                   </span>
-                  <span className="text-[12.5px] text-muted">{trendLabel}</span>
+                  <span className="text-[12px] text-muted">{trendLabel}</span>
                 </div>
               )
             ) : hint ? (
-              <p className="text-[12.5px] text-muted">{hint}</p>
+              <p className="text-[12px] text-muted">{hint}</p>
             ) : null
           )}
         </div>
@@ -128,7 +128,7 @@ const STATUS_TONES = {
 export function StatusBadge({ tone = 'neutral', children, dot = true, className = '' }) {
   const config = STATUS_TONES[tone] ?? STATUS_TONES.neutral;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-bold leading-6 ring-1 ring-inset ${config.pill} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-bold leading-5 ring-1 ring-inset ${config.pill} ${className}`}>
       {dot && <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${config.dot}`} />}
       {children}
     </span>
@@ -256,7 +256,7 @@ export function Modal({ open, onClose, title, width = 'max-w-lg', children }) {
         style={{ background: 'var(--color-surface)' }}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-line">
-          <h3 id={titleId} className="text-[17px] font-bold tracking-tight text-ink">{title}</h3>
+          <h3 id={titleId} className="text-[15px] font-bold tracking-tight text-ink">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Close dialog" className="btn-icon">
             <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '20px' }}>close</span>
           </button>
@@ -274,8 +274,8 @@ export function EmptyState({ icon = 'search_off', title, message, action }) {
       <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-tint">
         <span className="material-symbols-outlined text-primary/70" style={{ fontSize: '24px' }}>{icon}</span>
       </div>
-      {title   && <p className="text-[15px] font-bold text-ink">{title}</p>}
-      {message && <p className="max-w-xs text-[13.5px] leading-relaxed text-muted">{message}</p>}
+      {title   && <p className="text-[14px] font-bold text-ink">{title}</p>}
+      {message && <p className="max-w-xs text-[13px] leading-relaxed text-muted">{message}</p>}
       {action}
     </div>
   );
@@ -306,7 +306,7 @@ export function ErrorBanner({
       </span>
       <div className="min-w-0 flex-1">
         {title != null && title !== '' && (
-          <p className="text-[12.5px] font-bold leading-snug">{typeof title === 'string' ? title : String(title)}</p>
+          <p className="text-[12px] font-bold leading-snug">{typeof title === 'string' ? title : String(title)}</p>
         )}
         <p className={`text-[13px] leading-relaxed ${title ? 'mt-0.5' : 'font-medium'}`}>{text}</p>
         {(onRetry || action) && (
@@ -315,7 +315,7 @@ export function ErrorBanner({
               <button
                 type="button"
                 onClick={onRetry}
-                className="rounded-lg border border-current px-3 py-1 text-[12.5px] font-bold transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                className="rounded-lg border border-current px-3 py-1 text-[12px] font-bold transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               >
                 {retryLabel}
               </button>
@@ -376,7 +376,7 @@ export function Pagination({ page = 1, pages, total, showing, onPrev, onNext, ha
 
   return (
     <div
-      className="flex items-center justify-between px-5 py-3.5 text-[13px] text-muted border-t border-line tabular-nums"
+      className="flex items-center justify-between px-5 py-3.5 text-[12px] text-muted border-t border-line tabular-nums"
       style={{ background: 'var(--color-surface-low)' }}
     >
       <span className="tabular-nums">{label}</span>

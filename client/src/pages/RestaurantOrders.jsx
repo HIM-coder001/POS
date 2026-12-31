@@ -224,8 +224,8 @@ export default function RestaurantOrders() {
   return (
     <PageLayout title="Orders" subtitle={`${orders.length} active orders on the floor`}>
       <div>
-        <h1 className="text-[18px] font-extrabold text-on-surface">Restaurant Orders</h1>
-        <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
+        <h1 className="text-[16px] font-extrabold text-on-surface">Restaurant Orders</h1>
+        <p className="mt-0.5 text-[13px] text-on-surface-variant/70">
           Take dine-in and takeaway orders, then send them to the kitchen.
         </p>
       </div>
@@ -240,7 +240,7 @@ export default function RestaurantOrders() {
                 key={filter.key}
                 type="button"
                 onClick={() => setStatusFilter(filter.key)}
-                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
                   statusFilter === filter.key
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-low text-on-surface-variant hover:text-ink'
@@ -275,7 +275,7 @@ export default function RestaurantOrders() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-mono text-[15px] font-extrabold text-ink">{order.orderNumber}</h2>
+                          <h2 className="font-mono text-[14px] font-extrabold text-ink">{order.orderNumber}</h2>
                           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                         </div>
                         <p className="mt-1 text-[13px] text-muted">
@@ -284,7 +284,7 @@ export default function RestaurantOrders() {
                           {elapsedLabel(order.createdAt)}
                         </p>
                       </div>
-                      <p className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(order.total)}</p>
+                      <p className="font-mono text-[15px] font-extrabold tabular-nums text-primary">{formatKes(order.total)}</p>
                     </div>
 
                     <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-[13px]">
@@ -297,7 +297,7 @@ export default function RestaurantOrders() {
                     </ul>
 
                     {order.notes ? (
-                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] font-medium text-amber-800">
+                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800">
                         Note: {order.notes}
                       </p>
                     ) : null}
@@ -309,7 +309,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => startEdit(order)}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12px]"
                           >
                             Edit order
                           </button>
@@ -317,7 +317,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => moveStatus(order, 'pending')}
                             disabled={busy}
-                            className="btn-primary px-3 py-1.5 text-[12.5px]"
+                            className="btn-primary px-3 py-1.5 text-[12px]"
                           >
                             {busy ? 'Updating…' : 'Send to kitchen'}
                           </button>
@@ -328,7 +328,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => moveStatus(order, 'served')}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12px]"
                           >
                             Mark served
                           </button>
@@ -336,7 +336,7 @@ export default function RestaurantOrders() {
                             type="button"
                             onClick={() => setSettleOrder(order)}
                             disabled={busy}
-                            className="btn-primary px-3 py-1.5 text-[12.5px]"
+                            className="btn-primary px-3 py-1.5 text-[12px]"
                           >
                             Collect payment
                           </button>
@@ -346,12 +346,12 @@ export default function RestaurantOrders() {
                           type="button"
                           onClick={() => setSettleOrder(order)}
                           disabled={busy}
-                          className="btn-primary px-3 py-1.5 text-[12.5px]"
+                          className="btn-primary px-3 py-1.5 text-[12px]"
                         >
                           Collect payment
                         </button>
                       ) : (
-                        <span className="text-[12.5px] font-medium text-muted">
+                        <span className="text-[12px] font-medium text-muted">
                           {order.status === 'pending' ? 'Waiting for the kitchen to start.' : 'Kitchen is preparing this order.'}
                         </span>
                       )}
@@ -361,7 +361,7 @@ export default function RestaurantOrders() {
                           type="button"
                           onClick={() => moveStatus(order, 'cancelled')}
                           disabled={busy}
-                          className="btn-ghost ml-auto px-2.5 py-1.5 text-[12.5px] text-error hover:bg-red-50"
+                          className="btn-ghost ml-auto px-2.5 py-1.5 text-[12px] text-error hover:bg-red-50"
                         >
                           Cancel
                         </button>
@@ -377,7 +377,7 @@ export default function RestaurantOrders() {
         <aside className="card h-fit p-4 sm:p-5 xl:sticky xl:top-24">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-[16px] font-extrabold text-ink">
+              <h2 className="text-[15px] font-extrabold text-ink">
                 {editingOrder ? `Edit ${editingOrder.orderNumber}` : 'New order'}
               </h2>
               <p className="mt-0.5 text-[13px] text-muted">
@@ -494,7 +494,7 @@ export default function RestaurantOrders() {
                         </span>
                       </span>
                       <span className="flex flex-shrink-0 items-center gap-2">
-                        <span className="font-mono text-[12.5px] font-bold tabular-nums text-primary">{formatKes(item.price)}</span>
+                        <span className="font-mono text-[12px] font-bold tabular-nums text-primary">{formatKes(item.price)}</span>
                         {line ? (
                           <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-extrabold text-on-primary">
                             {line.quantity}
@@ -509,7 +509,7 @@ export default function RestaurantOrders() {
 
             <div className="rounded-xl border border-line p-3">
               <div className="flex items-center justify-between">
-                <p className="text-[12.5px] font-bold uppercase tracking-wider text-muted">Order items</p>
+                <p className="text-[12px] font-bold uppercase tracking-wider text-muted">Order items</p>
                 <span className="text-[13px] text-muted">{draftLines.length} line{draftLines.length === 1 ? '' : 's'}</span>
               </div>
               {draftLines.length === 0 ? (
@@ -520,7 +520,7 @@ export default function RestaurantOrders() {
                     <li key={line.menuItemId} className="flex items-center gap-2 py-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-semibold text-ink">{line.name}</p>
-                        <p className="font-mono text-[12.5px] text-muted">
+                        <p className="font-mono text-[12px] text-muted">
                           {formatKes(line.price)} × {line.quantity} = {formatKes(line.price * line.quantity)}
                         </p>
                       </div>
@@ -557,7 +557,7 @@ export default function RestaurantOrders() {
               )}
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5">
                 <span className="text-[13px] font-bold text-ink">Total</span>
-                <span className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(draftTotal)}</span>
+                <span className="font-mono text-[15px] font-extrabold tabular-nums text-primary">{formatKes(draftTotal)}</span>
               </div>
             </div>
 

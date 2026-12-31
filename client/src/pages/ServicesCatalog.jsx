@@ -164,8 +164,8 @@ export default function ServicesCatalog() {
     <PageLayout title="Service Catalog" subtitle={`${services.length} services · ${availableCount} available`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[18px] font-extrabold text-on-surface">Services &amp; Pricing</h1>
-          <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
+          <h1 className="text-[16px] font-extrabold text-on-surface">Services &amp; Pricing</h1>
+          <p className="mt-0.5 text-[13px] text-on-surface-variant/70">
             Treatments, durations and prices offered to clients when booking appointments.
           </p>
         </div>
@@ -238,8 +238,8 @@ export default function ServicesCatalog() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate text-[14px] font-extrabold text-ink">{service.name}</h2>
-                    <p className="mt-0.5 text-[12.5px] font-medium text-muted">{service.category || 'General'}</p>
+                    <h2 className="truncate text-[13px] font-extrabold text-ink">{service.name}</h2>
+                    <p className="mt-0.5 text-[12px] font-medium text-muted">{service.category || 'General'}</p>
                   </div>
                   <StatusBadge tone={available ? 'success' : 'neutral'}>
                     {available ? 'Available' : 'Unavailable'}
@@ -251,8 +251,8 @@ export default function ServicesCatalog() {
                 ) : null}
 
                 <div className="mt-3 flex items-center gap-4 border-t border-line pt-3">
-                  <span className="font-mono text-[15px] font-extrabold tabular-nums text-primary">{formatKes(service.price)}</span>
-                  <span className="text-[12.5px] font-semibold text-muted">{formatDuration(service.durationMinutes)}</span>
+                  <span className="font-mono text-[14px] font-extrabold tabular-nums text-primary">{formatKes(service.price)}</span>
+                  <span className="text-[12px] font-semibold text-muted">{formatDuration(service.durationMinutes)}</span>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -260,7 +260,7 @@ export default function ServicesCatalog() {
                     type="button"
                     onClick={() => openEdit(service)}
                     aria-label={`Edit ${service.name}`}
-                    className="btn-secondary min-h-9 px-3 text-[12.5px]"
+                    className="btn-secondary min-h-9 px-3 text-[12px]"
                   >
                     <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '16px' }}>edit</span>
                     Edit
@@ -269,7 +269,7 @@ export default function ServicesCatalog() {
                     type="button"
                     onClick={() => toggleAvailability(service)}
                     aria-label={`${available ? 'Mark unavailable' : 'Mark available'} ${service.name}`}
-                    className="btn-secondary min-h-9 px-3 text-[12.5px]"
+                    className="btn-secondary min-h-9 px-3 text-[12px]"
                   >
                     <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '16px' }}>
                       {available ? 'block' : 'check_circle'}
@@ -281,7 +281,7 @@ export default function ServicesCatalog() {
                     onClick={() => handleDelete(service)}
                     disabled={busy}
                     aria-label={`Delete ${service.name}`}
-                    className="btn-ghost ml-auto min-h-9 px-2.5 text-[12.5px] text-error hover:bg-red-50"
+                    className="btn-ghost ml-auto min-h-9 px-2.5 text-[12px] text-error hover:bg-red-50"
                   >
                     <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '17px' }}>delete</span>
                     {busy ? 'Deleting…' : 'Delete'}

@@ -3,10 +3,13 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useDevice } from '../context/DeviceContext';
 import { normalizeEnabledModules, resolveUserPermissions } from '../config/industries';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import { getApiErrorMessage } from '../services/apiError';
 import toast from 'react-hot-toast';
+import {
+  setMobileSidebarOpen, setSidebarCollapsed, useSidebarState,
+} from './sidebarStore';
 import {
   Activity, ArrowRight, BarChart3, BookOpen, Boxes, Building2, CalendarDays, ChefHat, ChevronDown, CircleUserRound, ClipboardList, Clock,
   CreditCard, Crown, Grid2X2, Landmark, LayoutDashboard, LogOut, MonitorSmartphone, Package, PanelLeftClose, PanelLeftOpen, Pill,
@@ -187,7 +190,6 @@ const DEFAULT_BOTTOM_TABS = [
   { to: '__more__',      icon: 'grid_view',     label: 'More'      },
 ];
 
-const COLLAPSE_KEY = 'duka_sidebar_collapsed';
 const ICON_TILE_ACTIVE_STYLE = {
   boxShadow: '0 6px 14px -6px rgb(var(--color-primary-rgb) / 0.65)',
 };
@@ -208,13 +210,8 @@ export default function Sidebar() {
   );
   const [moreOpen,      setMoreOpen]      = useState(false);
   const [now,           setNow]           = useState(() => new Date());
-  const [collapsed,     setCollapsed]     = useState(() => {
-    try {
-      return localStorage.getItem(COLLAPSE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const { collapsed, mobileOpen } = useSidebarState();
+  const drawerCloseRef = useRef(null);
 
   const shouldExpandPurchases =
     location.pathname === '/purchases' || location.pathname === '/suppliers';
@@ -255,20 +252,32 @@ export default function Sidebar() {
     }
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
-    } catch {
-      // ignore storage failures
-    }
-  }, [collapsed]);
-
   const [prevPath, setPrevPath] = useState(location.pathname);
   if (prevPath !== location.pathname) {
     setPrevPath(location.pathname);
     if (shouldExpandPurchases) setPurchasesOpen(true);
     if (moreOpen) setMoreOpen(false);
   }
+
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setMobileSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    const focusTimer = window.setTimeout(() => drawerCloseRef.current?.focus(), 0);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      window.clearTimeout(focusTimer);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30000);
@@ -325,7 +334,7 @@ export default function Sidebar() {
     color: 'var(--color-primary)',
   };
 
-  const linkBase = `sidebar-nav-item group relative flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3.5 px-3'} py-2.5 min-h-[52px] mx-3 w-[calc(100%-24px)] text-[13.5px] rounded-2xl border border-transparent transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`;
+  const linkBase = `sidebar-nav-item group relative flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3.5 px-3'} py-2.5 min-h-[52px] mx-3 w-[calc(100%-24px)] text-[13px] rounded-2xl border border-transparent transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`;
   const linkInactive = `${linkBase} font-semibold text-ink/80 hover:bg-surface-container/70 hover:text-ink`;
   const linkActive = `${linkBase} font-bold`;
 
@@ -344,7 +353,7 @@ export default function Sidebar() {
         </span>
         {!isCollapsed && (
           <>
-            <span className="flex-1 text-left text-[13.5px] font-bold tracking-tight">New Sale</span>
+            <span className="flex-1 text-left text-[13px] font-bold tracking-tight">New Sale</span>
             <ArrowRight size={17} strokeWidth={2.4} className="opacity-85 transition-transform duration-150 group-hover:translate-x-0.5" />
           </>
         )}
@@ -381,6 +390,7 @@ export default function Sidebar() {
   // ── Desktop sidebar ────────────────────────────────────────────────────────
   const DesktopSidebar = (
     <aside
+      id="app-sidebar"
       className={`hidden lg:flex flex-col h-screen flex-shrink-0 sticky top-0 z-30 select-none transition-[width] duration-200 ease-out ${
         collapsed ? 'w-[88px]' : 'w-[280px]'
       }`}
@@ -400,7 +410,7 @@ export default function Sidebar() {
         {!collapsed && (
           <>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[16px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
+              <p className="truncate text-[15px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
               <div className="mt-1 flex items-center gap-1.5">
                 <span className="h-2 w-2 flex-shrink-0 rounded-full bg-primary" />
                 {canSwitchBranch && activeBranchOptions.length > 1 ? (
@@ -409,7 +419,7 @@ export default function Sidebar() {
                     value={selectedBranchId}
                     disabled={switchingBranch}
                     onChange={(e) => handleSwitchBranch(e.target.value)}
-                    className="min-w-0 max-w-[150px] truncate rounded-md border border-line bg-surface px-1 py-0.5 text-[12.5px] font-semibold text-muted focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    className="min-w-0 max-w-[150px] truncate rounded-md border border-line bg-surface px-1 py-0.5 text-[12px] font-semibold text-muted focus:outline-none focus:ring-2 focus:ring-primary/30"
                     title="Switch active branch"
                   >
                     {activeBranchOptions.map((branch) => (
@@ -423,7 +433,7 @@ export default function Sidebar() {
             </div>
             <button
               type="button"
-              onClick={() => setCollapsed(true)}
+              onClick={() => setSidebarCollapsed(true)}
               className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted transition-colors duration-150 hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
@@ -435,7 +445,7 @@ export default function Sidebar() {
         {collapsed && (
           <button
             type="button"
-            onClick={() => setCollapsed(false)}
+            onClick={() => setSidebarCollapsed(false)}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-muted transition-colors duration-150 hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             title="Expand sidebar"
             aria-label="Expand sidebar"
@@ -575,16 +585,16 @@ export default function Sidebar() {
             style={{ background: 'rgb(var(--color-surface-rgb) / 0.75)' }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-[12.5px] font-bold text-ink">
+              <span className="flex items-center gap-2 text-[12px] font-bold text-ink">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: 'var(--color-primary)' }} />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full" style={{ background: 'var(--color-primary)' }} />
                 </span>
                 Till Online
               </span>
-              <span className="font-mono text-[12.5px] font-semibold text-muted tabular-nums">{clockLabel}</span>
+              <span className="font-mono text-[12px] font-semibold text-muted tabular-nums">{clockLabel}</span>
             </div>
-            <p className="mt-1.5 truncate text-[12.5px] font-medium text-muted">
+            <p className="mt-1.5 truncate text-[12px] font-medium text-muted">
               {pairedDevice
                 ? `${pairedDevice.name} · ${pairedDevice.code}`
                 : `${branchName} · Ready to serve`}
@@ -602,7 +612,7 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="sidebar-nav-item group relative flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-[13.5px] font-extrabold text-on-primary transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              className="sidebar-nav-item group relative flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-[13px] font-extrabold text-on-primary transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               aria-label="View profile"
             >
               {initial}
@@ -623,7 +633,7 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-[13.5px] font-extrabold transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-[13px] font-extrabold transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               style={{
                 background: 'rgb(var(--color-primary-rgb) / 0.14)',
                 color: 'var(--color-primary)',
@@ -640,7 +650,7 @@ export default function Sidebar() {
               aria-label="View profile details"
             >
               <p className="truncate text-[13px] font-bold leading-tight text-ink">{user?.name || 'User'}</p>
-              <span className="mt-1 inline-flex rounded-md px-2 py-0.5 text-[11.5px] font-extrabold uppercase tracking-wider" style={{ background: 'rgb(var(--color-primary-rgb) / 0.10)', color: 'var(--color-primary)' }}>
+              <span className="mt-1 inline-flex rounded-md px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider" style={{ background: 'rgb(var(--color-primary-rgb) / 0.10)', color: 'var(--color-primary)' }}>
                 {user?.role}
               </span>
             </button>
@@ -732,7 +742,7 @@ export default function Sidebar() {
               <NavIcon name={tab.icon} size={21} style={{ color: highlighted ? 'var(--color-primary)' : 'var(--color-muted)' }} />
             </div>
             <span
-              className="text-[12.5px] font-bold leading-none tracking-tight transition-colors duration-150"
+              className="text-[12px] font-bold leading-none tracking-tight transition-colors duration-150"
               style={{ color: highlighted ? 'var(--color-primary)' : 'var(--color-muted)' }}
             >
               {tab.label}
@@ -780,7 +790,7 @@ export default function Sidebar() {
               <img src="/logo-mark.svg" alt="Duka" className="duka-logo h-full w-full object-contain" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-extrabold leading-tight text-ink">{bizName}</p>
+              <p className="truncate text-[14px] font-extrabold leading-tight text-ink">{bizName}</p>
               <p className="truncate text-[13px] font-medium capitalize text-muted">{branchName} · {user?.role}</p>
             </div>
           </div>
@@ -799,7 +809,7 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => { setMoreOpen(false); navigate('/checkout'); }}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-bold"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-bold"
               style={{
                 background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))',
                 color: 'var(--color-on-primary)',
@@ -819,7 +829,7 @@ export default function Sidebar() {
             if (!visible.length) return null;
             return (
               <div key={cat.title}>
-                <p className="mb-2.5 px-1 text-[12.5px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                <p className="mb-2.5 px-1 text-[12px] font-extrabold uppercase tracking-[0.12em] text-muted">
                   {cat.title}
                 </p>
                 <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
@@ -867,11 +877,11 @@ export default function Sidebar() {
               onClick={() => { setMoreOpen(false); navigate('/profile'); }}
               className="flex min-w-0 items-center gap-3 text-left"
             >
-              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary text-[13.5px] font-extrabold text-on-primary">
+              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary text-[13px] font-extrabold text-on-primary">
                 {initial}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[13.5px] font-bold text-ink">{user?.name}</p>
+                <p className="truncate text-[13px] font-bold text-ink">{user?.name}</p>
                 <p className="mt-0.5 truncate text-[13px] capitalize text-muted">{user?.role}</p>
               </div>
             </button>
@@ -889,9 +899,155 @@ export default function Sidebar() {
     </>
   );
 
+  // ── Mobile off-canvas navigation drawer ────────────────────────────────────
+  const closeMobileDrawer = () => setMobileSidebarOpen(false);
+
+  const MobileDrawer = (
+    <>
+      <button
+        type="button"
+        aria-label="Close navigation menu"
+        aria-hidden={!mobileOpen}
+        tabIndex={mobileOpen ? 0 : -1}
+        className={`lg:hidden fixed inset-0 z-[75] bg-black/50 backdrop-blur-sm transition-opacity duration-200 ${
+          mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={closeMobileDrawer}
+      />
+
+      <aside
+        id="mobile-navigation-drawer"
+        role="dialog"
+        aria-modal={mobileOpen ? 'true' : undefined}
+        aria-label="Navigation menu"
+        aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
+        className={`lg:hidden fixed inset-y-0 left-0 z-[80] flex w-[min(86vw,320px)] flex-col transition-transform duration-200 ease-out ${
+          mobileOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-full'
+        }`}
+        style={{
+          background: 'var(--color-surface)',
+          borderRight: '1px solid var(--color-line)',
+          boxShadow: '12px 0 40px rgba(16,24,40,0.22)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl border border-line p-1.5">
+              <img src="/logo-mark.svg" alt="Duka" className="duka-logo h-full w-full object-contain" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-[14px] font-extrabold leading-tight tracking-tight text-ink">{bizName}</p>
+              <p className="mt-0.5 truncate text-[12px] font-medium capitalize text-muted">{branchName} · {user?.role}</p>
+            </div>
+          </div>
+          <button
+            ref={drawerCloseRef}
+            type="button"
+            onClick={closeMobileDrawer}
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            aria-label="Close navigation menu"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+
+        <nav className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-4" aria-label="Primary navigation">
+          {canUsePos && (
+            <button
+              type="button"
+              onClick={() => { closeMobileDrawer(); navigate('/checkout'); }}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13px] font-bold transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2"
+              style={{
+                background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)',
+                color: 'var(--color-on-primary)',
+              }}
+            >
+              <Plus size={18} strokeWidth={2.6} aria-hidden="true" />
+              New Sale — Open POS
+            </button>
+          )}
+
+          {NAV.map((cat) => {
+            const visible = cat.items
+              .map((item) => (item.submenu
+                ? { ...item, submenu: item.submenu.filter(canSeeItem) }
+                : item))
+              .filter((item) => canSeeItem(item) && (!item.submenu || item.submenu.length > 0));
+            if (!visible.length) return null;
+            return (
+              <div key={cat.title}>
+                <p className="mb-2 px-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                  {cat.title}
+                </p>
+                <div className="space-y-1">
+                  {visible.flatMap((entry) => entry.submenu || [entry]).map((entry) => (
+                    <NavLink
+                      key={`${cat.title}-${entry.to}`}
+                      to={entry.to}
+                      onClick={closeMobileDrawer}
+                      className={({ isActive }) =>
+                        `flex min-h-[44px] items-center gap-3 rounded-xl border border-transparent px-2.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                          isActive ? 'font-bold' : 'font-semibold text-ink/80 hover:bg-surface-low hover:text-ink'
+                        }`
+                      }
+                      style={({ isActive }) => (isActive ? activeRowStyle : undefined)}
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <span
+                            className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg transition-colors ${
+                              isActive ? 'bg-primary text-on-primary' : 'bg-surface-low text-muted'
+                            }`}
+                          >
+                            <NavIcon name={entry.icon} size={17} strokeWidth={isActive ? 2.3 : 2} />
+                          </span>
+                          <span className="flex-1 truncate">{entry.label}</span>
+                          {isActive && <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: 'var(--color-primary)' }} />}
+                        </>
+                      )}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-line px-4 py-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => { closeMobileDrawer(); navigate('/profile'); }}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+              <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary text-[13px] font-extrabold text-on-primary">
+                {initial}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-bold text-ink">{user?.name || 'User'}</span>
+                <span className="mt-0.5 block truncate text-[12px] capitalize text-muted">{user?.role}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { closeMobileDrawer(); handleLogout(); }}
+              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+
   return (
     <>
       {DesktopSidebar}
+      {MobileDrawer}
       {MobileBottomNav}
       {MoreSheet}
     </>

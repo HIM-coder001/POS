@@ -76,7 +76,7 @@ function ChartTip({ active, payload, label }) {
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.12)]">
       <p className="text-[13px] font-semibold text-muted">{heading}</p>
-      <p className="mt-0.5 text-[14px] font-extrabold tabular-nums text-ink">{fmtKES(total)}</p>
+      <p className="mt-0.5 text-[13px] font-extrabold tabular-nums text-ink">{fmtKES(total)}</p>
       {row.count != null && (
         <p className="mt-0.5 text-[13px] tabular-nums text-muted">
           {row.count} transaction{row.count === 1 ? '' : 's'}
@@ -376,10 +376,10 @@ export default function Dashboard() {
             {/* ── Greeting & quick actions ─────────────────────────────── */}
             <section className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
-                <h1 className="text-[28px] font-extrabold leading-[1.1] tracking-tight text-ink sm:text-[34px]">
+                <h1 className="text-[22px] font-extrabold leading-[1.1] tracking-tight text-ink sm:text-[26px]">
                   {greeting()}, {firstName}
                 </h1>
-                <p className="mt-1.5 text-[15px] text-muted">
+                <p className="mt-1.5 text-[14px] text-muted">
                   Here's how your store is performing today.
                 </p>
               </div>
@@ -390,7 +390,7 @@ export default function Dashboard() {
                     key={action.label}
                     type="button"
                     onClick={() => navigate(action.to)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-[13.5px] font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-[13px] font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 ${
                       action.primary
                         ? 'border-primary bg-primary text-on-primary hover:border-primary-dark hover:bg-primary-dark'
                         : 'border-line bg-surface text-ink hover:border-primary/30 hover:bg-tint hover:text-primary'
@@ -460,8 +460,8 @@ export default function Dashboard() {
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-3">
                 <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <h3 className="text-[17px] font-bold tracking-tight text-ink">Sales Overview</h3>
-                    <p className="mt-0.5 text-[13.5px] text-muted">{chartTitle}</p>
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink">Sales Overview</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">{chartTitle}</p>
                   </div>
                   <div className="flex flex-shrink-0 flex-wrap items-center gap-3">
                     <div className="inline-flex items-center rounded-lg border border-line bg-surface-low/70 p-0.5" role="group" aria-label="Chart timeframe">
@@ -483,7 +483,7 @@ export default function Dashboard() {
                     </div>
                     {!chartLoading && !chartEmpty && (
                       <div className="text-right">
-                        <p className="text-[20px] font-extrabold leading-none tabular-nums text-ink">{fmtKES(chartTotal)}</p>
+                        <p className="text-[17px] font-extrabold leading-none tabular-nums text-ink">{fmtKES(chartTotal)}</p>
                         <p className="mt-1 text-[13px] text-muted">{chartTotalLabel}</p>
                       </div>
                     )}
@@ -560,8 +560,8 @@ export default function Dashboard() {
               <div className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-[17px] font-bold tracking-tight text-ink">Payment Methods</h3>
-                    <p className="mt-0.5 text-[13.5px] text-muted">This month's breakdown</p>
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink">Payment Methods</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">This month's breakdown</p>
                   </div>
                   {!loading && pmTotal > 0 && (
                     <span className="rounded-md bg-surface-low px-2 py-1 text-[13px] font-bold tabular-nums text-muted">
@@ -595,9 +595,9 @@ export default function Dashboard() {
                               <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-surface-low text-muted">
                                 <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{meta.icon}</span>
                               </span>
-                              <span className="truncate text-[13.5px] font-semibold text-ink">{meta.label}</span>
+                              <span className="truncate text-[13px] font-semibold text-ink">{meta.label}</span>
                             </div>
-                            <span className="flex-shrink-0 text-[13.5px] font-bold tabular-nums text-ink">{pct}%</span>
+                            <span className="flex-shrink-0 text-[13px] font-bold tabular-nums text-ink">{pct}%</span>
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
                             <div
@@ -623,7 +623,7 @@ export default function Dashboard() {
                 {!loading && categories.length > 0 && (
                   <div className="mt-5 border-t border-line pt-4">
                     <div className="mb-3 flex items-center justify-between gap-2">
-                      <h4 className="text-[15px] font-bold text-ink">Top Categories</h4>
+                      <h4 className="text-[14px] font-bold text-ink">Top Categories</h4>
                       <span className="text-[13px] text-muted">Revenue share this month</span>
                     </div>
                     <div className="space-y-2.5">
@@ -631,7 +631,7 @@ export default function Dashboard() {
                         const pct = categoryTotal > 0 ? Math.round((Number(category.total || 0) / categoryTotal) * 100) : 0;
                         return (
                           <div key={category._id} className="flex items-center gap-2.5">
-                            <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{category._id}</span>
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{category._id}</span>
                             <div className="h-1 w-16 overflow-hidden rounded-full bg-surface-container sm:w-24">
                               <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                             </div>
@@ -651,13 +651,13 @@ export default function Dashboard() {
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-3">
                 <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
                   <div>
-                    <h3 className="text-[17px] font-bold tracking-tight text-ink">Recent Transactions</h3>
-                    <p className="mt-0.5 text-[13.5px] text-muted">Latest completed sales</p>
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink">Recent Transactions</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">Latest completed sales</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('/transactions')}
-                    className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[13.5px] font-bold text-primary transition-colors duration-150 hover:bg-tint hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                    className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[13px] font-bold text-primary transition-colors duration-150 hover:bg-tint hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                   >
                     View all
                     <span className="material-symbols-outlined" style={{ fontSize: 16 }}>chevron_right</span>
@@ -668,12 +668,12 @@ export default function Dashboard() {
                   <table className="tabular-nums w-full min-w-[540px] border-collapse text-left">
                     <thead className="table-head sticky top-0 z-10" style={{ backgroundColor: 'var(--color-surface-low)' }}>
                       <tr>
-                        <th scope="col" className="px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Receipt</th>
-                        <th scope="col" className="px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Customer</th>
-                        <th scope="col" className="px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Method</th>
-                        <th scope="col" className="hidden px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted md:table-cell">Time</th>
-                        <th scope="col" className="px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Status</th>
-                        <th scope="col" className="px-4 py-2.5 text-right text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Amount</th>
+                        <th scope="col" className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Receipt</th>
+                        <th scope="col" className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Customer</th>
+                        <th scope="col" className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Method</th>
+                        <th scope="col" className="hidden px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted md:table-cell">Time</th>
+                        <th scope="col" className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Status</th>
+                        <th scope="col" className="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Amount</th>
                         <th scope="col" className="w-10 px-3 py-2.5"><span className="sr-only">Action</span></th>
                       </tr>
                     </thead>
@@ -691,7 +691,7 @@ export default function Dashboard() {
                                 <button
                                   type="button"
                                   onClick={() => navigate('/checkout')}
-                                  className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[13.5px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                                  className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[13px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                                 >
                                   <span className="material-symbols-outlined" style={{ fontSize: 15 }}>point_of_sale</span>
                                   Open POS
@@ -709,21 +709,21 @@ export default function Dashboard() {
                               <span className="font-mono tabular-nums text-[13px] font-semibold text-ink">{sale.receiptNumber || '—'}</span>
                             </td>
                             <td className="max-w-[190px] px-4 py-3">
-                              <p className="truncate text-[13.5px] font-semibold text-ink">{sale.customerName || 'Walk-in Customer'}</p>
+                              <p className="truncate text-[13px] font-semibold text-ink">{sale.customerName || 'Walk-in Customer'}</p>
                             </td>
                             <td className="whitespace-nowrap px-4 py-3">
-                              <span className="inline-flex items-center gap-1.5 text-[13.5px] text-muted">
+                              <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
                                 <span className="material-symbols-outlined" style={{ fontSize: 15 }}>{pm.icon}</span>
                                 {pm.label}
                               </span>
                             </td>
-                            <td className="hidden whitespace-nowrap px-4 py-3 text-[13.5px] tabular-nums text-muted md:table-cell">
+                            <td className="hidden whitespace-nowrap px-4 py-3 text-[13px] tabular-nums text-muted md:table-cell">
                               {fmtTime(sale.createdAt)}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3">
                               <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right text-[13.5px] font-bold tabular-nums text-ink">
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold tabular-nums text-ink">
                               {fmtKES(sale.grandTotal)}
                             </td>
                             <td className="px-3 py-3 text-right">
@@ -749,8 +749,8 @@ export default function Dashboard() {
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
                 <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
                   <div className="min-w-0">
-                    <h3 className="text-[17px] font-bold tracking-tight text-ink">Low Stock Alerts</h3>
-                    <p className="mt-0.5 text-[13.5px] text-muted">
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink">Low Stock Alerts</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">
                       <span className="tabular-nums">{loading ? 'Checking stock levels…' : `${lowStockCount} item${lowStockCount === 1 ? '' : 's'} at or below reorder point`}</span>
                     </p>
                   </div>
@@ -769,9 +769,9 @@ export default function Dashboard() {
                   <table className="tabular-nums w-full min-w-[320px] border-collapse text-left">
                     <thead className="table-head sticky top-0 z-10" style={{ backgroundColor: 'var(--color-surface-low)' }}>
                       <tr>
-                        <th scope="col" className="px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Product</th>
-                        <th scope="col" className="px-3 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Stock</th>
-                        <th scope="col" className="px-3 py-2.5 text-[13px] font-bold uppercase tracking-[0.07em] text-muted">Status</th>
+                        <th scope="col" className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Product</th>
+                        <th scope="col" className="px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Stock</th>
+                        <th scope="col" className="px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Status</th>
                         <th scope="col" className="w-20 px-3 py-2.5"><span className="sr-only">Action</span></th>
                       </tr>
                     </thead>
@@ -797,10 +797,10 @@ export default function Dashboard() {
                             className="group cursor-pointer transition-colors duration-150 hover:bg-surface-low/70"
                           >
                             <td className="max-w-[170px] px-4 py-3">
-                              <p className="truncate text-[13.5px] font-semibold text-ink group-hover:text-primary">{product.name}</p>
+                              <p className="truncate text-[13px] font-semibold text-ink group-hover:text-primary">{product.name}</p>
                               <p className="mt-0.5 truncate text-[13px] text-muted">{product.category || 'Uncategorised'}</p>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 text-[13.5px] font-bold tabular-nums text-ink">
+                            <td className="whitespace-nowrap px-3 py-3 text-[13px] font-bold tabular-nums text-ink">
                               {product.stock}
                               <span className="font-normal text-muted"> / {product.reorderLevel ?? 0}</span>
                             </td>
@@ -832,7 +832,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => openRestockModal(stockAlerts[0])}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[13.5px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1"
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[13px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1"
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: 16 }}>add_shopping_cart</span>
                       Quick Restock
@@ -856,13 +856,13 @@ export default function Dashboard() {
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-3">
                 <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
                   <div>
-                    <h3 className="text-[17px] font-bold tracking-tight text-ink">Business Health</h3>
-                    <p className="mt-0.5 text-[13.5px] text-muted">Key operating metrics</p>
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink">Business Health</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">Key operating metrics</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('/reports')}
-                    className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[13.5px] font-bold text-primary transition-colors duration-150 hover:bg-tint hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                    className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[13px] font-bold text-primary transition-colors duration-150 hover:bg-tint hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                   >
                     Reports
                     <span className="material-symbols-outlined" style={{ fontSize: 16 }}>chevron_right</span>
@@ -881,7 +881,7 @@ export default function Dashboard() {
                     : healthTiles.map(tile => (
                         <div key={tile.label} className="min-w-0 bg-surface p-4">
                           <p className="truncate text-[13px] font-semibold text-muted">{tile.label}</p>
-                          <p className="mt-1.5 truncate text-[14px] font-extrabold leading-tight tabular-nums text-ink">{tile.value}</p>
+                          <p className="mt-1.5 truncate text-[13px] font-extrabold leading-tight tabular-nums text-ink">{tile.value}</p>
                           {tile.note && (
                             <p className={`mt-1 truncate text-[13px] font-semibold tabular-nums ${
                               tile.noteTone === 'up'
@@ -901,8 +901,8 @@ export default function Dashboard() {
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
                 <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
                   <div>
-                    <h3 className="text-[17px] font-bold tracking-tight text-ink">Action Needed</h3>
-                    <p className="mt-0.5 text-[13.5px] text-muted">Needs your attention</p>
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink">Action Needed</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">Needs your attention</p>
                   </div>
                   {!loading && (
                     <StatusBadge tone={alerts > 0 ? 'warning' : 'success'}>
@@ -942,13 +942,13 @@ export default function Dashboard() {
                         <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{item.icon}</span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold text-ink">{item.label}</span>
+                        <span className="block truncate text-[13px] font-semibold text-ink">{item.label}</span>
                         <span className="mt-0.5 block truncate text-[13px] text-muted">{item.desc}</span>
                       </span>
                       {loading ? (
                         <span className="h-4 w-12 flex-shrink-0 animate-pulse rounded bg-surface-container" />
                       ) : (
-                        <span className={`flex-shrink-0 text-[13.5px] font-bold tabular-nums ${item.bad ? 'text-amber-700' : 'text-primary'}`}>
+                        <span className={`flex-shrink-0 text-[13px] font-bold tabular-nums ${item.bad ? 'text-amber-700' : 'text-primary'}`}>
                           {item.badge}
                         </span>
                       )}
@@ -975,7 +975,7 @@ export default function Dashboard() {
                   <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>local_shipping</span>
                 </div>
                 <div>
-                  <h3 className="text-[17px] font-extrabold tracking-tight text-ink">Quick Restock & Supplier Order</h3>
+                  <h3 className="text-[15px] font-extrabold tracking-tight text-ink">Quick Restock & Supplier Order</h3>
                   <p className="mt-0.5 text-[13px] text-muted">Replenish stock & record purchase order</p>
                 </div>
               </div>
@@ -992,7 +992,7 @@ export default function Dashboard() {
             <form onSubmit={handleConfirmRestock} className="space-y-4">
               {/* Product Selection */}
               <div>
-                <label className="mb-1.5 block text-[13.5px] font-bold uppercase tracking-wider text-muted">
+                <label className="mb-1.5 block text-[13px] font-bold uppercase tracking-wider text-muted">
                   Product to Restock
                 </label>
                 {data?.stockAlerts?.length > 1 ? (
@@ -1019,7 +1019,7 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-low p-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-ink">{restockProduct?.name || 'Selected Item'}</p>
-                      <p className="mt-0.5 font-mono text-[13.5px] tabular-nums text-muted">
+                      <p className="mt-0.5 font-mono text-[13px] tabular-nums text-muted">
                         Current: {restockProduct?.stock ?? 0} units · Reorder level: {restockProduct?.reorderLevel ?? 10}
                       </p>
                     </div>
@@ -1031,7 +1031,7 @@ export default function Dashboard() {
               {/* Quantity to Restock */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-[13.5px] font-bold uppercase tracking-wider text-muted">
+                  <label className="text-[13px] font-bold uppercase tracking-wider text-muted">
                     Quantity to Order
                   </label>
                   <div className="flex gap-1">
@@ -1076,7 +1076,7 @@ export default function Dashboard() {
               {/* Unit Cost & Total Investment */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-[13.5px] font-bold uppercase tracking-wider text-muted">
+                  <label className="mb-1.5 block text-[13px] font-bold uppercase tracking-wider text-muted">
                     Unit Cost (KES)
                   </label>
                   <input
@@ -1089,7 +1089,7 @@ export default function Dashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[13.5px] font-bold uppercase tracking-wider text-muted">
+                  <label className="mb-1.5 block text-[13px] font-bold uppercase tracking-wider text-muted">
                     Total Investment
                   </label>
                   <div className="flex h-11 items-center justify-between rounded-lg border border-primary/20 bg-tint px-3">
@@ -1104,7 +1104,7 @@ export default function Dashboard() {
               {/* Supplier Selection */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-[13.5px] font-bold uppercase tracking-wider text-muted">
+                  <label className="text-[13px] font-bold uppercase tracking-wider text-muted">
                     Supplier
                   </label>
                   <button
@@ -1127,7 +1127,7 @@ export default function Dashboard() {
                       placeholder="Supplier Name *"
                       value={newSupplierName}
                       onChange={(e) => setNewSupplierName(e.target.value)}
-                      className="input h-9 text-[13.5px]"
+                      className="input h-9 text-[13px]"
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -1135,21 +1135,21 @@ export default function Dashboard() {
                         placeholder="Phone Number"
                         value={newSupplierPhone}
                         onChange={(e) => setNewSupplierPhone(e.target.value)}
-                        className="input h-9 text-[13.5px]"
+                        className="input h-9 text-[13px]"
                       />
                       <input
                         type="email"
                         placeholder="Email"
                         value={newSupplierEmail}
                         onChange={(e) => setNewSupplierEmail(e.target.value)}
-                        className="input h-9 text-[13.5px]"
+                        className="input h-9 text-[13px]"
                       />
                     </div>
                     <button
                       type="button"
                       disabled={addingSupplier}
                       onClick={handleCreateSupplier}
-                      className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-primary bg-primary text-[13.5px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark disabled:opacity-50"
+                      className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-primary bg-primary text-[13px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark disabled:opacity-50"
                     >
                       {addingSupplier ? 'Creating…' : 'Save & Select Supplier'}
                     </button>
@@ -1179,14 +1179,14 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setRestockModalOpen(false)}
-                  className="btn-secondary px-4 py-2 text-[13.5px] font-bold"
+                  className="btn-secondary px-4 py-2 text-[13px] font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={restockLoading || !selectedSupplierId}
-                  className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-5 py-2 text-[13.5px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-5 py-2 text-[13px] font-bold text-on-primary transition-colors duration-150 hover:border-primary-dark hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 disabled:opacity-50"
                 >
                   {restockLoading ? (
                     'Processing…'

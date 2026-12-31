@@ -223,8 +223,8 @@ export default function ServicesAppointments() {
   return (
     <PageLayout title="Appointments" subtitle={`${appointments.length} appointments booked`}>
       <div>
-        <h1 className="text-[18px] font-extrabold text-on-surface">Appointments</h1>
-        <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
+        <h1 className="text-[16px] font-extrabold text-on-surface">Appointments</h1>
+        <p className="mt-0.5 text-[13px] text-on-surface-variant/70">
           Book clients into stylist schedules, track them on the floor, and collect payment at checkout.
         </p>
       </div>
@@ -239,7 +239,7 @@ export default function ServicesAppointments() {
                 key={filter.key}
                 type="button"
                 onClick={() => setStatusFilter(filter.key)}
-                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
                   statusFilter === filter.key
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-low text-on-surface-variant hover:text-ink'
@@ -282,7 +282,7 @@ export default function ServicesAppointments() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-mono text-[15px] font-extrabold text-ink">
+                          <h2 className="font-mono text-[14px] font-extrabold text-ink">
                             {appointment.appointmentNumber || 'Appointment'}
                           </h2>
                           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
@@ -302,7 +302,7 @@ export default function ServicesAppointments() {
                           {appointment.customerPhone ? ` · ${appointment.customerPhone}` : ''}
                         </p>
                       </div>
-                      <p className="font-mono text-[16px] font-extrabold tabular-nums text-primary">
+                      <p className="font-mono text-[15px] font-extrabold tabular-nums text-primary">
                         {formatKes(appointment.total)}
                       </p>
                     </div>
@@ -319,7 +319,7 @@ export default function ServicesAppointments() {
                     </ul>
 
                     {appointment.notes ? (
-                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] font-medium text-amber-800">
+                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800">
                         Note: {appointment.notes}
                       </p>
                     ) : null}
@@ -337,7 +337,7 @@ export default function ServicesAppointments() {
                             type="button"
                             onClick={() => moveStatus(appointment, 'confirmed')}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12px]"
                           >
                             Confirm
                           </button>
@@ -347,7 +347,7 @@ export default function ServicesAppointments() {
                             type="button"
                             onClick={() => moveStatus(appointment, 'in_progress')}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12px]"
                           >
                             Start service
                           </button>
@@ -357,7 +357,7 @@ export default function ServicesAppointments() {
                             type="button"
                             onClick={() => startEdit(appointment)}
                             disabled={busy}
-                            className="btn-secondary px-3 py-1.5 text-[12.5px]"
+                            className="btn-secondary px-3 py-1.5 text-[12px]"
                           >
                             Edit
                           </button>
@@ -367,7 +367,7 @@ export default function ServicesAppointments() {
                             type="button"
                             onClick={() => setSettleAppointment(appointment)}
                             disabled={busy}
-                            className="btn-primary px-3 py-1.5 text-[12.5px]"
+                            className="btn-primary px-3 py-1.5 text-[12px]"
                           >
                             Collect payment
                           </button>
@@ -377,7 +377,7 @@ export default function ServicesAppointments() {
                             type="button"
                             onClick={() => moveStatus(appointment, 'no_show')}
                             disabled={busy}
-                            className="btn-ghost px-2.5 py-1.5 text-[12.5px] text-muted hover:bg-surface-container"
+                            className="btn-ghost px-2.5 py-1.5 text-[12px] text-muted hover:bg-surface-container"
                           >
                             No-show
                           </button>
@@ -387,7 +387,7 @@ export default function ServicesAppointments() {
                             type="button"
                             onClick={() => moveStatus(appointment, 'cancelled')}
                             disabled={busy}
-                            className="btn-ghost ml-auto px-2.5 py-1.5 text-[12.5px] text-error hover:bg-red-50"
+                            className="btn-ghost ml-auto px-2.5 py-1.5 text-[12px] text-error hover:bg-red-50"
                           >
                             Cancel
                           </button>
@@ -404,7 +404,7 @@ export default function ServicesAppointments() {
         <aside className="card h-fit p-4 sm:p-5 xl:sticky xl:top-24">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-[16px] font-extrabold text-ink">
+              <h2 className="text-[15px] font-extrabold text-ink">
                 {editingAppointment ? `Reschedule ${editingAppointment.appointmentNumber || 'appointment'}` : 'New appointment'}
               </h2>
               <p className="mt-0.5 text-[13px] text-muted">
@@ -501,7 +501,7 @@ export default function ServicesAppointments() {
                         </span>
                       </span>
                       <span className="flex flex-shrink-0 items-center gap-2">
-                        <span className="font-mono text-[12.5px] font-bold tabular-nums text-primary">
+                        <span className="font-mono text-[12px] font-bold tabular-nums text-primary">
                           {formatKes(service.price)}
                         </span>
                         {selected ? (
@@ -518,7 +518,7 @@ export default function ServicesAppointments() {
 
             <div className="rounded-xl border border-line p-3">
               <div className="flex items-center justify-between">
-                <p className="text-[12.5px] font-bold uppercase tracking-wider text-muted">Selected services</p>
+                <p className="text-[12px] font-bold uppercase tracking-wider text-muted">Selected services</p>
                 <span className="text-[13px] text-muted">{selectedServices.length} selected</span>
               </div>
               {selectedServices.length === 0 ? (
@@ -529,7 +529,7 @@ export default function ServicesAppointments() {
                     <li key={service._id} className="flex items-center gap-2 py-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-semibold text-ink">{service.name}</p>
-                        <p className="font-mono text-[12.5px] text-muted">
+                        <p className="font-mono text-[12px] text-muted">
                           {formatDuration(service.durationMinutes)} · {formatKes(service.price)}
                         </p>
                       </div>
@@ -549,7 +549,7 @@ export default function ServicesAppointments() {
                 <span className="text-[13px] font-bold text-ink">
                   Total{draftDuration ? ` · ${formatDuration(draftDuration)}` : ''}
                 </span>
-                <span className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(draftTotal)}</span>
+                <span className="font-mono text-[15px] font-extrabold tabular-nums text-primary">{formatKes(draftTotal)}</span>
               </div>
             </div>
 

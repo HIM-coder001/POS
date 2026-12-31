@@ -100,8 +100,8 @@ export default function Customers() {
               {/* Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
-                  <h1 className="text-[18px] font-extrabold text-on-surface">Customer Directory</h1>
-                  <p className="text-[14px] text-on-surface-variant/60 mt-0.5 tabular-nums">{total} registered customers</p>
+                  <h1 className="text-[16px] font-extrabold text-on-surface">Customer Directory</h1>
+                  <p className="text-[13px] text-on-surface-variant/60 mt-0.5 tabular-nums">{total} registered customers</p>
                 </div>
               <button onClick={() => setShowAdd(true)} className="btn-primary w-full sm:w-auto min-h-12" style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
                 <span className="material-symbols-outlined text-xl">person_add</span>Add Customer
@@ -131,22 +131,22 @@ export default function Customers() {
                   <button key={c._id} onClick={() => viewCustomer(c._id)}
                     className={`w-full card p-4 flex items-center gap-3 text-left transition-all hover:shadow-card-hover ${
                       selected?._id === c._id ? 'ring-2 ring-primary/30' : ''}`}>
-                    <div className="w-11 h-11 rounded-xl flex items-center justify-center text-on-primary font-bold text-[14px] flex-shrink-0"
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center text-on-primary font-bold text-[13px] flex-shrink-0"
                       style={{ background: 'var(--color-primary)' }}>
                       {c.name?.[0]}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-[14px] font-bold text-on-surface truncate">{c.name}</h3>
+                        <h3 className="text-[13px] font-bold text-on-surface truncate">{c.name}</h3>
                         <span className={`badge text-[13px] px-1.5 py-0.5 ${TIERS[c.tier]}`}>{c.tier}</span>
                         {c.isWholesale && (
                           <span className="badge text-[13px] px-1.5 py-0.5 bg-emerald-100 text-emerald-800">Wholesale</span>
                         )}
                       </div>
-                      <p className="text-[13.5px] text-on-surface-variant/60 font-mono tabular-nums mt-0.5">{c.phone}</p>
+                      <p className="text-[13px] text-on-surface-variant/60 font-mono tabular-nums mt-0.5">{c.phone}</p>
                     </div>
                     <div className="text-right flex-shrink-0 hidden sm:block tabular-nums">
-                      <p className="text-[14px] font-bold font-mono tabular-nums text-primary">{fmt(c.totalSpend)}</p>
+                      <p className="text-[13px] font-bold font-mono tabular-nums text-primary">{fmt(c.totalSpend)}</p>
                       <p className="text-[13px] text-on-surface-variant/55 tabular-nums">{c.totalVisits} visits</p>
                     </div>
                   </button>
@@ -154,7 +154,7 @@ export default function Customers() {
                 {!loading && !customers.length && !loadError && (
                   <div className="text-center py-16 text-on-surface-variant/30">
                     <span className="material-symbols-outlined text-5xl block mb-2">group_off</span>
-                    <p className="text-[14px]">No customers found</p>
+                    <p className="text-[13px]">No customers found</p>
                   </div>
                 )}
               </div>
@@ -173,7 +173,7 @@ export default function Customers() {
             {!selected ? (
               <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant p-6">
                 <span className="material-symbols-outlined text-6xl mb-4 opacity-20">person</span>
-                <p className="text-[14px] text-center">Select a customer to view their details</p>
+                <p className="text-[13px] text-center">Select a customer to view their details</p>
               </div>
             ) : detailLoading ? (
               <div className="flex-1 flex items-center justify-center"><span className="material-symbols-outlined animate-spin text-primary text-3xl">progress_activity</span></div>
@@ -185,8 +185,8 @@ export default function Customers() {
                       {selected.name?.[0]}
                     </div>
                     <div>
-                      <h2 className="text-[15px] font-bold">{selected.name}</h2>
-                      <p className="text-[13.5px] text-muted font-mono tabular-nums">{selected.phone}</p>
+                      <h2 className="text-[14px] font-bold">{selected.name}</h2>
+                      <p className="text-[13px] text-muted font-mono tabular-nums">{selected.phone}</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-3 tabular-nums">
@@ -207,20 +207,20 @@ export default function Customers() {
                 <div className="p-6 space-y-6">
                   {/* Tier badge */}
                   <div className="flex items-center gap-2">
-                    <span className={`px-4 py-1 text-[13.5px] font-bold rounded-full ${TIERS[selected.tier]}`}>
+                    <span className={`px-4 py-1 text-[13px] font-bold rounded-full ${TIERS[selected.tier]}`}>
                       {selected.tier} Member
                     </span>
-                    <span className="text-[13.5px] text-on-surface-variant">
+                    <span className="text-[13px] text-on-surface-variant">
                       {selected.lastPurchase ? `Last: ${new Date(selected.lastPurchase).toLocaleDateString('en-KE')}` : 'No purchases'}
                     </span>
                   </div>
                   {/* Contact */}
                   {selected.email && (
-                    <div className="flex items-center gap-2 text-[14px] text-on-surface-variant">
-                      <span className="material-symbols-outlined text-[13.5px]">email</span>{selected.email}
+                    <div className="flex items-center gap-2 text-[13px] text-on-surface-variant">
+                      <span className="material-symbols-outlined text-[13px]">email</span>{selected.email}
                     </div>
                   )}
-                  <div className="rounded-lg border border-line bg-surface-container-low p-4 space-y-2 text-[13.5px]">
+                  <div className="rounded-lg border border-line bg-surface-container-low p-4 space-y-2 text-[13px]">
                     <p className="text-[13px] font-bold uppercase tracking-wide text-muted">Age verification identity</p>
                     <div className="flex justify-between gap-3">
                       <span className="text-on-surface-variant">Date of birth</span>
@@ -236,7 +236,7 @@ export default function Customers() {
                     </div>
                   </div>
                   {(selected.isWholesale || Number(selected.creditLimit) > 0) && (
-                    <div className="rounded-lg border border-line bg-surface-container-low p-4 space-y-2 text-[13.5px]" data-testid="customer-wholesale">
+                    <div className="rounded-lg border border-line bg-surface-container-low p-4 space-y-2 text-[13px]" data-testid="customer-wholesale">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-[13px] font-bold uppercase tracking-wide text-muted">Wholesale credit account</p>
                         <span className="text-[13px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
@@ -260,26 +260,26 @@ export default function Customers() {
                     </div>
                   )}
                   {selected.creditBalance != null && (
-                    <div className="flex items-center justify-between rounded-lg bg-surface-container px-4 py-3 text-[14px]">
+                    <div className="flex items-center justify-between rounded-lg bg-surface-container px-4 py-3 text-[13px]">
                       <span className="text-on-surface-variant">Credit Balance</span>
                       <span className="font-mono font-bold tabular-nums text-primary">{fmt(selected.creditBalance)}</span>
                     </div>
                   )}
                   {/* Purchase History */}
                   <div>
-                    <h4 className="text-[14px] font-bold text-on-surface mb-4">Recent Purchases</h4>
+                    <h4 className="text-[13px] font-bold text-on-surface mb-4">Recent Purchases</h4>
                     <div className="space-y-2">
                       {(selected.purchaseHistory || []).slice(-5).reverse().map((h, i) => (
                         <div key={i} className="flex justify-between items-center p-4 bg-surface-container rounded-lg">
                           <div>
-                            <p className="text-[14px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
-                            <p className="text-[13.5px] text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
+                            <p className="text-[13px] font-medium">{h.items?.slice(0, 30) || 'Items'}{h.items?.length > 30 ? '…' : ''}</p>
+                            <p className="text-[13px] text-on-surface-variant">{new Date(h.date).toLocaleDateString('en-KE')}</p>
                           </div>
-                          <span className="font-mono tabular-nums text-[13.5px] font-bold text-primary">{fmt(h.amount)}</span>
+                          <span className="font-mono tabular-nums text-[13px] font-bold text-primary">{fmt(h.amount)}</span>
                         </div>
                       ))}
                       {!selected.purchaseHistory?.length && (
-                        <p className="text-[13.5px] text-on-surface-variant py-4 text-center">No purchase history</p>
+                        <p className="text-[13px] text-on-surface-variant py-4 text-center">No purchase history</p>
                       )}
                     </div>
                   </div>
@@ -295,7 +295,7 @@ export default function Customers() {
         <div className="fixed inset-0 bg-black/55 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="rounded-t-3xl sm:rounded-2xl shadow-overlay w-full max-w-sm p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 animate-fade-in max-h-[92dvh] overflow-y-auto" style={{ background: 'var(--color-surface)' }}>
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-[15px] font-bold">New Customer</h3>
+              <h3 className="text-[14px] font-bold">New Customer</h3>
               <button onClick={() => setShowAdd(false)} className="text-on-surface-variant hover:text-primary"><span className="material-symbols-outlined">close</span></button>
             </div>
             <form onSubmit={handleAdd} className="space-y-4">
@@ -309,7 +309,7 @@ export default function Customers() {
               <div><label className="label">Notes</label><textarea value={form.notes} onChange={e => setForm(p => ({...p, notes: e.target.value}))} className="input" rows="2" /></div>
               {wholesaleEnabled && (
                 <>
-                  <label className="flex items-center gap-2 text-[13.5px] font-semibold text-on-surface cursor-pointer">
+                  <label className="flex items-center gap-2 text-[13px] font-semibold text-on-surface cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.isWholesale}

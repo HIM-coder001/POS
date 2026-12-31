@@ -827,7 +827,7 @@ export default function Products() {
                               ) : <span className="text-outline text-body-sm">—</span>}
                             </td>
                             <td className="px-md py-md">
-                              <span className={`inline-flex items-center px-sm py-unit rounded-full text-[13.5px] font-bold
+                              <span className={`inline-flex items-center px-sm py-unit rounded-full text-[13px] font-bold
                                 ${p.stock === 0 ? 'bg-error-container text-on-error-container' :
                                   p.stock <= p.reorderLevel ? 'bg-yellow-100 text-yellow-800' :
                                   'bg-primary text-on-primary'}`}>
@@ -952,7 +952,7 @@ export default function Products() {
                             onChange={e => setForm(p => ({ ...p, urlDraft: e.target.value }))}
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); importImageUrl(form.urlDraft); } }}
                             placeholder="https://example.com/product.jpg"
-                            className="input text-[13.5px] flex-1" />
+                            className="input text-[13px] flex-1" />
                           <button type="button"
                             disabled={form.imageUploading || !String(form.urlDraft || '').trim()}
                             onClick={() => importImageUrl(form.urlDraft)}
@@ -1192,7 +1192,7 @@ export default function Products() {
                               }))}
                               className="btn-secondary w-full justify-center px-2 py-2 text-outline hover:text-error"
                             >
-                              <span className="material-symbols-outlined text-[16px] leading-none">close</span>
+                              <span className="material-symbols-outlined text-[15px] leading-none">close</span>
                             </button>
                           </div>
                         </div>
@@ -1241,7 +1241,7 @@ export default function Products() {
               {cameraScannerActive && <button type="button" onClick={stopCameraScanner} className="btn-secondary">Stop camera</button>}
               <button type="button" onClick={() => { setShowScannerModal(false); stopCameraScanner(); }} className="btn-secondary">Cancel</button>
             </div>
-            {!cameraScannerAvailable && <p className="text-[13.5px] text-on-surface-variant mt-md">Camera barcode detection is unavailable in this browser. A USB barcode scanner works here like a keyboard.</p>}
+            {!cameraScannerAvailable && <p className="text-[13px] text-on-surface-variant mt-md">Camera barcode detection is unavailable in this browser. A USB barcode scanner works here like a keyboard.</p>}
           </div>
         </div>
       )}
@@ -1260,22 +1260,22 @@ export default function Products() {
               <div className="border-2 border-dashed border-outline-variant rounded-xl p-lg text-center bg-surface-container-low hover:border-primary transition-all">
                 <span className="material-symbols-outlined text-4xl text-outline mb-sm">upload_file</span>
                 <p className="text-body-sm font-semibold text-on-surface">Select a CSV File to Import</p>
-                <p className="text-[13.5px] text-on-surface-variant mt-unit">Required header: <strong>Name</strong>. SKU will auto-generate if left blank. Optional: Category, Price, CostPrice, Stock, ReorderLevel, Barcode, Unit</p>
+                <p className="text-[13px] text-on-surface-variant mt-unit">Required header: <strong>Name</strong>. SKU will auto-generate if left blank. Optional: Category, Price, CostPrice, Stock, ReorderLevel, Barcode, Unit</p>
                 <div className="flex justify-center gap-sm mt-md">
-                  <button onClick={handleDownloadTemplate} className="btn-secondary text-[13.5px] px-sm py-unit">
-                    <span className="material-symbols-outlined text-[13.5px]">download</span>Get Template
+                  <button onClick={handleDownloadTemplate} className="btn-secondary text-[13px] px-sm py-unit">
+                    <span className="material-symbols-outlined text-[13px]">download</span>Get Template
                   </button>
-                  <label htmlFor="csv-file-picker" className="btn-secondary cursor-pointer justify-center text-[13.5px] px-sm py-unit">
-                    <span className="material-symbols-outlined text-[13.5px]">folder_open</span>Choose File
+                  <label htmlFor="csv-file-picker" className="btn-secondary cursor-pointer justify-center text-[13px] px-sm py-unit">
+                    <span className="material-symbols-outlined text-[13px]">folder_open</span>Choose File
                   </label>
                   <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" id="csv-file-picker" />
                 </div>
               </div>
               {csvProducts.length > 0 && (
                 <div className="space-y-sm">
-                  <h4 className="text-[13.5px] font-bold text-on-surface-variant uppercase tracking-wider">Preview ({csvProducts.length} items)</h4>
+                  <h4 className="text-[13px] font-bold text-on-surface-variant uppercase tracking-wider">Preview ({csvProducts.length} items)</h4>
                   <div className="border border-outline-variant rounded-lg overflow-hidden max-h-48 overflow-y-auto">
-                    <table className="w-full text-left text-[13.5px] font-mono tabular-nums">
+                    <table className="w-full text-left text-[13px] font-mono tabular-nums">
                       <thead className="bg-surface-container text-on-surface-variant font-bold border-b border-outline-variant">
                         <tr>
                           <th className="px-sm py-unit">Name</th>

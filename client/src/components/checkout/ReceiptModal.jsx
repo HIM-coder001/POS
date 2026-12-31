@@ -17,7 +17,7 @@ export default function ReceiptModal({
             <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">{completedSaleData.receiptNumber}</p>
           </div>
           <div className="flex items-center gap-sm">
-            <button onClick={onPrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-[13.5px] font-semibold">
+            <button onClick={onPrint} className="p-2 text-primary hover:bg-primary/10 rounded-lg flex items-center gap-1 text-[13px] font-semibold">
               <span className="material-symbols-outlined text-lg">print</span> Print
             </button>
             <button onClick={onClose} className="text-outline hover:text-primary p-2" aria-label="Close receipt">

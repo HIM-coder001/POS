@@ -129,8 +129,8 @@ export default function RestaurantTables() {
     <PageLayout title="Tables" subtitle={`${tables.length} tables in the dining area`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[18px] font-extrabold text-on-surface">Dining Tables</h1>
-          <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
+          <h1 className="text-[16px] font-extrabold text-on-surface">Dining Tables</h1>
+          <p className="mt-0.5 text-[13px] text-on-surface-variant/70">
             Set up tables and track which ones are open for service.
           </p>
         </div>
@@ -147,8 +147,8 @@ export default function RestaurantTables() {
               <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '20px' }}>{stat.icon}</span>
             </span>
             <div className="min-w-0">
-              <p className="text-[12.5px] font-bold uppercase tracking-wider text-muted">{stat.label}</p>
-              <p className="text-[20px] font-extrabold leading-tight tabular-nums text-ink">{stat.value}</p>
+              <p className="text-[12px] font-bold uppercase tracking-wider text-muted">{stat.label}</p>
+              <p className="text-[17px] font-extrabold leading-tight tabular-nums text-ink">{stat.value}</p>
             </div>
           </div>
         ))}
@@ -183,11 +183,11 @@ export default function RestaurantTables() {
               <article key={table._id} className="card flex flex-col gap-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-primary text-[15px] font-extrabold text-on-primary">
+                    <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-primary text-[14px] font-extrabold text-on-primary">
                       {String(table.name || '?').slice(0, 2).toUpperCase()}
                     </span>
                     <div className="min-w-0">
-                      <h2 className="truncate text-[15px] font-bold text-ink">{table.name}</h2>
+                      <h2 className="truncate text-[14px] font-bold text-ink">{table.name}</h2>
                       <p className="truncate text-[13px] text-muted">
                         {table.zone || 'Main floor'} · {table.capacity} seats
                       </p>
@@ -197,7 +197,7 @@ export default function RestaurantTables() {
                 </div>
 
                 <div className="flex items-center justify-end gap-1.5 border-t border-line pt-3">
-                  <button type="button" onClick={() => openEdit(table)} className="btn-ghost px-2 py-1 text-[12.5px]">
+                  <button type="button" onClick={() => openEdit(table)} className="btn-ghost px-2 py-1 text-[12px]">
                     <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '17px' }}>edit</span>
                     Edit
                   </button>
@@ -205,7 +205,7 @@ export default function RestaurantTables() {
                     type="button"
                     onClick={() => handleDelete(table)}
                     disabled={deletingId === table._id}
-                    className="btn-ghost px-2 py-1 text-[12.5px] text-error hover:bg-red-50 disabled:opacity-40"
+                    className="btn-ghost px-2 py-1 text-[12px] text-error hover:bg-red-50 disabled:opacity-40"
                   >
                     <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '17px' }}>delete</span>
                     Delete

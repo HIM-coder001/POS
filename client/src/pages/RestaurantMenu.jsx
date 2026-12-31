@@ -209,8 +209,8 @@ export default function RestaurantMenu() {
     <PageLayout title="Menu" subtitle={`${items.length} items · ${availableCount} available`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[18px] font-extrabold text-on-surface">Restaurant Menu</h1>
-          <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
+          <h1 className="text-[16px] font-extrabold text-on-surface">Restaurant Menu</h1>
+          <p className="mt-0.5 text-[13px] text-on-surface-variant/70">
             Dishes, drinks and prices shown when taking orders.
           </p>
         </div>
@@ -273,10 +273,10 @@ export default function RestaurantMenu() {
               <article key={item._id} className={`card flex flex-col gap-3 p-5 ${available ? '' : 'opacity-75'}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="inline-flex rounded-full bg-tint px-2.5 py-1 text-[12.5px] font-bold text-primary">
+                    <span className="inline-flex rounded-full bg-tint px-2.5 py-1 text-[12px] font-bold text-primary">
                       {item.category || 'General'}
                     </span>
-                    <h2 className="mt-2 truncate text-[15px] font-bold text-ink">{item.name}</h2>
+                    <h2 className="mt-2 truncate text-[14px] font-bold text-ink">{item.name}</h2>
                   </div>
                   <span className={`badge flex-shrink-0 ${available ? 'badge-green' : 'badge-red'}`}>
                     {available ? 'Available' : 'Unavailable'}
@@ -297,12 +297,12 @@ export default function RestaurantMenu() {
                 )}
 
                 <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-                  <p className="font-mono text-[16px] font-extrabold tabular-nums text-primary">{formatKes(item.price)}</p>
+                  <p className="font-mono text-[15px] font-extrabold tabular-nums text-primary">{formatKes(item.price)}</p>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => toggleAvailability(item)}
-                      className="btn-ghost px-2 py-1 text-[12.5px]"
+                      className="btn-ghost px-2 py-1 text-[12px]"
                     >
                       {available ? 'Mark unavailable' : 'Mark available'}
                     </button>
@@ -403,7 +403,7 @@ export default function RestaurantMenu() {
                 type="button"
                 onClick={addRecipeRow}
                 disabled={ingredientsLoading || ingredients.length === 0}
-                className="btn-secondary min-h-9 flex-shrink-0 px-3 py-1.5 text-[12.5px] disabled:opacity-40"
+                className="btn-secondary min-h-9 flex-shrink-0 px-3 py-1.5 text-[12px] disabled:opacity-40"
               >
                 Add ingredient
               </button>
@@ -419,7 +419,7 @@ export default function RestaurantMenu() {
             )}
 
             {form.recipe.length === 0 ? (
-              <p className="mt-3 text-[12.5px] text-muted">
+              <p className="mt-3 text-[12px] text-muted">
                 {ingredientsLoading
                   ? 'Loading inventory ingredients…'
                   : 'No ingredients linked. Stock will not change when this item is sold.'}
@@ -484,7 +484,7 @@ export default function RestaurantMenu() {
             )}
           </div>
 
-          <label className="flex items-center gap-2.5 text-[13.5px] font-medium text-ink">
+          <label className="flex items-center gap-2.5 text-[13px] font-medium text-ink">
             <input
               type="checkbox"
               checked={form.available}

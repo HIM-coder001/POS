@@ -211,8 +211,8 @@ export default function Devices() {
                 <MonitorSmartphone className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-[18px] font-extrabold text-on-surface">Device registry &amp; pairing</h1>
-                <p className="text-[13.5px] text-on-surface-variant/70 mt-0.5">
+                <h1 className="text-[16px] font-extrabold text-on-surface">Device registry &amp; pairing</h1>
+                <p className="text-[13px] text-on-surface-variant/70 mt-0.5">
                   Register every till with its branch, pair this browser to a device and monitor live heartbeats.
                 </p>
               </div>
@@ -257,7 +257,7 @@ export default function Devices() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Link2 className="w-4 h-4 text-primary" aria-hidden="true" />
-                  <p className="text-[13.5px] font-bold text-on-surface">
+                  <p className="text-[13px] font-bold text-on-surface">
                     This browser is paired to {pairedDevice.name}
                   </p>
                   <span className="font-mono text-[13px] text-primary">{pairedDevice.code}</span>
@@ -292,7 +292,7 @@ export default function Devices() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-bold text-on-surface">Registered devices</h2>
+                <h2 className="text-[14px] font-bold text-on-surface">Registered devices</h2>
                 <p className="text-[13px] text-muted">Disabling a device blocks future heartbeats and clears its pairing on the next check-in.</p>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -345,7 +345,7 @@ export default function Devices() {
               </div>
             ) : devices.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[13.5px]">No devices match this view.</p>
+                <p className="text-[13px]">No devices match this view.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -456,7 +456,7 @@ export default function Devices() {
         >
           <div role="dialog" aria-modal="true" aria-label={editDevice ? 'Edit device' : 'Register device'} className="modal-panel max-w-md w-full p-[24px]">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[14px] font-bold text-on-surface">{editDevice ? 'Edit Device' : 'Register Device'}</h3>
+              <h3 className="text-[13px] font-bold text-on-surface">{editDevice ? 'Edit Device' : 'Register Device'}</h3>
               <button type="button" onClick={() => setModalOpen(false)} className="btn-icon" aria-label="Close device modal">
                 <span className="material-symbols-outlined">close</span>
               </button>

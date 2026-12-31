@@ -49,11 +49,11 @@ export default function PaymentMethodBody({
           <div className="space-y-md animate-fade-in">
             <div className="flex items-center gap-sm text-primary mb-sm">
               <span className="material-symbols-outlined">payments</span>
-              <h4 className="font-bold text-[13.5px] uppercase tracking-wide">Cash Sale</h4>
+              <h4 className="font-bold text-[13px] uppercase tracking-wide">Cash Sale</h4>
             </div>
 
             <div className="bg-surface-container p-md rounded-xl text-center">
-              <p className="text-[13.5px] text-on-surface-variant uppercase tracking-wider">Amount to Pay</p>
+              <p className="text-[13px] text-on-surface-variant uppercase tracking-wider">Amount to Pay</p>
               <p className="text-headline-md font-bold text-primary font-mono tabular-nums">{fmt(finalGrandTotal)}</p>
             </div>
 
@@ -70,7 +70,7 @@ export default function PaymentMethodBody({
 
             {Number(cashReceived) > 0 && (
               <div className="bg-surface-container-low p-md rounded-xl flex justify-between items-center border border-outline-variant/30 animate-fade-in">
-                <span className="text-[13.5px] font-semibold text-on-surface-variant">Change Due:</span>
+                <span className="text-[13px] font-semibold text-on-surface-variant">Change Due:</span>
                 <span className="text-title-md font-bold text-success font-mono tabular-nums">
                   {Number(cashReceived) >= finalGrandTotal
                     ? fmt(Number(cashReceived) - finalGrandTotal)
@@ -85,15 +85,15 @@ export default function PaymentMethodBody({
           <div className="space-y-md animate-fade-in">
             <div className="flex items-center gap-sm text-primary mb-sm">
               <span className="material-symbols-outlined">credit_card</span>
-              <h4 className="font-bold text-[13.5px] uppercase tracking-wide">Card Transaction</h4>
+              <h4 className="font-bold text-[13px] uppercase tracking-wide">Card Transaction</h4>
             </div>
 
             <div className="bg-surface-container p-md rounded-xl text-center">
-              <p className="text-[13.5px] text-on-surface-variant uppercase tracking-wider">Amount to Charge Card</p>
+              <p className="text-[13px] text-on-surface-variant uppercase tracking-wider">Amount to Charge Card</p>
               <p className="text-headline-md font-bold text-primary font-mono tabular-nums">{fmt(finalGrandTotal)}</p>
             </div>
 
-            <p className="text-[13.5px] text-on-surface-variant bg-surface-container-low p-md rounded-lg border border-outline-variant/30">
+            <p className="text-[13px] text-on-surface-variant bg-surface-container-low p-md rounded-lg border border-outline-variant/30">
               Please insert or tap the customer's card on the PDQ POS terminal, and confirm that the payment has cleared before clicking complete.
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function PaymentMethodBody({
           <div className="space-y-md animate-fade-in">
             <div className="flex items-center gap-sm text-mpesa-green mb-sm">
               <span className="material-symbols-outlined">smartphone</span>
-              <h4 className="font-bold text-[13.5px] uppercase tracking-wide">M-Pesa STK Push</h4>
+              <h4 className="font-bold text-[13px] uppercase tracking-wide">M-Pesa STK Push</h4>
             </div>
 
             {mpesaStatus === 'waiting' && (
@@ -116,18 +116,18 @@ export default function PaymentMethodBody({
                   </div>
                 </div>
                 <div className="text-center">
-                  <p className="font-bold text-on-surface text-[14px]">Waiting for payment...</p>
-                  <p className="text-[13.5px] text-on-surface-variant mt-1">Check <span className="font-bold font-mono tabular-nums">{mpesaPhone}</span> and enter PIN</p>
+                  <p className="font-bold text-on-surface text-[13px]">Waiting for payment...</p>
+                  <p className="text-[13px] text-on-surface-variant mt-1">Check <span className="font-bold font-mono tabular-nums">{mpesaPhone}</span> and enter PIN</p>
                 </div>
                 <div className="flex items-center gap-sm">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold tabular-nums text-[13.5px]
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold tabular-nums text-[13px]
                     ${mpesaCountdown > 20 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
                     {mpesaCountdown}s
                   </div>
-                  <p className="text-[13.5px] text-on-surface-variant">Expires in <span className="tabular-nums">{mpesaCountdown}</span> seconds</p>
+                  <p className="text-[13px] text-on-surface-variant">Expires in <span className="tabular-nums">{mpesaCountdown}</span> seconds</p>
                 </div>
                 <button onClick={resetMpesaState}
-                  className="text-[13.5px] text-on-surface-variant hover:text-error underline mt-sm">
+                  className="text-[13px] text-on-surface-variant hover:text-error underline mt-sm">
                   Cancel and retry
                 </button>
                 <p className="text-[13px] text-on-surface-variant text-center max-w-[320px] leading-relaxed">
@@ -141,16 +141,16 @@ export default function PaymentMethodBody({
                 <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
                   <span className="material-symbols-outlined icon-fill text-emerald-600 text-4xl">check_circle</span>
                 </div>
-                <p className="font-bold text-emerald-700 text-[14px]">Payment Confirmed!</p>
-                {mpesaRef && <p className="text-[13.5px] font-mono text-on-surface-variant">Ref: {mpesaRef}</p>}
+                <p className="font-bold text-emerald-700 text-[13px]">Payment Confirmed!</p>
+                {mpesaRef && <p className="text-[13px] font-mono text-on-surface-variant">Ref: {mpesaRef}</p>}
                 {mpesaSaleError && (
                   <div className="mt-sm w-full rounded-xl border border-red-200 bg-red-50 p-3 text-center">
-                    <p className="text-[13.5px] text-red-700 font-semibold">{mpesaSaleError}</p>
+                    <p className="text-[13px] text-red-700 font-semibold">{mpesaSaleError}</p>
                     <button
                       type="button"
                       onClick={onRetryMpesaSale}
                       disabled={completingLoading}
-                      className="btn-primary text-[13.5px] py-sm mt-2 disabled:opacity-50"
+                      className="btn-primary text-[13px] py-sm mt-2 disabled:opacity-50"
                     >
                       {completingLoading ? 'Saving sale…' : 'Retry sale completion'}
                     </button>
@@ -164,9 +164,9 @@ export default function PaymentMethodBody({
                 <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
                   <span className="material-symbols-outlined icon-fill text-amber-600 text-4xl">cancel</span>
                 </div>
-                <p className="font-bold text-amber-700 text-[14px]">Cancelled by Customer</p>
-                <p className="text-[13.5px] text-on-surface-variant">The customer did not complete the payment.</p>
-                <button onClick={resetMpesaState} className="btn-secondary text-[13.5px] py-sm mt-sm">Try Again</button>
+                <p className="font-bold text-amber-700 text-[13px]">Cancelled by Customer</p>
+                <p className="text-[13px] text-on-surface-variant">The customer did not complete the payment.</p>
+                <button onClick={resetMpesaState} className="btn-secondary text-[13px] py-sm mt-sm">Try Again</button>
               </div>
             )}
 
@@ -177,10 +177,10 @@ export default function PaymentMethodBody({
                     {mpesaStatus === 'timeout' ? 'timer_off' : 'error'}
                   </span>
                 </div>
-                <p className="font-bold text-red-700 text-[14px]">
+                <p className="font-bold text-red-700 text-[13px]">
                   {mpesaStatus === 'timeout' ? 'Request Timed Out' : 'Payment Failed'}
                 </p>
-                <p className="text-[13.5px] text-on-surface-variant text-center max-w-[220px]">
+                <p className="text-[13px] text-on-surface-variant text-center max-w-[220px]">
                   {mpesaStatus === 'timeout'
                     ? 'No response received in 60 seconds. Please retry.'
                     : 'Payment was not completed. Please retry.'}
@@ -190,14 +190,14 @@ export default function PaymentMethodBody({
                     Stopping checks on this screen does not cancel an STK push already sent by Safaricom. Confirm on the customer’s phone before sending another.
                   </p>
                 )}
-                <button onClick={resetMpesaState} className="btn-secondary text-[13.5px] py-sm mt-sm">Try Again</button>
+                <button onClick={resetMpesaState} className="btn-secondary text-[13px] py-sm mt-sm">Try Again</button>
               </div>
             )}
 
             {!mpesaStatus && (
               <>
                 <div className="bg-surface-container p-md rounded-xl text-center">
-                  <p className="text-[13.5px] text-on-surface-variant uppercase tracking-wider">Amount to Push</p>
+                  <p className="text-[13px] text-on-surface-variant uppercase tracking-wider">Amount to Push</p>
                   <p className="text-headline-md font-bold text-mpesa-green font-mono tabular-nums">{fmt(finalGrandTotal)}</p>
                 </div>
 
@@ -218,7 +218,7 @@ export default function PaymentMethodBody({
                   />
                 </div>
 
-                <p className="text-[13.5px] text-on-surface-variant bg-surface-container-low p-md rounded-lg">
+                <p className="text-[13px] text-on-surface-variant bg-surface-container-low p-md rounded-lg">
                   A prompt will be sent to the customer's phone. The sale completes automatically once they enter their PIN.
                 </p>
 
@@ -241,12 +241,12 @@ export default function PaymentMethodBody({
           <div className="space-y-md animate-fade-in">
             <div className="flex items-center gap-sm text-primary mb-sm">
               <span className="material-symbols-outlined">call_split</span>
-              <h4 className="font-bold text-[13.5px] uppercase tracking-wide">Split Payment Breakdown</h4>
+              <h4 className="font-bold text-[13px] uppercase tracking-wide">Split Payment Breakdown</h4>
             </div>
 
             <div className="grid grid-cols-3 gap-md">
               <div>
-                <label className="text-[13.5px] text-on-surface-variant font-medium block mb-unit">Cash Amount</label>
+                <label className="text-[13px] text-on-surface-variant font-medium block mb-unit">Cash Amount</label>
                 <input
                   type="number"
                   min="0"
@@ -257,7 +257,7 @@ export default function PaymentMethodBody({
                 />
               </div>
               <div>
-                <label className="text-[13.5px] text-on-surface-variant font-medium block mb-unit">Card Amount</label>
+                <label className="text-[13px] text-on-surface-variant font-medium block mb-unit">Card Amount</label>
                 <input
                   type="number"
                   min="0"
@@ -268,7 +268,7 @@ export default function PaymentMethodBody({
                 />
               </div>
               <div>
-                <label className="text-[13.5px] text-on-surface-variant font-medium block mb-unit">M-Pesa Amount</label>
+                <label className="text-[13px] text-on-surface-variant font-medium block mb-unit">M-Pesa Amount</label>
                 <input
                   type="number"
                   min="0"
@@ -284,14 +284,14 @@ export default function PaymentMethodBody({
             {splitMpesa > 0 && (
               <div className="bg-surface-container p-md rounded-xl space-y-sm border border-outline-variant/30 animate-fade-in">
                 <div className="flex justify-between items-center">
-                  <span className="text-[13.5px] font-bold text-mpesa-green uppercase">M-Pesa STK Push ({fmt(splitMpesa)})</span>
+                  <span className="text-[13px] font-bold text-mpesa-green uppercase">M-Pesa STK Push ({fmt(splitMpesa)})</span>
                   {splitMpesaPaid ? (
-                    <span className="text-[13.5px] font-bold text-success flex items-center gap-unit">
-                      <span className="material-symbols-outlined text-[13.5px]">check_circle</span> Paid
+                    <span className="text-[13px] font-bold text-success flex items-center gap-unit">
+                      <span className="material-symbols-outlined text-[13px]">check_circle</span> Paid
                     </span>
                   ) : (
-                    <span className="text-[13.5px] font-bold text-error flex items-center gap-unit">
-                      <span className="material-symbols-outlined text-[13.5px]">pending</span> Pending Push
+                    <span className="text-[13px] font-bold text-error flex items-center gap-unit">
+                      <span className="material-symbols-outlined text-[13px]">pending</span> Pending Push
                     </span>
                   )}
                 </div>
@@ -307,10 +307,10 @@ export default function PaymentMethodBody({
                           </div>
                         </div>
                         <div className="text-center">
-                          <p className="text-[14px] font-bold text-on-surface">Waiting for PIN...</p>
+                          <p className="text-[13px] font-bold text-on-surface">Waiting for PIN...</p>
                           <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Check {splitMpesaPhone}</p>
                         </div>
-                        <div className={`text-[13.5px] font-bold tabular-nums px-[10px] py-[4px] rounded-full ${splitMpesaCountdown > 20 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                        <div className={`text-[13px] font-bold tabular-nums px-[10px] py-[4px] rounded-full ${splitMpesaCountdown > 20 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
                           {splitMpesaCountdown}s
                         </div>
                         <button onClick={handleSplitMpesaCancel}
@@ -329,7 +329,7 @@ export default function PaymentMethodBody({
                           <span className="material-symbols-outlined icon-fill text-red-500" style={{fontSize:'18px'}}>
                             {splitMpesaStatus === 'cancelled' ? 'cancel' : 'error'}
                           </span>
-                          <span className="text-[13.5px] font-semibold text-red-700">
+                          <span className="text-[13px] font-semibold text-red-700">
                             {splitMpesaStatus === 'cancelled' ? 'Cancelled by customer' : splitMpesaStatus === 'timeout' ? 'Timed out' : 'Payment failed'}
                           </span>
                         </div>
@@ -357,10 +357,10 @@ export default function PaymentMethodBody({
                           type="button"
                           onClick={handleSplitMpesa}
                           disabled={splitMpesaLoading || !splitMpesaPhone || splitMpesaStatus === 'waiting'}
-                          className="px-lg h-10 bg-mpesa-green hover:brightness-110 text-white rounded-xl font-bold flex items-center justify-center disabled:opacity-50 text-[13.5px] flex-shrink-0"
+                          className="px-lg h-10 bg-mpesa-green hover:brightness-110 text-white rounded-xl font-bold flex items-center justify-center disabled:opacity-50 text-[13px] flex-shrink-0"
                         >
                           {splitMpesaLoading
-                            ? <span className="material-symbols-outlined animate-spin text-[13.5px]">progress_activity</span>
+                            ? <span className="material-symbols-outlined animate-spin text-[13px]">progress_activity</span>
                             : 'Send Push'}
                         </button>
                       </div>
@@ -370,7 +370,7 @@ export default function PaymentMethodBody({
                   <div className="flex items-center gap-[8px] p-[10px] bg-emerald-50 border border-emerald-200/60 rounded-xl animate-fade-in">
                     <span className="material-symbols-outlined icon-fill text-emerald-600" style={{fontSize:'18px'}}>check_circle</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13.5px] font-bold text-emerald-700">Payment Confirmed</p>
+                      <p className="text-[13px] font-bold text-emerald-700">Payment Confirmed</p>
                       {splitMpesaRef && <p className="text-[13px] font-mono tabular-nums text-emerald-600/70 truncate">Ref: {splitMpesaRef}</p>}
                     </div>
                   </div>
@@ -378,18 +378,18 @@ export default function PaymentMethodBody({
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-md border-t border-outline-variant/30 text-[13.5px] font-semibold">
+            <div className="flex justify-between items-center pt-md border-t border-outline-variant/30 text-[13px] font-semibold">
               <span className="text-on-surface-variant">
                 Paid: <span className="font-mono tabular-nums font-bold text-on-surface">{fmt(Number(splitCash) + Number(splitCard) + Number(splitMpesa))}</span>
               </span>
               {Math.abs(finalGrandTotal - (Number(splitCash) + Number(splitCard) + Number(splitMpesa))) > 0.05 ? (
                 <span className="text-error font-bold flex items-center gap-unit">
-                  <span className="material-symbols-outlined text-[13.5px]">warning</span>
+                  <span className="material-symbols-outlined text-[13px]">warning</span>
                   Remaining: <span className="font-mono tabular-nums">{fmt(finalGrandTotal - (Number(splitCash) + Number(splitCard) + Number(splitMpesa)))}</span>
                 </span>
               ) : (
                 <span className="text-success font-bold flex items-center gap-unit">
-                  <span className="material-symbols-outlined text-[13.5px]">check_circle</span> Balanced & Ready
+                  <span className="material-symbols-outlined text-[13px]">check_circle</span> Balanced & Ready
                 </span>
               )}
             </div>
@@ -400,16 +400,16 @@ export default function PaymentMethodBody({
           <div className="space-y-md animate-fade-in" data-testid="credit-sale-panel">
             <div className="flex items-center gap-sm text-primary mb-sm">
               <span className="material-symbols-outlined">account_balance_wallet</span>
-              <h4 className="font-bold text-[13.5px] uppercase tracking-wide">Charge to Wholesale Account</h4>
+              <h4 className="font-bold text-[13px] uppercase tracking-wide">Charge to Wholesale Account</h4>
             </div>
 
             <div className="bg-surface-container p-md rounded-xl text-center">
-              <p className="text-[13.5px] text-on-surface-variant uppercase tracking-wider">Amount to Charge Account</p>
+              <p className="text-[13px] text-on-surface-variant uppercase tracking-wider">Amount to Charge Account</p>
               <p className="text-headline-md font-bold text-primary font-mono tabular-nums">{fmt(finalGrandTotal)}</p>
             </div>
 
             {selectedCustomer ? (
-              <div className="bg-surface-container-low p-md rounded-xl space-y-sm border border-outline-variant/30 text-[13.5px]">
+              <div className="bg-surface-container-low p-md rounded-xl space-y-sm border border-outline-variant/30 text-[13px]">
                 <div className="flex justify-between gap-3">
                   <span className="text-on-surface-variant">Account</span>
                   <span className="font-bold text-on-surface">{selectedCustomer.name}</span>
@@ -436,17 +436,17 @@ export default function PaymentMethodBody({
                 )}
               </div>
             ) : (
-              <p className="text-[13.5px] text-on-surface-variant bg-surface-container-low p-md rounded-lg border border-outline-variant/30">
+              <p className="text-[13px] text-on-surface-variant bg-surface-container-low p-md rounded-lg border border-outline-variant/30">
                 Select a wholesale customer in the customer section to charge this sale to their credit account.
               </p>
             )}
 
             {creditIssue ? (
-              <div role="alert" className="bg-red-50 border border-red-200 p-md rounded-xl text-[13.5px] font-semibold text-red-700">
+              <div role="alert" className="bg-red-50 border border-red-200 p-md rounded-xl text-[13px] font-semibold text-red-700">
                 {creditIssue}
               </div>
             ) : (
-              <p className="text-[13.5px] text-emerald-700 bg-emerald-50 border border-emerald-200 p-md rounded-xl">
+              <p className="text-[13px] text-emerald-700 bg-emerald-50 border border-emerald-200 p-md rounded-xl">
                 This sale will be added to {selectedCustomer?.name}&apos;s credit balance.
               </p>
             )}

@@ -244,7 +244,7 @@ export default function Plans() {
                 <span className="material-symbols-outlined mt-[2px] text-primary">schedule</span>
                 <div>
                   <p className="font-bold">Try Duka free for {TRIAL_DAYS} days</p>
-                  <p className="text-[13.5px] text-on-surface-variant">
+                  <p className="text-[13px] text-on-surface-variant">
                     Pick a plan below and start a {TRIAL_DAYS}-day free trial. After the trial ends, choose a plan and pay to keep access.
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export default function Plans() {
                   <p className="font-bold">
                     {trialUsed ? `Your ${TRIAL_DAYS}-day free trial has ended` : 'Subscription required'}
                   </p>
-                  <p className="text-[13.5px]">
+                  <p className="text-[13px]">
                     {trialUsed
                       ? 'Choose a plan and pay to continue using your workspace.'
                       : 'Your access is locked until a plan is paid and activated.'}
@@ -278,7 +278,7 @@ export default function Plans() {
                 <p className="font-bold">
                   Free trial active — {trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left
                 </p>
-                <p className="text-[13.5px]">
+                <p className="text-[13px]">
                   You&apos;re on the {PLAN_DEFINITIONS[currentPlanKey]?.name || selectedPlan.name} trial until {trialEndLabel}.
                   Choose a plan and pay before then to keep access.
                 </p>
@@ -310,7 +310,7 @@ export default function Plans() {
                     : 'bg-surface-container text-on-surface-variant hover:bg-primary hover:text-on-primary'
                 }`}
               >
-                Yearly <span className="text-[13.5px] ml-xs opacity-80">Save 2 months</span>
+                Yearly <span className="text-[13px] ml-xs opacity-80">Save 2 months</span>
               </button>
             </div>
 
@@ -335,7 +335,7 @@ export default function Plans() {
                     <div className="flex items-center justify-between gap-sm">
                       <h3 className="text-title-md font-bold text-on-surface">{plan.name}</h3>
                       {isCurrent && (
-                        <span className="text-[13.5px] font-bold text-primary">
+                        <span className="text-[13px] font-bold text-primary">
                           {trialActive ? 'Trial' : 'Current'}
                         </span>
                       )}
@@ -389,11 +389,11 @@ export default function Plans() {
 
           <div className="card p-xl space-y-lg">
             <div>
-              <p className="text-[13.5px] uppercase tracking-[0.18em] text-on-surface-variant/60 font-bold">Payment</p>
+              <p className="text-[13px] uppercase tracking-[0.18em] text-on-surface-variant/60 font-bold">Payment</p>
               <h3 className="text-title-lg font-black text-on-surface mt-xs">
                 Pay to activate {selectedPlan.name}
               </h3>
-              <p className="text-[13.5px] text-on-surface-variant mt-xs">
+              <p className="text-[13px] text-on-surface-variant mt-xs">
                 Payment goes through your configured M-Pesa business account and then the selected plan is activated immediately after confirmation.
               </p>
             </div>
@@ -401,7 +401,7 @@ export default function Plans() {
             {trialEligible && (
               <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-lg space-y-sm">
                 <p className="font-bold text-on-surface">Try {selectedPlan.name} free for {TRIAL_DAYS} days</p>
-                <p className="text-[13.5px] text-on-surface-variant">
+                <p className="text-[13px] text-on-surface-variant">
                   No payment today. Start your free trial now and pay before it ends to keep your workspace active.
                 </p>
                 <button
@@ -416,19 +416,19 @@ export default function Plans() {
             )}
 
             <div className="rounded-2xl bg-surface-container-low p-lg space-y-sm">
-              <div className="flex justify-between text-[13.5px]">
+              <div className="flex justify-between text-[13px]">
                 <span className="text-on-surface-variant">Plan</span>
                 <span className="font-semibold text-on-surface">{selectedPlan.name}</span>
               </div>
-              <div className="flex justify-between text-[13.5px]">
+              <div className="flex justify-between text-[13px]">
                 <span className="text-on-surface-variant">Billing</span>
                 <span className="font-semibold text-on-surface capitalize">{effectiveBillingCycle}</span>
               </div>
-              <div className="flex justify-between text-[13.5px]">
+              <div className="flex justify-between text-[13px]">
                 <span className="text-on-surface-variant">Amount</span>
                 <span className="font-semibold tabular-nums text-primary">KES {paymentAmount.toLocaleString('en-KE')}</span>
               </div>
-              <div className="flex justify-between text-[13.5px]">
+              <div className="flex justify-between text-[13px]">
                 <span className="text-on-surface-variant">Current</span>
                 <span className="font-semibold text-on-surface capitalize">
                   {paidActive ? 'active' : trialActive ? 'free trial' : currentStatus}
@@ -436,7 +436,7 @@ export default function Plans() {
                 </span>
               </div>
               {trialActive && (
-                <div className="flex justify-between text-[13.5px]">
+                <div className="flex justify-between text-[13px]">
                   <span className="text-on-surface-variant">Trial ends</span>
                   <span className="font-semibold text-on-surface">{trialEndLabel}</span>
                 </div>
@@ -461,13 +461,13 @@ export default function Plans() {
                   <span className="material-symbols-outlined">smartphone</span>
                   <p className="font-bold">Waiting for payment confirmation</p>
                 </div>
-                <p className="text-[13.5px] text-emerald-800">
+                <p className="text-[13px] text-emerald-800">
                   Check {phoneNumber} and enter your PIN. The request expires in <span className="tabular-nums">{countdown}</span>s.
                 </p>
                 <div className="flex items-center gap-sm">
-                  <button onClick={handleCancelPayment} className="btn-secondary text-[13.5px] py-sm">Cancel</button>
+                  <button onClick={handleCancelPayment} className="btn-secondary text-[13px] py-sm">Cancel</button>
                 </div>
-                <p className="text-[13.5px] text-on-surface-variant leading-relaxed">
+                <p className="text-[13px] text-on-surface-variant leading-relaxed">
                   Stopping checks on this screen does not cancel an STK push already sent by Safaricom. Confirm on the customer’s phone before sending another.
                 </p>
               </div>
@@ -476,21 +476,21 @@ export default function Plans() {
             {paymentState === 'success' && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-lg">
                 <p className="font-bold text-emerald-700">Plan activated successfully</p>
-                <p className="text-[13.5px] text-emerald-800 mt-xs">{message}</p>
+                <p className="text-[13px] text-emerald-800 mt-xs">{message}</p>
               </div>
             )}
 
             {(paymentState === 'failed' || paymentState === 'cancelled' || paymentState === 'timeout') && (
               <div className="rounded-2xl border border-red-200 bg-red-50 p-lg">
                 <p className="font-bold text-red-700 capitalize">{paymentState}</p>
-                <p className="text-[13.5px] text-red-800 mt-xs">{message}</p>
+                <p className="text-[13px] text-red-800 mt-xs">{message}</p>
               </div>
             )}
 
             {currentPaymentStatus === 'pending' && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-lg">
                 <p className="font-bold text-amber-800">Pending payment on the last selected plan</p>
-                <p className="text-[13.5px] text-amber-900 mt-xs">Complete the payment prompt or retry if it timed out.</p>
+                <p className="text-[13px] text-amber-900 mt-xs">Complete the payment prompt or retry if it timed out.</p>
               </div>
             )}
 
@@ -504,13 +504,13 @@ export default function Plans() {
             </button>
 
             {!isAdmin && (
-              <p className="text-[13.5px] text-on-surface-variant">
+              <p className="text-[13px] text-on-surface-variant">
                 Only admins can change plans or send payment prompts.
               </p>
             )}
 
             {loaded && (
-              <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-lg text-[13.5px] text-on-surface-variant">
+              <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-lg text-[13px] text-on-surface-variant">
                 <p className="font-bold text-on-surface mb-xs">Why these limits matter</p>
                 <p>
                   Starter is for small shops, Professional adds M-Pesa and growth features, and Enterprise removes the seat and product ceilings.

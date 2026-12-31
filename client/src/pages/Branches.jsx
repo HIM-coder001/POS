@@ -156,8 +156,8 @@ export default function Branches() {
                 <Building2 className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-[18px] font-extrabold text-on-surface">Multi-branch network</h1>
-                <p className="text-[13.5px] text-on-surface-variant/70 mt-0.5">
+                <h1 className="text-[16px] font-extrabold text-on-surface">Multi-branch network</h1>
+                <p className="text-[13px] text-on-surface-variant/70 mt-0.5">
                   Each branch keeps its own sales, stock, staff and paired devices under one business subscription.
                 </p>
               </div>
@@ -188,7 +188,7 @@ export default function Branches() {
             </div>
             <div className="card p-4" data-testid="branches-kpi-current">
               <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Current branch</p>
-              <p className="text-[13.5px] font-extrabold text-on-surface mt-2 break-words">{meta.currentBranch || '—'}</p>
+              <p className="text-[13px] font-extrabold text-on-surface mt-2 break-words">{meta.currentBranch || '—'}</p>
             </div>
             <div className="card p-4" data-testid="branches-kpi-managed">
               <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Branches visible</p>
@@ -212,7 +212,7 @@ export default function Branches() {
           <section className="card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-line/70 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-bold text-on-surface">Branch directory</h2>
+                <h2 className="text-[14px] font-bold text-on-surface">Branch directory</h2>
                 <p className="text-[13px] text-muted">Branch names are permanent once created; location and phone can be updated.</p>
               </div>
               <button
@@ -233,7 +233,7 @@ export default function Branches() {
               </div>
             ) : branches.length === 0 ? (
               <div className="p-10 text-center text-muted">
-                <p className="text-[13.5px]">No branches found.</p>
+                <p className="text-[13px]">No branches found.</p>
               </div>
             ) : (
               <div className="divide-y divide-line/70">
@@ -249,7 +249,7 @@ export default function Branches() {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-[13.5px] font-bold text-on-surface truncate">{branch.name}</p>
+                          <p className="text-[13px] font-bold text-on-surface truncate">{branch.name}</p>
                           {branch.isMain && (
                             <span className="badge badge-blue">Main</span>
                           )}
@@ -342,7 +342,7 @@ export default function Branches() {
         >
           <div role="dialog" aria-modal="true" aria-label={editBranch ? 'Edit branch' : 'Add branch'} className="modal-panel max-w-md w-full p-[24px]">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[14px] font-bold text-on-surface">{editBranch ? 'Edit Branch' : 'Add Branch'}</h3>
+              <h3 className="text-[13px] font-bold text-on-surface">{editBranch ? 'Edit Branch' : 'Add Branch'}</h3>
               <button type="button" onClick={() => setModalOpen(false)} className="btn-icon" aria-label="Close branch modal">
                 <span className="material-symbols-outlined">close</span>
               </button>

@@ -20,7 +20,7 @@ function SectionCard({ title, hint, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-        <h2 className="text-[14px] font-bold text-ink">{title}</h2>
+        <h2 className="text-[13px] font-bold text-ink">{title}</h2>
         {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
       </div>
       {children}
@@ -262,7 +262,7 @@ export default function Variants() {
     <PageLayout title="Variants & Sizes" subtitle="Size, colour and style variants with their own SKU, barcode, price and stock">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Variants &amp; Sizes</h1>
+          <h1 className="text-[17px] font-extrabold tracking-tight text-ink">Variants &amp; Sizes</h1>
           <p className="mt-1 text-[13px] text-muted">Create sellable variants for products and keep variant stock in sync with the catalogue.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -344,7 +344,7 @@ export default function Variants() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-[13px]">
-              <thead className="border-b border-line text-[12.5px] uppercase tracking-wide text-muted">
+              <thead className="border-b border-line text-[12px] uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-5 py-2.5 font-bold">Variant</th>
                   <th className="px-5 py-2.5 font-bold">Codes</th>

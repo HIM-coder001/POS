@@ -72,7 +72,7 @@ const RuleRow = ({ icon, label, description, checked, onChange }) => (
       </div>
       <div>
         <p className="text-[13px] font-semibold text-on-surface leading-none">{label}</p>
-        <p className="text-[13.5px] text-on-surface-variant/60 mt-[4px] leading-snug max-w-lg">{description}</p>
+        <p className="text-[13px] text-on-surface-variant/60 mt-[4px] leading-snug max-w-lg">{description}</p>
       </div>
     </div>
     <Toggle checked={checked} onChange={onChange} />
@@ -85,7 +85,7 @@ const SectionCard = ({ icon, title, subtitle, children }) => (
       <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: '18px' }}>{icon}</span>
       <div>
         <h2 className="text-base font-bold tracking-[-0.01em] text-on-surface">{title}</h2>
-        {subtitle && <p className="text-[13.5px] text-on-surface-variant mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-[13px] text-on-surface-variant mt-1">{subtitle}</p>}
       </div>
     </div>
     <div className="p-4 sm:p-6">{children}</div>
@@ -129,8 +129,8 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
       {/* Header row */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-[14px] font-bold text-on-surface">Roles & Permissions</h2>
-          <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px]">Configure what each role can see and do. Changes apply to all users with that role.</p>
+          <h2 className="text-[13px] font-bold text-on-surface">Roles & Permissions</h2>
+          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Configure what each role can see and do. Changes apply to all users with that role.</p>
         </div>
         <button
           type="button"
@@ -157,21 +157,21 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
               </div>
               {/* Name + desc */}
               <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-bold text-on-surface">{meta.label}</p>
-                <p className="text-[13px] text-on-surface-variant/55 mt-[1px] sm:text-[13.5px]">{meta.desc}</p>
+                <p className="text-[13px] font-bold text-on-surface">{meta.label}</p>
+                <p className="text-[13px] text-on-surface-variant/55 mt-[1px] sm:text-[13px]">{meta.desc}</p>
               </div>
               {/* Stats */}
               <div className="flex w-full items-center justify-between gap-[10px] pl-[54px] sm:w-auto sm:flex-shrink-0 sm:justify-start sm:gap-[16px] sm:pl-0">
-                <span className="text-[12.5px] text-on-surface-variant/60 sm:text-[13.5px]">
+                <span className="text-[12px] text-on-surface-variant/60 sm:text-[13px]">
                   <span className="font-bold text-on-surface">{count}</span> user{count !== 1 ? 's' : ''}
                 </span>
-                <span className="text-[12.5px] text-on-surface-variant/60 sm:text-[13.5px]">
+                <span className="text-[12px] text-on-surface-variant/60 sm:text-[13px]">
                   <span className="font-bold text-on-surface">{permCount}</span> perm{permCount !== 1 ? 's' : ''}
                 </span>
                 {roleKey !== 'admin' && (
                   <button
                     onClick={() => setEditingRole(editingRole === roleKey ? null : roleKey)}
-                    className={`flex items-center gap-[5px] text-[13px] font-semibold px-[10px] py-[6px] rounded-lg border transition-all sm:text-[13.5px] sm:px-[12px]
+                    className={`flex items-center gap-[5px] text-[13px] font-semibold px-[10px] py-[6px] rounded-lg border transition-all sm:text-[13px] sm:px-[12px]
                       ${editingRole === roleKey ? 'bg-primary text-on-primary border-primary' : 'border-black/[0.10] text-on-surface hover:bg-surface-container-low'}`}>
                     <span className="material-symbols-outlined" style={{fontSize: '16px'}}>
                       {editingRole === roleKey ? 'expand_less' : 'edit'}
@@ -196,7 +196,7 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
               <span className={`material-symbols-outlined icon-fill ${ROLE_META[editingRole].iconColor}`} style={{fontSize:'16px'}}>{ROLE_META[editingRole].icon}</span>
             </div>
             <div>
-              <p className="text-[13.5px] font-bold text-on-surface">{ROLE_META[editingRole].label} Permissions</p>
+              <p className="text-[13px] font-bold text-on-surface">{ROLE_META[editingRole].label} Permissions</p>
               <p className="text-[13px] text-on-surface-variant/55">Check to grant, uncheck to revoke. Save permissions to apply them across the team.</p>
             </div>
           </div>
@@ -217,7 +217,7 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
                           onChange={() => togglePerm(editingRole, p.key)}
                           className="w-[15px] h-[15px] rounded accent-primary cursor-pointer flex-shrink-0"
                         />
-                        <span className={`text-[14px] ${checked ? 'text-on-surface font-medium' : 'text-on-surface-variant/60'}`}>
+                        <span className={`text-[13px] ${checked ? 'text-on-surface font-medium' : 'text-on-surface-variant/60'}`}>
                           {p.label}
                         </span>
                       </label>
@@ -234,11 +234,11 @@ function RolesSection({ users, fetchUsers, rolePermissions, onSaveRolePermission
             </p>
             <div className="flex gap-[8px]">
               <button onClick={() => setPerms(p => ({...p, [editingRole]: []}))}
-                className="text-[13.5px] text-on-surface-variant/60 hover:text-error px-[10px] py-[5px] rounded-lg hover:bg-red-50">
+                className="text-[13px] text-on-surface-variant/60 hover:text-error px-[10px] py-[5px] rounded-lg hover:bg-red-50">
                 Clear all
               </button>
               <button onClick={() => setPerms(p => ({...p, [editingRole]: ROLE_DEFAULTS[editingRole]}))}
-                className="btn-secondary text-[13.5px] py-[5px] px-[12px]">
+                className="btn-secondary text-[13px] py-[5px] px-[12px]">
                 Reset to default
               </button>
             </div>
@@ -624,8 +624,8 @@ export default function Settings() {
           {/* Settings nav */}
           <div className="w-full lg:w-[220px] flex-shrink-0 lg:sticky lg:top-[76px] lg:self-start">
             <div className="hidden lg:block mb-3">
-              <h1 className="text-[15px] font-extrabold tracking-tight text-on-surface">Settings</h1>
-              <p className="text-[12.5px] text-on-surface-variant/70 mt-0.5">Business, team and checkout preferences.</p>
+              <h1 className="text-[14px] font-extrabold tracking-tight text-on-surface">Settings</h1>
+              <p className="text-[12px] text-on-surface-variant/70 mt-0.5">Business, team and checkout preferences.</p>
             </div>
             <div className="card overflow-hidden">
               <nav className="flex lg:block overflow-x-auto no-scrollbar p-1.5" aria-label="Settings sections">
@@ -699,7 +699,7 @@ export default function Settings() {
                     </div>
                     <div className="flex items-start justify-between gap-4 py-3 border-t border-line/70">
                       <div><p className="text-[13px] font-semibold text-on-surface">VAT Enabled</p>
-                        <p className="text-[12.5px] text-on-surface-variant/60 mt-0.5">Enable or disable VAT charging for this organisation.</p></div>
+                        <p className="text-[12px] text-on-surface-variant/60 mt-0.5">Enable or disable VAT charging for this organisation.</p></div>
                       <Toggle checked={biz.vatEnabled} onChange={v => sb('vatEnabled', v)} />
                     </div>
                     {biz.vatEnabled && <div className="w-40"><label className="label">VAT Rate (%)</label>
@@ -758,7 +758,7 @@ export default function Settings() {
                           <div key={module.key} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5 bg-surface-low">
                             <div>
                               <p className="text-[13px] font-semibold text-on-surface">{module.label}</p>
-                              <p className="text-[12.5px] text-muted">{module.description}</p>
+                              <p className="text-[12px] text-muted">{module.description}</p>
                             </div>
                             <span className="badge badge-green flex-shrink-0">Core</span>
                           </div>
@@ -789,7 +789,7 @@ export default function Settings() {
                               />
                               <span>
                                 <span className="block text-[13px] font-semibold text-on-surface">{module.label}</span>
-                                <span className="block text-[12.5px] text-muted">{module.description}</span>
+                                <span className="block text-[12px] text-muted">{module.description}</span>
                               </span>
                             </label>
                           );
@@ -819,7 +819,7 @@ export default function Settings() {
                             : <span className="material-symbols-outlined text-on-surface-variant/40 text-3xl">image</span>}
                         </div>
                         <div className="space-y-[8px]">
-                          <label className={`btn-secondary cursor-pointer text-[13.5px] py-[7px] ${biz.logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+                          <label className={`btn-secondary cursor-pointer text-[13px] py-[7px] ${biz.logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
                             <span className="material-symbols-outlined" style={{fontSize:'16px'}}>upload</span>
                             {biz.logoUploading ? 'Uploading…' : 'Upload Logo'}
                             <input type="file" accept="image/*" className="hidden"
@@ -847,7 +847,7 @@ export default function Settings() {
                               }} />
                           </label>
                           {biz.logoUrl && !biz.logoUploading && (
-                            <button onClick={() => sb('logoUrl', '')} className="text-[13.5px] text-error hover:underline block">Remove logo</button>
+                            <button onClick={() => sb('logoUrl', '')} className="text-[13px] text-error hover:underline block">Remove logo</button>
                           )}
                           <p className="text-[13px] text-on-surface-variant/50">PNG or JPG · Max 5MB · Hosted on Cloudinary</p>
                         </div>
@@ -867,7 +867,7 @@ export default function Settings() {
                       {/* ── Brand Colour ── */}
                       <div>
                         <label className="label">Brand Colour</label>
-                      <p className="text-[13.5px] text-on-surface-variant/60 mb-[14px]">
+                      <p className="text-[13px] text-on-surface-variant/60 mb-[14px]">
                         Changes apply instantly and save automatically across the entire interface — buttons, nav, highlights and more.
                       </p>
 
@@ -879,7 +879,7 @@ export default function Settings() {
                             <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center flex-shrink-0">
                               <span className="material-symbols-outlined text-on-primary icon-fill" style={{fontSize: '16px'}}>storefront</span>
                             </div>
-                            <span className="truncate text-on-primary font-bold text-[14px]">{biz.name || 'Your Business'}</span>
+                            <span className="truncate text-on-primary font-bold text-[13px]">{biz.name || 'Your Business'}</span>
                           </div>
                           <div className="flex flex-shrink-0 items-center gap-[6px]">
                             <div className="h-[28px] px-[10px] rounded-lg bg-white/20 flex items-center">
@@ -892,7 +892,7 @@ export default function Settings() {
                         </div>
                         <div className="px-[16px] py-[12px] bg-surface-container-low flex items-center gap-[8px]">
                           <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ background: biz.brandColor }} />
-                          <span className="text-[13.5px] text-on-surface-variant/70">{resolveColorName(biz.brandColor, COLOR_PRESETS)}</span>
+                          <span className="text-[13px] text-on-surface-variant/70">{resolveColorName(biz.brandColor, COLOR_PRESETS)}</span>
                         </div>
                       </div>
 
@@ -943,7 +943,7 @@ export default function Settings() {
                           </label>
                           {/* Hex text input */}
                           <div className="relative min-w-0 flex-1 basis-[132px] max-w-[160px]">
-                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13.5px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
+                            <span className="absolute left-[12px] top-1/2 -translate-y-1/2 text-[13px] text-on-surface-variant/50 font-mono tabular-nums font-bold">#</span>
                             <input
                               value={hexInput}
                               aria-label="Brand colour hex code"
@@ -955,7 +955,7 @@ export default function Settings() {
                               onBlur={() => {
                                 if (hexInput.length !== 6) setHexInput(biz.brandColor.replace('#', ''));
                               }}
-                              className="input pl-[28px] font-mono tabular-nums text-[14px] uppercase"
+                              className="input pl-[28px] font-mono tabular-nums text-[13px] uppercase"
                               placeholder="087F5B"
                               maxLength={6}
                             />
@@ -963,7 +963,7 @@ export default function Settings() {
                           <button
                             type="button"
                             onClick={() => applyBrandColor('#087F5B', 'Duka Emerald')}
-                            className="btn-secondary flex-shrink-0 text-[13.5px] py-[7px] px-[12px]">
+                            className="btn-secondary flex-shrink-0 text-[13px] py-[7px] px-[12px]">
                             Reset
                           </button>
                         </div>
@@ -991,8 +991,8 @@ export default function Settings() {
                             {loc.isCurrent && <span className="badge badge-green">Current</span>}
                             {loc.isActive === false && <span className="badge badge-gray">Disabled</span>}
                           </div>
-                          <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px]">{loc.address || 'No location recorded'}</p>
-                          {loc.phone && <p className="text-[13.5px] text-on-surface-variant/50">{loc.phone}</p>}
+                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">{loc.address || 'No location recorded'}</p>
+                          {loc.phone && <p className="text-[13px] text-on-surface-variant/50">{loc.phone}</p>}
                         </div>
                         <div className="flex gap-[6px] ">
                           <button onClick={() => { setEditLoc(loc); setLocForm({name:loc.name,address:loc.address,phone:loc.phone}); setShowLocModal(true); }}
@@ -1008,7 +1008,7 @@ export default function Settings() {
                       </div>
                     ))}
                     {!locations.length && (
-                      <p className="text-center text-[13.5px] text-on-surface-variant/60 py-[16px]">No branches yet.</p>
+                      <p className="text-center text-[13px] text-on-surface-variant/60 py-[16px]">No branches yet.</p>
                     )}
                     <button
                       onClick={() => { setEditLoc(null); setLocForm({name:'',address:'',phone:''}); setShowLocModal(true); }}
@@ -1033,7 +1033,7 @@ export default function Settings() {
                     )) : users.map(u => (
                       <div key={u._id} className={`flex items-center gap-[14px] p-[14px] rounded-xl border group transition-colors
                         ${u.isActive ? 'border-black/[0.06] hover:bg-black/[0.02]' : 'border-red-100 bg-red-50/40'}`}>
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[14px] flex-shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-brand-dark flex items-center justify-center text-on-primary font-bold text-[13px] flex-shrink-0">
                           {u.name[0]?.toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -1042,7 +1042,7 @@ export default function Settings() {
                             <span className={`badge ${ROLE_META[u.role]?.badge || 'badge-green'}`}>{ROLE_META[u.role]?.label || u.role}</span>
                             {!u.isActive && <span className="badge badge-gray">Inactive</span>}
                           </div>
-                          <p className="text-[13.5px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
+                          <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">{u.email} · {u.branch}</p>
                         </div>
                         <div className="flex gap-[6px] ">
                           <button onClick={() => openEditUser(u)} aria-label={`Edit ${u.name}`} className="btn-icon">
@@ -1070,7 +1070,7 @@ export default function Settings() {
                     {!usersLoading && !users.length && (
                       <div className="text-center py-[32px] text-on-surface-variant/50">
                         <span className="material-symbols-outlined text-4xl block mb-[8px]">group</span>
-                        <p className="text-[14px]">No users yet. Add your first team member.</p>
+                        <p className="text-[13px]">No users yet. Add your first team member.</p>
                       </div>
                     )}
                     <button onClick={openAddUser} className="btn-primary justify-center w-full py-[10px]">
@@ -1099,7 +1099,7 @@ export default function Settings() {
                       <div key={acc.id} className="flex items-center gap-3 p-3 rounded-xl border border-line/70 hover:bg-black/[0.02] group">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0
                           ${acc.type==='mpesa'?'bg-emerald-50':acc.type==='cash'?'bg-blue-50':'bg-violet-50'}`}>
-                          <span className={`material-symbols-outlined icon-fill text-[16px]
+                          <span className={`material-symbols-outlined icon-fill text-[15px]
                             ${acc.type==='mpesa'?'text-emerald-600':acc.type==='cash'?'text-blue-600':'text-violet-600'}`}>
                             {acc.type==='mpesa'?'phone_android':acc.type==='cash'?'payments':'credit_card'}
                           </span>
@@ -1109,7 +1109,7 @@ export default function Settings() {
                             <p className="text-[13px] font-semibold text-on-surface truncate">{acc.name}</p>
                             {acc.isDefault && <span className="badge badge-blue">Default</span>}
                           </div>
-                          <p className="text-[12.5px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
+                          <p className="text-[12px] text-on-surface-variant/60 mt-[1px] capitalize">{acc.type}{acc.number ? ` · ${acc.number}` : ''}</p>
                         </div>
                         <div className="flex items-center gap-1.5">
                           {!acc.isDefault && <button type="button" onClick={() => setPaymentAccounts(pa => pa.map(a => ({...a, isDefault: a.id===acc.id})))}
@@ -1147,7 +1147,7 @@ export default function Settings() {
                           </div>
                           <div className="flex-1">
                             <p className="text-[13px] font-semibold text-on-surface">{gw.label}</p>
-                            <p className="text-[13.5px] text-on-surface-variant/60 mt-[1px]">
+                            <p className="text-[13px] text-on-surface-variant/60 mt-[1px]">
                               {gatewayEnabled[gw.key] ? 'Active at checkout' : 'Disabled'}
                             </p>
                           </div>
@@ -1177,7 +1177,7 @@ export default function Settings() {
                       <div><label className="label">Footer / Thank You Message</label>
                         <textarea rows={3} value={biz.receiptFooter} onChange={e => sb('receiptFooter', e.target.value)} className="input resize-none" /></div>
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
-                        <div><p className="text-[14px] font-semibold text-on-surface">Show Logo on Receipt</p>
+                        <div><p className="text-[13px] font-semibold text-on-surface">Show Logo on Receipt</p>
                           <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Requires a logo to be uploaded in Branding.</p></div>
                         <Toggle checked={biz.receiptShowLogo} onChange={v => sb('receiptShowLogo', v)} />
                       </div>
@@ -1217,7 +1217,7 @@ export default function Settings() {
                       {/* Show Tax Breakdown */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[14px] font-semibold text-on-surface">Show Tax Breakdown</p>
+                          <p className="text-[13px] font-semibold text-on-surface">Show Tax Breakdown</p>
                           <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Display net amount and VAT as separate line items.</p>
                         </div>
                         <Toggle checked={!!biz.receiptShowTaxBreakdown} onChange={v => sb('receiptShowTaxBreakdown', v)} />
@@ -1226,7 +1226,7 @@ export default function Settings() {
                       {/* Show Served By */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[14px] font-semibold text-on-surface">Show Served By</p>
+                          <p className="text-[13px] font-semibold text-on-surface">Show Served By</p>
                           <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Display the cashier's name on the receipt.</p>
                         </div>
                         <Toggle checked={biz.receiptShowServedBy !== false} onChange={v => sb('receiptShowServedBy', v)} />
@@ -1235,7 +1235,7 @@ export default function Settings() {
                       {/* Show Date & Time */}
                       <div className="flex items-center justify-between py-[12px] border-t border-black/[0.05]">
                         <div>
-                          <p className="text-[14px] font-semibold text-on-surface">Show Date &amp; Time</p>
+                          <p className="text-[13px] font-semibold text-on-surface">Show Date &amp; Time</p>
                           <p className="text-[13px] text-on-surface-variant/60 mt-[2px]">Display the sale timestamp on the receipt.</p>
                         </div>
                         <Toggle checked={biz.receiptShowDateTime !== false} onChange={v => sb('receiptShowDateTime', v)} />
@@ -1247,7 +1247,7 @@ export default function Settings() {
                   <div className="card p-4 xl:sticky xl:top-[76px]">
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <h4 className="text-[12px] font-bold text-on-surface-variant/60 uppercase tracking-[0.08em]">Live Preview</h4>
-                      <span className="text-[11.5px] text-muted">Sample data</span>
+                      <span className="text-[11px] text-muted">Sample data</span>
                     </div>
                     <div className="max-h-[calc(100vh-160px)] overflow-y-auto overscroll-contain rounded-xl bg-surface-low p-3">
                       <ReceiptPaper
@@ -1287,7 +1287,7 @@ export default function Settings() {
                     </div>
                     <div className="p-[12px] bg-amber-50 border border-amber-200/60 rounded-xl flex items-start gap-[8px]">
                       <span className="material-symbols-outlined icon-fill text-amber-500 flex-shrink-0 mt-[1px]" style={{fontSize:'15px'}}>warning</span>
-                      <p className="text-[13.5px] text-amber-800">Changing the next receipt number may create gaps in your records. Only change this if needed.</p>
+                      <p className="text-[13px] text-amber-800">Changing the next receipt number may create gaps in your records. Only change this if needed.</p>
                     </div>
                   </div>
                 </SectionCard>
@@ -1306,7 +1306,7 @@ export default function Settings() {
         <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowUserModal(false)}>
           <div className="modal-panel max-w-md w-full p-[24px]" role="dialog" aria-modal="true" aria-label={editUser ? 'Edit user' : 'Add user'}>
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[14px] font-bold text-on-surface">{editUser ? 'Edit User' : 'Add User'}</h3>
+              <h3 className="text-[13px] font-bold text-on-surface">{editUser ? 'Edit User' : 'Add User'}</h3>
               <button type="button" onClick={() => setShowUserModal(false)} className="btn-icon" aria-label="Close"><span className="material-symbols-outlined">close</span></button>
             </div>
             <form onSubmit={handleSaveUser} className="space-y-[14px]">
@@ -1336,7 +1336,7 @@ export default function Settings() {
         <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowLocModal(false)}>
           <div className="modal-panel max-w-md w-full p-[24px]" role="dialog" aria-modal="true" aria-label={editLoc ? 'Edit branch' : 'Add branch'}>
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[14px] font-bold text-on-surface">{editLoc ? 'Edit Branch' : 'Add Branch'}</h3>
+              <h3 className="text-[13px] font-bold text-on-surface">{editLoc ? 'Edit Branch' : 'Add Branch'}</h3>
               <button type="button" onClick={() => setShowLocModal(false)} className="btn-icon" aria-label="Close"><span className="material-symbols-outlined">close</span></button>
             </div>
             <div className="space-y-[14px]">
@@ -1360,7 +1360,7 @@ export default function Settings() {
         <div className="modal-overlay" onClick={e => e.target===e.currentTarget && setShowAccModal(false)}>
           <div className="modal-panel max-w-sm w-full p-[24px]" role="dialog" aria-modal="true" aria-label="Add payment account">
             <div className="flex justify-between items-center mb-[20px]">
-              <h3 className="text-[14px] font-bold text-on-surface">Add Payment Account</h3>
+              <h3 className="text-[13px] font-bold text-on-surface">Add Payment Account</h3>
               <button type="button" onClick={() => setShowAccModal(false)} className="btn-icon" aria-label="Close"><span className="material-symbols-outlined">close</span></button>
             </div>
             <div className="space-y-[14px]">

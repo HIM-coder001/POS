@@ -129,8 +129,8 @@ export default function ServicesStaff() {
   return (
     <PageLayout title="Staff Schedules" subtitle={`${staff.length} staff accepting appointments`}>
       <div>
-        <h1 className="text-[18px] font-extrabold text-on-surface">Stylist Schedules</h1>
-        <p className="mt-0.5 text-[13.5px] text-on-surface-variant/70">
+        <h1 className="text-[16px] font-extrabold text-on-surface">Stylist Schedules</h1>
+        <p className="mt-0.5 text-[13px] text-on-surface-variant/70">
           Set weekly working hours for each stylist so appointments are only booked when they are on shift.
         </p>
       </div>
@@ -157,14 +157,14 @@ export default function ServicesStaff() {
             <article key={member._id} data-testid={`staff-card-${member._id}`} className="card p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="truncate text-[14px] font-extrabold text-ink">{member.name}</h2>
-                  <p className="mt-0.5 text-[12.5px] font-medium capitalize text-muted">{member.role}</p>
+                  <h2 className="truncate text-[13px] font-extrabold text-ink">{member.name}</h2>
+                  <p className="mt-0.5 text-[12px] font-medium capitalize text-muted">{member.role}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => openEdit(member)}
                   aria-label={`Edit schedule for ${member.name}`}
-                  className="btn-secondary min-h-9 px-3 text-[12.5px]"
+                  className="btn-secondary min-h-9 px-3 text-[12px]"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '16px' }}>schedule</span>
                   Edit schedule
