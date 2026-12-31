@@ -11,6 +11,7 @@ let mockSettings = {
   enabledModules: ['pos'],
   rolePermissions: {},
 };
+let lookupResponse = null;
 
 vi.mock('../services/api', () => ({
   default: {
@@ -55,6 +56,7 @@ const PRODUCT = {
 describe('Products barcode scanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    lookupResponse = null;
     mockUser = { _id: 'u-admin', name: 'Admin', role: 'admin', businessId: 'b1', branch: 'Main' };
     mockSettings = {
       name: 'Duka Hardware',
@@ -71,6 +73,11 @@ describe('Products barcode scanner', () => {
         return Promise.resolve({ data: { product: PRODUCT, matchedBy: 'barcode', inStock: true } });
       }
       if (url === '/products/scan/9999999999999') {
+        return Promise.reject(Object.assign(new Error('Not found'), { response: { status: 404 } }));
+      }
+      if (url.startsWith('/products/lookup/')) {
+        if (typeof lookupResponse === 'function') return lookupResponse();
+        if (lookupResponse) return lookupResponse;
         return Promise.reject(Object.assign(new Error('Not found'), { response: { status: 404 } }));
       }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
@@ -95,6 +102,7 @@ describe('Products barcode scanner', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByPlaceholderText('Scan or enter barcode').value).toBe('4001234567890');
     expect(toast.success).toHaveBeenCalledWith('Barcode added to product');
+    expect(await screen.findByText(/No product details found in Open Food Facts/)).toBeTruthy();
   });
 
   it('searches the catalog for a barcode scanned from the page header', async () => {
@@ -128,7 +136,8 @@ describe('Products barcode scanner', () => {
 
     expect(await screen.findByText('New Product')).toBeTruthy();
     expect(screen.getByPlaceholderText('Scan or enter barcode').value).toBe('9999999999999');
-    expect(toast.success).toHaveBeenCalledWith('Barcode captured — add the product details to save it.');
+    expect(toast.success).toHaveBeenCalledWith('Barcode captured — looking up product details…');
+    expect(await screen.findByText(/No product details found in Open Food Facts/)).toBeTruthy();
   });
 
   it('fills the form barcode when scanning again after an unmatched header scan opened the form', async () => {
@@ -155,6 +164,164 @@ describe('Products barcode scanner', () => {
     expect(screen.getByPlaceholderText('Scan or enter barcode').value).toBe('1112223334445');
     expect(toast.success).toHaveBeenCalledWith('Barcode added to product');
     expect(api.get).not.toHaveBeenCalledWith('/products/scan/1112223334445');
+    expect(await screen.findByText(/No product details found in Open Food Facts/)).toBeTruthy();
+  });
+
+  it('fills name, brand, category, unit and image from Open Food Facts when scanning in the form', async () => {
+    mockSettings = {
+      name: 'Duka Supermarket',
+      businessType: 'supermarket',
+      enabledModules: ['pos'],
+      rolePermissions: {},
+    };
+    lookupResponse = Promise.resolve({
+      data: {
+        found: true,
+        barcode: '5000112637922',
+        product: {
+          name: 'Brookside Fresh Milk 500ml',
+          brand: 'Brookside',
+          category: 'Dairy',
+          image: 'https://images.openfoodfacts.org/front.jpg',
+          unit: 'ml',
+        },
+      },
+    });
+
+    render(<Products />);
+    await screen.findByText('Cement');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a new product' }));
+    await screen.findByText('New Product');
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Enter barcode manually'), {
+      target: { value: '5000112637922' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use' }));
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText('e.g. Maize flour 2kg').value).toBe('Brookside Fresh Milk 500ml');
+    });
+    expect(api.get).toHaveBeenCalledWith('/products/lookup/5000112637922');
+    expect(screen.getByPlaceholderText('e.g. Brookside').value).toBe('Brookside');
+    expect(screen.getByRole('combobox', { name: 'Category' }).value).toBe('Dairy');
+    expect(screen.getByRole('combobox', { name: 'Unit' }).value).toBe('ml');
+    expect(screen.getByPlaceholderText('https://example.com/product.jpg').value).toBe('https://images.openfoodfacts.org/front.jpg');
+    expect(screen.getByAltText('Product preview').getAttribute('src')).toBe('https://images.openfoodfacts.org/front.jpg');
+    expect(screen.getByText(/Check them and add price and stock/)).toBeTruthy();
+    expect(toast.success).toHaveBeenCalledWith('Product details filled from Open Food Facts');
+  });
+
+  it('fills details after an unmatched header scan opens the Add Product form', async () => {
+    mockSettings = {
+      name: 'Duka Supermarket',
+      businessType: 'supermarket',
+      enabledModules: ['pos'],
+      rolePermissions: {},
+    };
+    lookupResponse = Promise.resolve({
+      data: {
+        found: true,
+        barcode: '9999999999999',
+        product: {
+          name: 'Omo Laundry Powder 1kg',
+          brand: 'Omo',
+          category: 'Household',
+          image: '',
+          unit: 'kg',
+        },
+      },
+    });
+
+    render(<Products />);
+    await screen.findByText('Cement');
+    fireEvent.click(screen.getByTitle('Scan a barcode to find or add a product'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Enter barcode manually'), {
+      target: { value: '9999999999999' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use' }));
+
+    expect(await screen.findByText('New Product')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText('e.g. Maize flour 2kg').value).toBe('Omo Laundry Powder 1kg');
+    });
+    expect(api.get).toHaveBeenCalledWith('/products/lookup/9999999999999');
+    expect(screen.getByPlaceholderText('e.g. Brookside').value).toBe('Omo');
+    expect(screen.getByRole('combobox', { name: 'Category' }).value).toBe('Household');
+    expect(screen.getByRole('combobox', { name: 'Unit' }).value).toBe('kg');
+    expect(toast.success).toHaveBeenCalledWith('Barcode captured — looking up product details…');
+    expect(toast.success).toHaveBeenCalledWith('Product details filled from Open Food Facts');
+  });
+
+  it('does not overwrite fields typed while the lookup is loading', async () => {
+    mockSettings = {
+      name: 'Duka Supermarket',
+      businessType: 'supermarket',
+      enabledModules: ['pos'],
+      rolePermissions: {},
+    };
+    let resolveLookup;
+    lookupResponse = new Promise((resolve) => { resolveLookup = resolve; });
+
+    render(<Products />);
+    await screen.findByText('Cement');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a new product' }));
+    await screen.findByText('New Product');
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Enter barcode manually'), {
+      target: { value: '5000112637000' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('Looking up product details…')).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. Maize flour 2kg'), { target: { value: 'My Own Name' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. Brookside'), { target: { value: 'My Brand' } });
+
+    resolveLookup({
+      data: {
+        found: true,
+        product: {
+          name: 'Lookup Name',
+          brand: 'Lookup Brand',
+          category: 'Dairy',
+          image: 'https://images.openfoodfacts.org/lookup.jpg',
+          unit: 'ml',
+        },
+      },
+    });
+
+    expect(await screen.findByText(/Product details filled from Open Food Facts/)).toBeTruthy();
+    expect(screen.getByPlaceholderText('e.g. Maize flour 2kg').value).toBe('My Own Name');
+    expect(screen.getByPlaceholderText('e.g. Brookside').value).toBe('My Brand');
+    expect(screen.getByRole('combobox', { name: 'Category' }).value).toBe('Dairy');
+    expect(screen.getByRole('combobox', { name: 'Unit' }).value).toBe('ml');
+    expect(screen.getByPlaceholderText('https://example.com/product.jpg').value).toBe('https://images.openfoodfacts.org/lookup.jpg');
+  });
+
+  it('shows an unavailable message when the lookup service fails', async () => {
+    lookupResponse = () => Promise.reject(Object.assign(new Error('Bad gateway'), { response: { status: 502 } }));
+
+    render(<Products />);
+    await screen.findByText('Cement');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a new product' }));
+    await screen.findByText('New Product');
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Enter barcode manually'), {
+      target: { value: '5000112637888' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use' }));
+
+    expect(await screen.findByText('Product lookup is unavailable right now. Enter the details manually.')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Scan or enter barcode').value).toBe('5000112637888');
+    expect(screen.getByPlaceholderText('e.g. Maize flour 2kg').value).toBe('');
   });
 
   it('shows a permission error instead of opening Add Product for read-only users', async () => {

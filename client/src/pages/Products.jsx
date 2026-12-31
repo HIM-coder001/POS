@@ -50,6 +50,38 @@ function getPreviewSku(category, sku) {
   return `${getCategorySkuPrefix(category)}-00001`;
 }
 
+const LOOKUP_BARCODE_RE = /^\d{8,14}$/;
+const LOOKUP_STATUS_MESSAGES = {
+  loading: 'Looking up product details…',
+  found: 'Product details filled from Open Food Facts. Check them and add price and stock.',
+  not_found: 'No product details found in Open Food Facts for this barcode. Enter them manually.',
+  unavailable: 'Product lookup is unavailable right now. Enter the details manually.',
+};
+const LOOKUP_CATEGORY_ALIASES = {
+  'food & drinks': ['groceries', 'dairy', 'beverages', 'bakery', 'grains', 'fmcg', 'snacks'],
+  'bulk food': ['groceries', 'dairy', 'bakery', 'grains', 'fmcg', 'snacks'],
+  'bulk beverages': ['beverages'],
+  'household supplies': ['household'],
+  'cleaning supplies': ['household'],
+  'baby & kids': ['groceries', 'dairy', 'personal care'],
+  'drinks': ['beverages'],
+  'mixers & soft drinks': ['beverages'],
+  'other': ['fmcg'],
+};
+
+function resolveLookupCategory(suggested, categoryNames) {
+  const target = String(suggested || '').trim().toLowerCase();
+  if (!target) return '';
+  const options = (categoryNames || []).map(name => String(name || ''));
+  const exact = options.find(name => name.trim().toLowerCase() === target);
+  if (exact !== undefined) return exact;
+  for (const name of options) {
+    const aliases = LOOKUP_CATEGORY_ALIASES[name.trim().toLowerCase()];
+    if (aliases && aliases.includes(target)) return name;
+  }
+  return '';
+}
+
 export default function Products() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -86,6 +118,7 @@ export default function Products() {
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [scannerTarget, setScannerTarget] = useState('form');
   const [editProduct, setEditProduct] = useState(null);
+  const [lookupStatus, setLookupStatus] = useState(null);
   const [selected, setSelected] = useState([]);
   const [form, setForm] = useState({
     name: '', sku: '', category: defaultCategory, price: '', costPrice: '',
@@ -106,6 +139,7 @@ export default function Products() {
   const [barcodeProduct, setBarcodeProduct] = useState(null);
   const barcodeCanvasRef = useRef(null);
   const stagedImageIdsRef = useRef([]);
+  const lookupSeqRef = useRef(0);
 
   const currentCursor = cursors[cursorPos] || null;
   const resetPagination = useCallback(() => {
@@ -198,6 +232,7 @@ export default function Products() {
     ? categories.map(c => c.name)
     : defaultCategories;
   const previewSku = getPreviewSku(form.category, form.sku);
+  const previewImage = form.image || (form.imageMode === 'url' ? String(form.urlDraft || '').trim() : '');
 
   const openAddCat = () => { setEditCat(null); setCatForm({ name: '', description: '' }); setShowCatModal(true); };
   const openEditCat = (c) => { setEditCat(c); setCatForm({ name: c.name, description: c.description || '' }); setShowCatModal(true); };
@@ -333,12 +368,63 @@ export default function Products() {
     finally { setLoading(false); }
   };
 
-  const openAdd = (initialBarcode = '') => {
+  const applyLookupFields = (current, code, product) => {
+    if (String(current.barcode || '').trim() !== code) return current;
+    const next = { ...current };
+    const fillIfEmpty = (field, value) => {
+      if (value && !String(current[field] ?? '').trim()) next[field] = value;
+    };
+    fillIfEmpty('name', product.name);
+    fillIfEmpty('brand', product.brand);
+    if (product.unit && ['', 'unit'].includes(String(current.unit || '').trim().toLowerCase())) {
+      next.unit = product.unit;
+    }
+    if (!String(current.category || '').trim() || current.category === defaultCategory) {
+      const category = resolveLookupCategory(product.category, categoryNames);
+      if (category) next.category = category;
+    }
+    if (product.image && !current.image && !current.imagePublicId && !String(current.urlDraft || '').trim()) {
+      next.imageMode = 'url';
+      next.urlDraft = product.image;
+    }
+    return next;
+  };
+
+  const runLookup = async (rawCode) => {
+    const code = String(rawCode || '').trim();
+    if (!LOOKUP_BARCODE_RE.test(code)) {
+      setLookupStatus(null);
+      return;
+    }
+    lookupSeqRef.current += 1;
+    const seq = lookupSeqRef.current;
+    setLookupStatus('loading');
+    try {
+      const { data } = await api.get(`/products/lookup/${encodeURIComponent(code)}`);
+      if (seq !== lookupSeqRef.current) return;
+      const product = data?.product;
+      if (!product) {
+        setLookupStatus('not_found');
+        return;
+      }
+      setForm(current => applyLookupFields(current, code, product));
+      setLookupStatus('found');
+      toast.success('Product details filled from Open Food Facts');
+    } catch (err) {
+      if (seq !== lookupSeqRef.current) return;
+      setLookupStatus(err?.response?.status === 404 ? 'not_found' : 'unavailable');
+    }
+  };
+
+  const openAdd = (initialBarcode = '', { lookup = false } = {}) => {
     const barcode = typeof initialBarcode === 'string' ? initialBarcode.trim() : '';
     setEditProduct(null);
+    lookupSeqRef.current += 1;
+    setLookupStatus(null);
     stagedImageIdsRef.current = [];
     setForm({ name: '', sku: '', category: defaultCategory, price: '', costPrice: '', stock: '', reorderLevel: '10', barcode, unit: 'unit', brand: '', requiresPrescription: false, ageRestricted: false, trackSerials: false, hasVariants: false, warrantyMonths: '', image: '', imagePublicId: '', urlDraft: '', imageMode: 'upload', bulkUnits: [] });
     setShowModal(true);
+    if (lookup && barcode) void runLookup(barcode);
   };
 
   const openBarcodeScanner = (target = 'form') => {
@@ -356,8 +442,11 @@ export default function Products() {
       toast.error('No product found for that barcode, and you do not have permission to add products.');
       return;
     }
-    openAdd(code);
-    toast.success('Barcode captured — add the product details to save it.');
+    const willLookup = LOOKUP_BARCODE_RE.test(code);
+    openAdd(code, { lookup: willLookup });
+    toast.success(willLookup
+      ? 'Barcode captured — looking up product details…'
+      : 'Barcode captured — add the product details to save it.');
   };
 
   const handleScannedBarcode = async (rawCode) => {
@@ -368,6 +457,12 @@ export default function Products() {
     if (scannerTarget === 'form' || showModal) {
       setForm(current => ({ ...current, barcode: code }));
       toast.success('Barcode added to product');
+      if (editProduct) {
+        lookupSeqRef.current += 1;
+        setLookupStatus(null);
+      } else {
+        void runLookup(code);
+      }
       return;
     }
 
@@ -394,6 +489,8 @@ export default function Products() {
 
   const openEdit = (p) => {
     setEditProduct(p);
+    lookupSeqRef.current += 1;
+    setLookupStatus(null);
     stagedImageIdsRef.current = [];
     setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, costPrice: p.costPrice || '', stock: p.stock, reorderLevel: p.reorderLevel, barcode: p.barcode || '', unit: p.unit || 'unit', brand: p.brand || '', requiresPrescription: p.requiresPrescription === true, ageRestricted: p.ageRestricted === true, trackSerials: p.trackSerials === true, hasVariants: p.hasVariants === true, warrantyMonths: p.warrantyMonths ?? '', image: p.image || '', imagePublicId: p.imagePublicId || '', urlDraft: p.image || '', imageMode: 'upload', bulkUnits: (p.bulkUnits || []).map(unit => ({ name: unit.name ?? '', factor: String(unit.factor ?? ''), price: String(unit.price ?? '') })) });
     setShowModal(true);
@@ -405,6 +502,8 @@ export default function Products() {
   };
 
   const closeProductModal = (committedPublicId = '') => {
+    lookupSeqRef.current += 1;
+    setLookupStatus(null);
     const keep = String(committedPublicId || '').trim();
     const toDelete = new Set(stagedImageIdsRef.current.filter(id => id && id !== keep));
     stagedImageIdsRef.current = [];
@@ -872,6 +971,17 @@ export default function Products() {
             </div>
             <form onSubmit={handleSave} className="flex flex-col min-h-0">
               <div className="p-5 sm:p-7 space-y-lg overflow-y-auto">
+              {lookupStatus && (
+                <div role="status" className="flex items-start gap-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 text-body-sm text-on-surface-variant">
+                  <span
+                    className={`material-symbols-outlined text-lg shrink-0 ${lookupStatus === 'loading' ? 'animate-spin text-primary' : lookupStatus === 'found' ? 'text-primary' : 'text-outline'}`}
+                    aria-hidden="true"
+                  >
+                    {lookupStatus === 'loading' ? 'progress_activity' : lookupStatus === 'found' ? 'check_circle' : 'info'}
+                  </span>
+                  <p>{LOOKUP_STATUS_MESSAGES[lookupStatus]}</p>
+                </div>
+              )}
               <section className="rounded-xl border border-outline-variant/40 p-4 sm:p-5">
                 <h4 className="text-body-sm font-bold text-on-surface mb-md">Product details</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
@@ -900,8 +1010,8 @@ export default function Products() {
                   <div className="w-20 h-20 rounded-xl border-2 border-dashed border-outline-variant flex items-center justify-center bg-surface-container-low overflow-hidden shrink-0">
                     {form.imageUploading
                       ? <span className="material-symbols-outlined animate-spin text-primary text-2xl">progress_activity</span>
-                      : form.image
-                      ? <img key={form.image} src={cloudinaryThumb(form.image, 160)} alt="Product preview" className="w-full h-full object-cover" />
+                      : previewImage
+                      ? <img key={previewImage} src={cloudinaryThumb(previewImage, 160)} alt="Product preview" className="w-full h-full object-cover" />
                       : <span className="material-symbols-outlined text-on-surface-variant/30 text-3xl">image</span>}
                   </div>
 
@@ -950,7 +1060,7 @@ export default function Products() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-md">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
                 <div>
                   <label className="label">SKU <span className="normal-case font-normal text-outline">(optional)</span></label>
                   <input value={form.sku} onChange={e => setForm(p => ({ ...p, sku: e.target.value.toUpperCase() }))} className="input font-mono tabular-nums" placeholder="Leave blank to auto-generate" />
@@ -959,8 +1069,12 @@ export default function Products() {
                   </p>
                 </div>
                 <div>
+                  <label className="label">Brand <span className="normal-case font-normal text-outline">(optional)</span></label>
+                  <input value={form.brand} onChange={e => setForm(p => ({ ...p, brand: e.target.value }))} className="input" placeholder="e.g. Brookside" />
+                </div>
+                <div>
                   <label className="label">Category</label>
-                  <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className="input">
+                  <select aria-label="Category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className="input">
                     {categoryNames.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
@@ -1004,7 +1118,7 @@ export default function Products() {
               <div className="grid grid-cols-2 gap-md">
                 <div>
                   <label className="label">Unit</label>
-                  <select value={form.unit} onChange={e => setForm(p => ({ ...p, unit: e.target.value }))} className="input">
+                  <select aria-label="Unit" value={form.unit} onChange={e => setForm(p => ({ ...p, unit: e.target.value }))} className="input">
                     {['unit', 'kg', 'g', 'litre', 'ml', 'pack', 'box', 'dozen'].map(u => <option key={u}>{u}</option>)}
                   </select>
                 </div>
