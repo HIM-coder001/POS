@@ -128,7 +128,33 @@ describe('Products barcode scanner', () => {
 
     expect(await screen.findByText('New Product')).toBeTruthy();
     expect(screen.getByPlaceholderText('Scan or enter barcode').value).toBe('9999999999999');
-    expect(toast.success).toHaveBeenCalledWith('No product matched — add it with this barcode.');
+    expect(toast.success).toHaveBeenCalledWith('Barcode captured — add the product details to save it.');
+  });
+
+  it('fills the form barcode when scanning again after an unmatched header scan opened the form', async () => {
+    render(<Products />);
+    await screen.findByText('Cement');
+
+    fireEvent.click(screen.getByTitle('Scan a barcode to find or add a product'));
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Enter barcode manually'), {
+      target: { value: '9999999999999' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use' }));
+    await screen.findByText('New Product');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Scan product barcode')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Enter barcode manually'), {
+      target: { value: '1112223334445' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByPlaceholderText('Scan or enter barcode').value).toBe('1112223334445');
+    expect(toast.success).toHaveBeenCalledWith('Barcode added to product');
+    expect(api.get).not.toHaveBeenCalledWith('/products/scan/1112223334445');
   });
 
   it('shows a permission error instead of opening Add Product for read-only users', async () => {
@@ -153,7 +179,7 @@ describe('Products barcode scanner', () => {
       expect(screen.getByPlaceholderText('Search by name, SKU, or barcode...').value).toBe('9999999999999');
     });
     expect(screen.queryByText('New Product')).toBeNull();
-    expect(toast.error).toHaveBeenCalledWith('No product matched, and you do not have permission to add products.');
+    expect(toast.error).toHaveBeenCalledWith('No product found for that barcode, and you do not have permission to add products.');
   });
 
   it('does not submit the product form when Enter is pressed in the barcode field', async () => {

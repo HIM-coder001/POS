@@ -353,11 +353,11 @@ export default function Products() {
   const offerAddWithBarcode = (code) => {
     if (!canEdit) {
       setSearch(code);
-      toast.error('No product matched, and you do not have permission to add products.');
+      toast.error('No product found for that barcode, and you do not have permission to add products.');
       return;
     }
     openAdd(code);
-    toast.success('No product matched — add it with this barcode.');
+    toast.success('Barcode captured — add the product details to save it.');
   };
 
   const handleScannedBarcode = async (rawCode) => {
@@ -365,7 +365,7 @@ export default function Products() {
     if (!code) return;
     setShowScannerModal(false);
 
-    if (scannerTarget === 'form') {
+    if (scannerTarget === 'form' || showModal) {
       setForm(current => ({ ...current, barcode: code }));
       toast.success('Barcode added to product');
       return;
