@@ -32,6 +32,7 @@ export default function MobilePOSScreen({
   setCategory,
   handleSearchKeyDown,
   executeBarcodeScan: _executeBarcodeScan, // eslint-disable-line no-unused-vars
+  onOpenScanner,
   lastScanned,
   setPaymentModal,
   settings,
@@ -140,12 +141,25 @@ export default function MobilePOSScreen({
       {/* SEARCH_BAR_SECTION */}
       <div className="mt-14 px-4 pt-3 pb-2">
         <div className="relative">
-          <span
-            className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/40"
-            style={{ fontSize: '18px' }}
-          >
-            barcode_scanner
-          </span>
+          {onOpenScanner ? (
+            <button
+              type="button"
+              aria-label="Open barcode scanner"
+              onClick={onOpenScanner}
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-primary/10"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                barcode_scanner
+              </span>
+            </button>
+          ) : (
+            <span
+              className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/40"
+              style={{ fontSize: '18px' }}
+            >
+              barcode_scanner
+            </span>
+          )}
           <input
             ref={searchRef}
             type="text"

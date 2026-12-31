@@ -4,6 +4,7 @@ import SubscriptionNotice from '../components/SubscriptionNotice';
 import ReceiptModal from '../components/checkout/ReceiptModal';
 import PaymentMethodBody from '../components/checkout/PaymentMethodBody';
 import MobilePOSScreen from '../components/checkout/MobilePOSScreen';
+import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -146,9 +147,8 @@ export default function Checkout() {
   // Favourites
   const [favIds, setFavIds] = useState(loadFavs);
   const [showFavsOnly, setShowFavsOnly] = useState(false);
-  // Barcode Scanner Emulation state
+  // Barcode scanner state
   const [showScannerModal, setShowScannerModal] = useState(false);
-  const [simulatedBarcode, setSimulatedBarcode] = useState('');
   // Scan feedback banner
   const [lastScanned, setLastScanned] = useState(null); // {name, matchedBy, status}
   const scanFeedbackTimer = useRef(null);
@@ -341,6 +341,11 @@ export default function Checkout() {
       }
       return false;
     }
+  };
+
+  const handleScannerDetected = async (code) => {
+    setShowScannerModal(false);
+    await executeBarcodeScan(code);
   };
 
   const handleSearchKeyDown = async (e) => {
@@ -1116,6 +1121,7 @@ export default function Checkout() {
           setCategory={setCategory}
           handleSearchKeyDown={handleSearchKeyDown}
           executeBarcodeScan={executeBarcodeScan}
+          onOpenScanner={() => setShowScannerModal(true)}
           lastScanned={lastScanned}
           setPaymentModal={setPaymentModal}
           settings={settings}
@@ -1150,10 +1156,10 @@ export default function Checkout() {
               type="button"
               onClick={() => setShowScannerModal(true)}
               className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-[13px] font-bold rounded-xl shrink-0 h-11 border border-line hover:border-primary/40 transition-all active:scale-95 shadow-sm"
-              title="Emulate Barcode Scanner with sound"
+              title="Scan a barcode with your camera or enter it manually"
             >
               <span className="material-symbols-outlined text-primary text-lg">barcode_scanner</span>
-              <span className="hidden sm:inline">Simulate Scanner</span>
+              <span className="hidden sm:inline">Scan</span>
             </button>
           </div>
 
@@ -2318,169 +2324,15 @@ export default function Checkout() {
         />
       )}
 
-      {/* Barcode Scanner Emulation Modal */}
+      {/* Barcode Scanner Modal */}
       {showScannerModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div
-            className="rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-scale-in space-y-5 flex flex-col max-h-[90vh] overflow-hidden"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-line)' }}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-line/70 flex-shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                  <span className="material-symbols-outlined icon-fill" style={{ fontSize: '20px' }}>barcode_scanner</span>
-                </div>
-                <div>
-                  <h3 className="text-[13px] font-extrabold text-on-surface">Barcode Scanner Simulator</h3>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <p className="text-[13px] font-medium text-emerald-600">Web Audio Synthesizer Beep Active</p>
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setShowScannerModal(false); setSimulatedBarcode(''); }}
-                className="btn-icon"
-                aria-label="Close scanner modal"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
-              </button>
-            </div>
-
-            {/* Manual input simulation */}
-            <div className="space-y-3 flex-shrink-0">
-              <label className="text-[13px] font-bold text-on-surface-variant uppercase tracking-wider block">
-                Simulate Laser Scanner
-              </label>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!simulatedBarcode) return;
-                  await executeBarcodeScan(simulatedBarcode);
-                  setSimulatedBarcode('');
-                }}
-                className="flex gap-2"
-              >
-                <div className="relative flex-1">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" style={{ fontSize: '18px' }}>qr_code_scanner</span>
-                  <input
-                    type="text"
-                    value={simulatedBarcode}
-                    onChange={(e) => setSimulatedBarcode(e.target.value)}
-                    placeholder="Enter or paste barcode / SKU..."
-                    className="input pl-10 text-[13px] font-mono"
-                    autoFocus
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="btn-primary shrink-0 flex items-center gap-1.5 px-4 font-bold"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>volume_up</span>
-                  Beep & Scan
-                </button>
-              </form>
-
-              {/* Quick test buttons */}
-              <div className="flex items-center gap-2 flex-wrap pt-1">
-                <span className="text-[13px] font-semibold text-on-surface-variant/70">Test Sounds:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const validProduct = products.find(p => p.stock > 0 && (p.barcode || p.sku));
-                    if (validProduct) {
-                      executeBarcodeScan(validProduct.barcode || validProduct.sku);
-                    } else {
-                      playScanSound(true);
-                      toast.success('Two-tone success beep played!');
-                    }
-                  }}
-                  className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>check_circle</span>
-                  Valid Scan Sound
-                </button>
-                <button
-                  type="button"
-                  onClick={() => executeBarcodeScan('INVALID-CODE-999')}
-                  className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition-colors flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>error</span>
-                  Invalid Scan Sound
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const oosProduct = products.find(p => p.stock === 0 && (p.barcode || p.sku));
-                    if (oosProduct) {
-                      executeBarcodeScan(oosProduct.barcode || oosProduct.sku);
-                    } else {
-                      playScanSound(false);
-                      toast.error('Out of stock error buzz played!');
-                    }
-                  }}
-                  className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>inventory_2</span>
-                  Out-of-Stock Sound
-                </button>
-              </div>
-            </div>
-
-            {/* Quick scan from current inventory */}
-            <div className="flex-1 overflow-y-auto space-y-2 pt-2 border-t border-line/60 pr-1">
-              <p className="text-[13px] font-extrabold uppercase tracking-wider text-on-surface-variant/60 mb-2">
-                Click any product below to simulate immediate scan:
-              </p>
-              {products.length === 0 ? (
-                <div className="text-center py-8 text-on-surface-variant/40 text-[13px]">No products loaded</div>
-              ) : (
-                products.map((p) => (
-                  <div
-                    key={p._id}
-                    onClick={() => executeBarcodeScan(p.barcode || p.sku || p._id)}
-                    className="flex items-center justify-between p-2.5 rounded-xl border border-line/60 hover:border-primary/50 hover:bg-surface-container-low/60 cursor-pointer transition-all active:scale-[0.98] group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-outline" style={{ fontSize: '18px' }}>inventory_2</span>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-bold text-on-surface truncate group-hover:text-primary transition-colors">{p.name}</p>
-                        <p className="text-[13px] font-mono text-on-surface-variant/70 mt-0.5 truncate">
-                          Barcode: {p.barcode || p.sku || 'No code'} · Stock: {p.stock}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono tabular-nums text-[13px] font-bold text-primary">{fmt(p.price)}</span>
-                      <button
-                        type="button"
-                        className="px-2.5 py-1 rounded-lg text-[13px] font-bold bg-primary text-on-primary shadow-sm flex items-center gap-1"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>barcode_scanner</span>
-                        Scan
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="pt-2 border-t border-line/60 flex justify-end">
-              <button
-                type="button"
-                onClick={() => { setShowScannerModal(false); setSimulatedBarcode(''); }}
-                className="btn-secondary px-5 py-2 text-[13px] font-bold"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
+        <BarcodeScannerModal
+          title="Scan to add to sale"
+          subtitle="Use a USB scanner, your camera, or enter the barcode manually."
+          playFeedback={false}
+          onClose={() => setShowScannerModal(false)}
+          onDetected={handleScannerDetected}
+        />
       )}
     </div>
   );
